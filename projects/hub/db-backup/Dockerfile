@@ -19,7 +19,7 @@
 # The scripts are copied in rather than mounted, so a deploy that changes one is a
 # changed image and compose recreates the container; a bind-mounted file would be a
 # change compose cannot see, and the loop would go on running the old script.
-FROM postgres:17-alpine@sha256:266d3c257594e195b309ae9d1805e54c788f1d7b375f56bf6c367aac6c917e7b
+FROM postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
 
 RUN apk add --no-cache curl openssl
 
