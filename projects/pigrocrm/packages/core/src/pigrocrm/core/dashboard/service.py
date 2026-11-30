@@ -153,6 +153,25 @@ def signals_for(signals: list[Signal], modules: AbstractSet[str]) -> list[Signal
     return [s for s in signals if set(_SIGNAL_MODULES.get(s.code, ())) <= modules]
 
 
+def open_snapshot(session: Session) -> datetime:
+    """The body of `DashboardService._open_snapshot`, for the other reads that hold the same
+    property (`overview.HomeOverviewService`): one read-only `REPEATABLE READ` transaction, and
+    the instant it describes."""
+    if session.in_transaction():
+        raise RuntimeError(
+            "a dashboard needs a session with no transaction in progress so it can "
+            f"run in {SNAPSHOT_ISOLATION}; this session already had one. Pass a fresh "
+            "session (the API's SnapshotSessionDep, not SessionDep, which the actor "
+            "lookup has already read on)."
+        )
+    session.connection(execution_options={"isolation_level": SNAPSHOT_ISOLATION})
+    # Annotated rather than returned directly: `scalar_one()` is typed `Any`, and an
+    # `Any` flowing out of a function declared to return `datetime` is what `mypy`'s
+    # `no-any-return` is for.
+    instant: datetime = session.execute(text("SELECT transaction_timestamp()")).scalar_one()
+    return instant
+
+
 class DashboardService:
     def __init__(self, session: Session, settings: Settings | None = None) -> None:
         self.session = session
@@ -213,21 +232,7 @@ class DashboardService:
         would prove nothing -- it is constant in `READ COMMITTED` too, which is precisely
         why criterion 6 asserts the isolation level as well.
         """
-        if self.session.in_transaction():
-            raise RuntimeError(
-                "a dashboard needs a session with no transaction in progress so it can "
-                f"run in {SNAPSHOT_ISOLATION}; this session already had one. Pass a fresh "
-                "session (the API's SnapshotSessionDep, not SessionDep, which the actor "
-                "lookup has already read on)."
-            )
-        self.session.connection(execution_options={"isolation_level": SNAPSHOT_ISOLATION})
-        # Annotated rather than returned directly: `scalar_one()` is typed `Any`, and an
-        # `Any` flowing out of a function declared to return `datetime` is what `mypy`'s
-        # `no-any-return` is for.
-        instant: datetime = self.session.execute(
-            text("SELECT transaction_timestamp()")
-        ).scalar_one()
-        return instant
+        return open_snapshot(self.session)
 
     def get_commercial_dashboard(self, query: PeriodQuery, actor: Actor) -> CommercialDashboard:
         """Pipeline snapshot plus two period measures. Touches no invoice and no hour --

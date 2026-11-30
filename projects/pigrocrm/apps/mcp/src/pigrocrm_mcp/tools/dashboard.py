@@ -23,6 +23,7 @@ from uuid import UUID
 
 from pigrocrm.core.dashboard.schemas import PeriodQuery
 from pigrocrm.core.dashboard.service import DashboardService
+from pigrocrm.core.overview.service import HomeOverviewService
 from pigrocrm_mcp.context import McpContext
 
 
@@ -83,5 +84,18 @@ def get_receivables_dashboard(
     return (
         DashboardService(context.session)
         .get_receivables_dashboard(context.actor, legal_entity_id)
+        .model_dump(mode="json")
+    )
+
+
+def get_home_overview(context: McpContext) -> dict[str, Any]:
+    """The company Home's three blocks, in one `REPEATABLE READ` transaction like the
+    dashboards (so the session must have none in progress, as above). `modules` leaves out a
+    block whose module is off; a row the credential may not read is `null`."""
+    return (
+        HomeOverviewService(
+            context.session, context.settings, context.modules, space_slug=context.space
+        )
+        .get_home_overview(context.actor)
         .model_dump(mode="json")
     )

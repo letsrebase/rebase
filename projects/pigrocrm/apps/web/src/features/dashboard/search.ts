@@ -17,6 +17,9 @@ import { currentMonth } from './period'
 // the page; its API and MCP tool remain for the agent. Economica comes first since
 // 2026-09-09 (Ivan's request): the home opens on the money, the pipeline is one tab away.
 export const DASHBOARD_TABS = [
+  // REB-1181: what asks for a person, what to invoice and the sales, in one screen with the
+  // money figures on top. The Home opens here; the analysis tabs follow.
+  { id: 'overview', label: 'Panoramica' },
   { id: 'economic', label: 'Economica' },
   { id: 'commercial', label: 'Commerciale' },
   // Slice 8 part A (REB-329): when the money already invoiced arrives. The one tab with
@@ -48,7 +51,7 @@ export function availableTabs(access: ModuleAccess) {
  */
 export function resolveTab(tab: TabId, access: ModuleAccess): TabId {
   const tabs = availableTabs(access)
-  return tabs.some((candidate) => candidate.id === tab) ? tab : (tabs[0]?.id ?? 'economic')
+  return tabs.some((candidate) => candidate.id === tab) ? tab : (tabs[0]?.id ?? 'overview')
 }
 
 /**
@@ -106,7 +109,7 @@ function isCalendarDate(value: unknown): value is string {
  */
 /**
  * The search a link into the dashboard sends when it has no period of its own to name:
- * the current month, on the economic tab -- the first one drawn.
+ * the current month, on the overview tab -- the first one drawn.
  *
  * It exists because `search={{}}` does not typecheck. TanStack derives what `<Link>` and
  * `navigate` must supply from the validator's *return* type, not its parameter type, so
@@ -122,7 +125,7 @@ function isCalendarDate(value: unknown): value is string {
  */
 export function defaultDashboardSearch(): DashboardSearch {
   const { from, to } = currentMonth()
-  return { tab: 'economic', from, to, base: 'accrual' }
+  return { tab: 'overview', from, to, base: 'accrual' }
 }
 
 /**
@@ -148,7 +151,7 @@ export function validateDashboardSearch(search: Record<string, unknown>): Dashbo
   const baseId = LEGACY_BASES[String(search.base)] ?? search.base
   const from = search.from ?? search.da
   const to = search.to ?? search.a
-  const tab = DASHBOARD_TABS.find((candidate) => candidate.id === tabId)?.id ?? 'economic'
+  const tab = DASHBOARD_TABS.find((candidate) => candidate.id === tabId)?.id ?? 'overview'
   // The same fill-in-rather-than-reject as the tab: a link carrying `base=issue`
   // (the P&L's reading, not this view's) opens on the default rather than on a 422.
   const base = CASH_BASES.find((candidate) => candidate.id === baseId)?.id ?? 'accrual'

@@ -1,6 +1,7 @@
 # Brief: the Home of a company space (PigroCRM)
 
-Status: waiting for Lorenzo's answers on the artifact `pigrocrm-company-home`. Card: REB-1181,
+Status: approved by Lorenzo on 2026-11-30, on the artifact `pigrocrm-company-home` (A on the first
+three questions, B on the fourth). Card: REB-1181,
 project «Shape the CRM around a company space». Frame:
 `projects/pigrocrm/docs/superpowers/specs/2026-11-09-space-profiles-modules-and-the-money-picture-design.md`
 § B5 (Home per profile: the company kept the five dashboard tabs «until C4»), § A3 (money in and
@@ -54,9 +55,8 @@ States       Empty space (Primi passi, unchanged), module off (block gone), a co
              zero (the row says «niente», not hidden), loading and error per block.
 Constraints  Italian copy ~20% longer; phone first at 390 px; no browser arithmetic;
              every block from an endpoint that exists or is named as new.
-Non-goals    The solo Home; a second economic reading; drawing a fiscal rule; building
-             the bridge from an approved monthly report to the client invoice (its own
-             card if question 4 says now).
+Non-goals    The solo Home; a second economic reading; drawing a fiscal rule; issuing the
+             client invoice from the Home (the row links to where it is issued).
 ```
 
 ## The questions
@@ -74,4 +74,12 @@ Non-goals    The solo Home; a second economic reading; drawing a fiscal rule; bu
 
 ## What Lorenzo decided
 
-Not yet answered.
+Lorenzo, 2026-11-30, on the artifact: A on questions 1 to 3, the recommended options, and B on
+question 4, against the recommendation. The options not chosen are not built.
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Structure | A first tab «Panoramica» in front of «Economica», «Commerciale», «Scadenziario» and «Anno», which stay as they are, and the tab the Home opens on. The period picker is hidden on «Panoramica», whose figures are today's. On the phone the same tab comes first with its blocks stacked, and the phone's money figures are the Panoramica's own, so they are not drawn twice above it. |
+| 2 | What leads | The four money figures of the phone (REB-1025): «Saldo oggi», «Da incassare» and «Da pagare» each with its late part, «Prossimi 7 giorni». |
+| 3 | What waits for a person | Three blocks side by side from 1024 px, stacked below: «Da fare» (monthly reports to approve, incoming documents, proposals, expense notes), «Da fatturare» (confirmed proformas, fees of a closed period, unbilled hours, approved monthly reports to invoice to the client), «Vendite» (open pipeline, closing this month, stale deals, won this month). Each row a count, an amount where it has one, and a link to its page; a zero says «niente». |
+| 4 | Monthly reports to invoice to the client | Now, in the same card as the Home: a server read of the engagements' approved monthly reports (approved by a person or tacitly) whose month no sales invoice of the engagement's deal or contract covers yet, by the pairing rule the payment forecasts already use (`collaborators/forecast.py`), and the row «Rendiconti approvati da fatturare al cliente» with their count. The amount is shown when the engagement's client contract has a daily rate in force for the month (days times that rate), and the row says «importo da definire» for the others rather than guessing a price. |

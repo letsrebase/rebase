@@ -93,6 +93,7 @@ CORE_TOOLS = frozenset(
         "get_economic_dashboard",
         "get_receivables_dashboard",
         "get_operational_dashboard",
+        "get_home_overview",
         "get_unbilled_backlog",
         "list_documents",
         "get_document",

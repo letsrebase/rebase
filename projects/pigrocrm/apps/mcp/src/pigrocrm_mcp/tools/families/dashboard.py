@@ -89,3 +89,12 @@ def register(mcp: MCPServer, context: McpContext, guard: Callable[..., Any]) -> 
         return dashboard_tools.get_operational_dashboard(
             context, parse_legal_entity_id(legal_entity_id)
         )
+
+    @mcp.tool(annotations=READ_ONLY)
+    @guard
+    def get_home_overview() -> dict[str, Any]:
+        """The company Home without its money: `to_do` counts, `to_invoice` (proformas, closed
+        fees, unbilled hours, approved freelancer reports) and `sales`. Today's figures; `null`
+        for a module that is off or a row you may not read.
+        """
+        return dashboard_tools.get_home_overview(context)

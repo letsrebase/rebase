@@ -73,7 +73,7 @@ describe('validateDashboardSearch', () => {
     // The dashboard is the landing page; a 404 on the home screen because a query
     // parameter is missing would be absurd.
     expect(validateDashboardSearch({})).toEqual({
-      tab: 'economic',
+      tab: 'overview',
       from: '2026-03-01',
       to: '2026-03-31',
       base: 'accrual',
@@ -81,7 +81,7 @@ describe('validateDashboardSearch', () => {
   })
 
   it('falls back on an unknown tab rather than rendering nothing', () => {
-    expect(validateDashboardSearch({ tab: 'tax' }).tab).toBe('economic')
+    expect(validateDashboardSearch({ tab: 'tax' }).tab).toBe('overview')
   })
 
   it.each([
@@ -119,15 +119,16 @@ describe('validateDashboardSearch', () => {
     // here as well is how two interfaces start disagreeing -- and silently swapping the
     // bounds would answer a different question from the one the link asked.
     expect(validateDashboardSearch({ from: '2026-05-01', to: '2026-04-01' })).toEqual({
-      tab: 'economic',
+      tab: 'overview',
       base: 'accrual',
       from: '2026-05-01',
       to: '2026-04-01',
     })
   })
 
-  it('offers the five tabs the dashboard has since REB-756', () => {
+  it('offers the six tabs the dashboard has since REB-1181', () => {
     expect(DASHBOARD_TABS.map((tab) => tab.id)).toEqual([
+      'overview',
       'economic',
       'commercial',
       'receivables',
@@ -136,7 +137,7 @@ describe('validateDashboardSearch', () => {
     ])
   })
 
-  it('falls back to the economic tab for a link that still names the retired operational one', () => {
-    expect(validateDashboardSearch({ tab: 'operational' }).tab).toBe('economic')
+  it('falls back to the first tab for a link that still names the retired operational one', () => {
+    expect(validateDashboardSearch({ tab: 'operational' }).tab).toBe('overview')
   })
 })

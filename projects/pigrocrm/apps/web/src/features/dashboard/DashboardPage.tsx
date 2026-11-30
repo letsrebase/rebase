@@ -9,6 +9,7 @@ import { CommercialTab } from './CommercialTab'
 import { DaFareBand } from './DaFareBand'
 import { DaysTab } from './DaysTab'
 import { EconomicTab } from './EconomicTab'
+import { OverviewTab } from './OverviewTab'
 import { PeriodPicker } from './PeriodPicker'
 import { ReceivablesTab } from './ReceivablesTab'
 import { availableTabs, resolveTab, type DashboardSearch } from './search'
@@ -60,10 +61,11 @@ export function DashboardPage({
       <PageHeader
         icon={LayoutDashboard}
         title="Home"
-        // No picker on the scadenziario: it has no period (what is owed is owed today), and a
-        // control that changed nothing on screen would be a promise the page does not keep.
+        // No picker on the scadenziario nor on «Panoramica»: they have no period (what is owed
+        // is owed today, the overview is the state of now), and a control that changed nothing
+        // on screen would be a promise the page does not keep.
         actions={
-          tab === 'receivables' ? undefined : (
+          tab === 'receivables' || tab === 'overview' ? undefined : (
             <PeriodPicker period={{ from, to }} onChange={(next) => onSearchChange(next)} />
           )
         }
@@ -96,6 +98,7 @@ export function DashboardPage({
             stood here until 6C landed are gone: both dashboards exist now, so a paragraph
             explaining their absence would be the untrue thing on the page. */}
         {waiting && <LoadingState />}
+        {!waiting && tab === 'overview' && <OverviewTab />}
         {!waiting && tab === 'commercial' && <CommercialTab period={{ from, to }} />}
         {!waiting && tab === 'receivables' && <ReceivablesTab />}
         {!waiting && tab === 'year' && <YearTab period={{ from, to }} />}

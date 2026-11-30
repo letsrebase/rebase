@@ -127,6 +127,7 @@ async def test_the_dashboard_and_automation_tools_are_registered(dashboard_serve
         names = {tool.name for tool in (await client.list_tools()).tools}
     assert "get_commercial_dashboard" in names
     assert "get_receivables_dashboard" in names
+    assert "get_home_overview" in names
     assert "describe_automations" in names
 
 
@@ -413,3 +414,54 @@ async def test_the_operational_feed_hides_account_events_from_an_agent_token(
         with factory() as session:
             session.execute(delete(Activity).where(Activity.id.in_(ids)))
             session.commit()
+
+
+# -- the company Home's overview (REB-1181) ---------------------------------------------
+
+
+async def test_the_home_overview_tool_answers_the_three_blocks_and_money_as_strings(
+    dashboard_server: Any,
+) -> None:
+    async with Client(dashboard_server) as client:
+        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+        assert tools["get_home_overview"].input_schema["properties"] == {}
+        assert tools["get_home_overview"].annotations is not None
+        assert tools["get_home_overview"].annotations.read_only_hint is True
+        body = _payload(await client.call_tool("get_home_overview", {}))
+    assert set(body) == {"to_do", "to_invoice", "sales", "calculated_at"}
+    assert set(body["to_do"]) == {
+        "monthly_reports_to_approve",
+        "inbox_waiting",
+        "proposals_pending",
+        "expense_notes_waiting",
+    }
+    assert set(body["to_invoice"]) == {
+        "confirmed_proformas",
+        "closed_period_fees",
+        "unbilled_hours",
+        "reports_to_invoice",
+    }
+    sales = body["sales"]
+    # This file's corpus is additive to whatever other files committed: at least its own rows.
+    assert sales["open_pipeline"]["count"] >= 1
+    assert Decimal(sales["open_pipeline"]["amount"]) >= Decimal("1000.00")
+    assert isinstance(sales["won_this_month"]["amount"], str)
+    assert sales["stale_after_days"] == 21  # the catalogue default: no space preference
+    assert sales["won_this_month"]["count"] >= 1
+
+
+async def test_the_home_overview_matches_the_service_it_composes(
+    dashboard_server: Any, mcp_engine: Engine
+) -> None:
+    from pigrocrm.core.config import get_settings
+    from pigrocrm.core.modules import enabled_modules
+    from pigrocrm.core.overview.service import HomeOverviewService
+
+    async with Client(dashboard_server) as client:
+        body = _payload(await client.call_tool("get_home_overview", {}))
+    with session_factory(mcp_engine)() as session:
+        service = HomeOverviewService(session, modules=enabled_modules(get_settings()))
+        direct = service.get_home_overview(ADMIN).model_dump(mode="json")
+    direct.pop("calculated_at")
+    body.pop("calculated_at")
+    assert body == direct
