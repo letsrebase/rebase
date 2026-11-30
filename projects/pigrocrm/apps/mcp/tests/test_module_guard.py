@@ -93,6 +93,7 @@ CORE_TOOLS = frozenset(
         "get_economic_dashboard",
         "get_receivables_dashboard",
         "get_operational_dashboard",
+        "get_home_overview",
         "get_unbilled_backlog",
         "list_documents",
         "get_document",
@@ -259,8 +260,11 @@ async def test_the_profile_decides_what_a_space_with_no_switch_of_its_own_lists(
     # is chosen (it waits for the onboarding's answer): its default-surface tools (REB-1046) are
     # the only difference.
     staff_only = _tools_of("staff")
-    assert company | staff_only == unchosen | staff_only
-    assert not company & staff_only
+    # `days` is off for a company and on for the others (REB-1179).
+    days_only = _tools_of("days")
+    assert company | staff_only | days_only == unchosen | staff_only
+    assert not company & staff_only and not company & days_only
+    assert days_only <= solo
     # An explicit switch outranks the profile.
     kept = await _names(
         _server(mcp_session, tmp_path, _settings(space_profile="solo", module_deals=True))
@@ -426,6 +430,7 @@ async def test_set_space_modules_refuses_a_module_with_data_the_call_does_not_na
 def test_the_resolver_reads_a_stored_switch_over_the_profile_and_a_dependency_over_both() -> None:
     assert enabled_modules(_settings(space_profile="solo")) == {
         "contracts",
+        "days",
         "purchases",
         "taxes",
         "cash",
@@ -433,6 +438,7 @@ def test_the_resolver_reads_a_stored_switch_over_the_profile_and_a_dependency_ov
     assert enabled_modules(_settings(space_profile="solo", module_deals=True)) == {
         "deals",
         "contracts",
+        "days",
         "purchases",
         "taxes",
         "cash",

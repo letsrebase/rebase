@@ -84,6 +84,7 @@ NOT_FORWARDED: dict[str, str] = {
     "onboarding_skipped": "decided per space by `skip_space_onboarding`, never by the environment",
     "module_deals": "decided per space by `set_space_modules`, never by the environment",
     "module_contracts": "decided per space by `set_space_modules`, never by the environment",
+    "module_days": "decided per space by `set_space_modules`, never by the environment",
     "module_time": "decided per space by `set_space_modules`, never by the environment",
     "module_purchases": "decided per space by `set_space_modules`, never by the environment",
     "module_taxes": "decided per space by `set_space_modules`, never by the environment",

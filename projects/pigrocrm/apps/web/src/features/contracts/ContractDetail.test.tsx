@@ -2,6 +2,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '@/lib/api'
+import { LegalEntityContext, type LegalEntityValue } from '@/lib/legalEntity'
+import type { ModuleKey } from '@/lib/modules'
+import { seedModules } from '@/lib/modules.testing'
 import { ContractDetail } from './ContractDetail'
 
 vi.mock('@tanstack/react-router', async (importOriginal) => {
@@ -29,6 +32,7 @@ function failed(error: unknown, status: number) {
 const CONTRACT = {
   id: 'c1',
   customer_id: 'cust-1',
+  legal_entity_id: 'a1',
   title: 'Sviluppo piattaforma',
   start: '2026-01-01',
   end: '2026-12-31',
@@ -122,11 +126,25 @@ function mockApi(contract: ReturnType<typeof ok> | ReturnType<typeof failed>) {
   }) as never)
 }
 
-function renderPage() {
+function renderPage(opts: { off?: ModuleKey[]; surcharge?: boolean } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  if (opts.off) seedModules(client, opts.off)
+  const record = { id: 'a1', name: 'Studio', is_default: true, active: true, social_security_surcharge: opts.surcharge === true }
+  const legalEntity = {
+    legal_entities: [record],
+    selected: null,
+    select: () => {},
+    several: false,
+    scoped: false,
+    pinned: false,
+    loaded: true,
+    byId: (id: string | null | undefined) => (id === 'a1' ? record : undefined),
+  } as unknown as LegalEntityValue
   return render(
     <QueryClientProvider client={client}>
-      <ContractDetail />
+      <LegalEntityContext value={legalEntity}>
+        <ContractDetail />
+      </LegalEntityContext>
     </QueryClientProvider>,
   )
 }
@@ -156,6 +174,40 @@ describe('ContractDetail', () => {
     // The contract's days (REB-745): its own section, with the empty state of a contract that has none.
     expect(screen.getByRole('heading', { name: 'Giornate' })).toBeInTheDocument()
     expect(await screen.findByText('Nessuna giornata su questo contratto')).toBeInTheDocument()
+  })
+
+  it('leaves out the days sections and the approval row with days off, and keeps the rest (REB-1179)', async () => {
+    mockApi(ok(CONTRACT))
+    renderPage({ off: ['days'] })
+
+    expect(await screen.findByRole('heading', { name: 'Tariffe' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Rinnovo e ricavi programmati' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Giornate' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Giornate da fatturare' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Registro giornate' })).toBeNull()
+    expect(screen.queryByText('Approvazione preventiva')).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Email al cliente' })).toBeNull()
+    expect(mockGet).not.toHaveBeenCalledWith('/api/work-units', expect.anything())
+    expect(mockGet).not.toHaveBeenCalledWith('/api/contracts/{contract_id}/email-templates', expect.anything())
+    expect(mockGet).not.toHaveBeenCalledWith('/api/contracts/{contract_id}/billable-days', expect.anything())
+  })
+
+  it('shows «Rivalsa INPS» only under a charging regime or when the contract stores it (REB-1180)', async () => {
+    mockApi(ok(CONTRACT))
+    const company = renderPage()
+    expect(await screen.findByRole('heading', { name: 'Tariffe' })).toBeInTheDocument()
+    expect(screen.queryByText('Rivalsa INPS')).toBeNull()
+    company.unmount()
+
+    mockApi(ok(CONTRACT))
+    const flat = renderPage({ surcharge: true })
+    expect(await screen.findByText('Rivalsa INPS')).toBeInTheDocument()
+    flat.unmount()
+
+    mockApi(ok({ ...CONTRACT, applies_social_charge: true }))
+    renderPage()
+    expect(await screen.findByText('Rivalsa INPS')).toBeInTheDocument()
+    expect(screen.getByText('Applicata')).toBeInTheDocument()
   })
 
   it('draws the fee occurrences only for a contract that has a recurring fee', async () => {

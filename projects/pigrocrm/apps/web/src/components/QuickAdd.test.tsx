@@ -74,6 +74,15 @@ describe('the «+» sheet', () => {
     ])
   })
 
+  it('drops «Giornata» with days off while contracts stay on (REB-1179)', () => {
+    for (const profile of ['solo', 'company'] as const) {
+      const sheet = renderQuickAdd(['days'], profile)
+      expect(labels(sheet).join('|')).not.toContain('Giornata')
+      expect(labels(sheet).join('|')).toContain('Ore')
+      cleanup()
+    }
+  })
+
   it('keeps «Giornata» third for a solo space and for one whose profile is not chosen yet (REB-1054)', () => {
     for (const profile of ['solo', null] as const) {
       const sheet = renderQuickAdd([], profile)

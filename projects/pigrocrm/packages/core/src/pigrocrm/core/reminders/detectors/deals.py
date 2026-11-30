@@ -18,6 +18,7 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import Date, Select, cast, func, literal, select
+from sqlalchemy.orm import Session
 from sqlalchemy.sql import ColumnElement
 
 from pigrocrm.core.deals.models import Deal
@@ -171,6 +172,24 @@ def detect_stale(ctx: DetectorContext) -> list[Detection]:
             )
         )
     return found
+
+
+def count_stale(session: Session, zone: str, today: date, days: int) -> int:
+    """How many open deals have had nothing on them for at least `days` days: the rows
+    `detect_stale` lists, counted by the same predicate (the Home's «Deal fermi»)."""
+    cutoff = today - timedelta(days=max(days, 1))
+    return int(
+        session.scalar(
+            select(func.count(Deal.id))
+            .join(PipelineStage, PipelineStage.id == Deal.pipeline_stage_id)
+            .where(
+                PipelineStage.type == "open",
+                Deal.deleted_at.is_(None),
+                _last_activity(zone) <= cutoff,
+            )
+        )
+        or 0
+    )
 
 
 DETECTORS = (Detector(PAST_CLOSE, detect_past_close), Detector(STALE, detect_stale))

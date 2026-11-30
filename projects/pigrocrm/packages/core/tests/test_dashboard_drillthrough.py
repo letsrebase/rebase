@@ -345,7 +345,8 @@ _SHARED_PREDICATES = [
     ),
     (
         "_overdue_predicate()",
-        (InvoiceRepository.count_overdue_not_paid, InvoiceRepository.list),
+        # `list` pages `_filtered`, which holds every filter of the list since REB-1181.
+        (InvoiceRepository.count_overdue_not_paid, InvoiceRepository._filtered),
     ),
 ]
 

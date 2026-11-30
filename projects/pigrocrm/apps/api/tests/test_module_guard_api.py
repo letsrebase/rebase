@@ -73,6 +73,7 @@ def test_a_space_with_no_profile_has_every_module_on(logged_in: TestClient) -> N
     assert [m["key"] for m in body["modules"]] == [
         "deals",
         "contracts",
+        "days",
         "time",
         "purchases",
         "taxes",
@@ -150,7 +151,8 @@ def test_a_stale_credential_is_still_a_401_not_a_leak_of_which_modules_are_on(
 @pytest.mark.parametrize(
     ("module", "paths"),
     [
-        ("contracts", ["/api/contracts", "/api/work-units", "/api/analytics/days"]),
+        ("contracts", ["/api/contracts"]),
+        ("days", ["/api/work-units", "/api/analytics/days"]),
         (
             "purchases",
             [
@@ -174,7 +176,11 @@ def test_a_stale_credential_is_still_a_401_not_a_leak_of_which_modules_are_on(
     ],
 )
 def test_each_module_owns_its_routes(logged_in: TestClient, module: str, paths: list[str]) -> None:
-    assert _switch(logged_in, off=[module]).status_code == 200
+    # `days` needs `contracts`: switching one off names its dependant too.
+    assert (
+        _switch(logged_in, off=[module, "days"] if module == "contracts" else [module]).status_code
+        == 200
+    )
 
     for path in paths:
         response = logged_in.get(path, params={"year": 2026, "date_from": "2026-01-01"})
@@ -184,7 +190,7 @@ def test_each_module_owns_its_routes(logged_in: TestClient, module: str, paths: 
 
 def test_a_route_across_modules_exists_only_with_all_of_them_on(logged_in: TestClient) -> None:
     deal = _deal(logged_in)
-    assert _switch(logged_in, off=["contracts"]).status_code == 200
+    assert _switch(logged_in, off=["contracts", "days"]).status_code == 200
 
     # The deal's own pages stay; the conversion to a contract needs both.
     assert logged_in.get(f"/api/deals/{deal['id']}").status_code == 200
@@ -295,7 +301,7 @@ def test_the_ceiling_simulator_needs_deals_only_for_a_saved_deal_and_contracts_f
     assert saved.status_code == 404
     assert saved.json()["code"] == "module_off"
 
-    assert _switch(logged_in, off=["contracts"]).status_code == 200
+    assert _switch(logged_in, off=["contracts", "days"]).status_code == 200
     cap = logged_in.get(
         url,
         params={
@@ -312,7 +318,7 @@ def test_a_contracts_expenses_and_proposals_need_the_contracts_module(
     logged_in: TestClient,
 ) -> None:
     ghost = "00000000-0000-0000-0000-000000000001"
-    assert _switch(logged_in, off=["contracts"]).status_code == 200
+    assert _switch(logged_in, off=["contracts", "days"]).status_code == 200
 
     accepted = logged_in.post(f"/api/proposals/{ghost}/accept", json={})
     assert accepted.status_code == 404
@@ -327,6 +333,46 @@ def test_a_contracts_expenses_and_proposals_need_the_contracts_module(
     expenses = logged_in.get(f"/api/contracts/{ghost}/expenses")
     assert expenses.status_code == 404
     assert expenses.json()["code"] == "module_off"
+
+
+def test_days_off_leaves_the_contract_and_takes_the_register_and_the_day_proposals(
+    logged_in: TestClient,
+) -> None:
+    ghost = "00000000-0000-0000-0000-000000000001"
+    assert _switch(logged_in, off=["days"]).status_code == 200
+
+    assert logged_in.get("/api/contracts").status_code == 200
+    for method, path in (
+        ("get", f"/api/contracts/{ghost}/billable-days"),
+        ("get", f"/api/contracts/{ghost}/register"),
+        ("get", f"/api/contracts/{ghost}/register/csv"),
+        ("post", f"/api/contracts/{ghost}/register/pdf"),
+        ("post", f"/api/contracts/{ghost}/invoice-days"),
+        ("get", "/api/work-units"),
+        ("post", f"/api/contracts/{ghost}/approval-request/preview"),
+    ):
+        response = getattr(logged_in, method)(path)
+        assert response.status_code == 404, (path, response.text)
+        assert response.json()["code"] == "module_off", path
+    # A fee is the contract's, so its route is still open: the contract is what is not there.
+    assert logged_in.get(f"/api/contracts/{ghost}/fee-occurrences").json()["code"] != "module_off"
+    # A proposed day writes a work unit, so it is refused while the days module is off.
+    day = logged_in.post(
+        "/api/proposals",
+        json={
+            "document_id": ghost,
+            "contract_id": ghost,
+            "target_type": "work_unit",
+            "proposed_fields": {},
+            "excerpt": "x",
+            "confidence": "0.5",
+        },
+    )
+    assert day.status_code == 404, day.text
+    assert day.json()["code"] == "module_off"
+
+    assert _switch(logged_in, on=["days"]).status_code == 200
+    assert logged_in.get("/api/work-units", params={"from": "2026-01-01"}).status_code == 200
 
 
 def test_confirm_off_must_name_a_module_that_is_being_switched_off(logged_in: TestClient) -> None:
@@ -372,6 +418,7 @@ def test_confirming_a_profile_writes_a_row_for_every_module_and_touches_no_recor
     assert {k: m["stored"] for k, m in modules.items()} == {
         "deals": False,
         "contracts": True,
+        "days": True,
         "time": False,
         "purchases": True,
         "taxes": True,
@@ -382,6 +429,7 @@ def test_confirming_a_profile_writes_a_row_for_every_module_and_touches_no_recor
     assert {k: m["enabled"] for k, m in modules.items()} == {
         "deals": False,
         "contracts": True,
+        "days": True,
         "time": False,
         "purchases": True,
         "taxes": True,

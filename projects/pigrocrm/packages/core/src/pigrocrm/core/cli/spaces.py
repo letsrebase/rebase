@@ -80,6 +80,10 @@ def ensure_space_defaults(settings: Settings) -> int:
     uvicorn would start with a URL that cannot log in. The root installation is not in
     the registry: it is migrated by the CMD and visited here only for its profile.
 
+    Then each space (and the root) keeps on every module that holds records and has no row of
+    its own, whatever its profile (`days`, split from `contracts`, must not hide the work days
+    of a company space).
+
     A last step gives each space the profile it has no row for (spec 2026-11-09 B7, REB-955):
     `company` for the one `PIGROCRM_LEADS_SPACE` names, wherever it lives (a registry
     space or the root), `solo` with `deals` on for a space a hub match opened
@@ -135,6 +139,7 @@ def _furnish_registry(settings: Settings) -> None:
             else:
                 print(f"{slug}: schema migrated from {before or 'zero'} to {after}")
             _ensure_profile(engine, slug, settings, _inferred_profile(settings, slug, hub_opened))
+            _keep_modules_on(engine, slug, settings)
             _reconcile_due_items(engine, slug)
             try:
                 with session_factory(engine)() as space:
@@ -240,6 +245,23 @@ def _ensure_profile(
         print(f"{label}: profile already set, left as it is")
 
 
+def _keep_modules_on(engine: Engine, label: str, settings: Settings) -> None:
+    """One space's step that keeps a module on while it holds records and has no row of its own
+    (`days`, split from `contracts`), whatever the profile. Never raises, says what it did."""
+    slug = None if label == ROOT_LABEL else label
+    try:
+        with session_factory(engine)() as space:
+            bind_scope(space, Actor.system())
+            written = SpaceModulesService(
+                space, space_base_settings(settings, slug)
+            ).keep_on_with_data(Actor.system())
+    except Exception as exc:  # noqa: BLE001 - one space must not stop the others
+        print(f"{label}: modules with data not kept on ({type(exc).__name__})", file=sys.stderr)
+        return
+    if written:
+        print(f"{label}: kept on because they hold records: {', '.join(written)}")
+
+
 def _reconcile_due_items(engine: Engine, label: str) -> bool:
     """One installation's due-item step, on the engine it is given: every invoice written by
     the previous release gets its due item or is brought back in step with it (spec
@@ -312,11 +334,11 @@ def _profile_root(settings: Settings) -> None:
     inferred: tuple[Profile, str] | None = None
     if leads and settings.root_slug and leads == settings.root_slug:
         inferred = ("company", "rebase's own space")
-    if inferred is None:
-        return
     try:
         with space_engine(settings.owner_database_url) as engine:
-            _ensure_profile(engine, ROOT_LABEL, settings, inferred)
+            if inferred is not None:
+                _ensure_profile(engine, ROOT_LABEL, settings, inferred)
+            _keep_modules_on(engine, ROOT_LABEL, settings)
     except Exception as exc:  # noqa: BLE001 - the boot must not stop here
         print(f"{ROOT_LABEL}: profile not written ({type(exc).__name__})", file=sys.stderr)
 

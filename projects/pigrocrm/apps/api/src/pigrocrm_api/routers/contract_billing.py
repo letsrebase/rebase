@@ -26,6 +26,7 @@ router = APIRouter(
     prefix="/api/contracts",
     tags=["contract-billing"],
     responses=PROBLEM_RESPONSES,
+    # The fee routes are `contracts`'; the days, the register and its files add `days` per route.
     dependencies=[Depends(get_actor), module_guard("contracts")],
 )
 
@@ -33,7 +34,9 @@ DateFrom = Annotated[date, Query(alias="from", description="From the day, YYYY-M
 DateTo = Annotated[date, Query(alias="to", description="To the day, YYYY-MM-DD, inclusive")]
 
 
-@router.get("/{contract_id}/billable-days", response_model=BillableDays)
+@router.get(
+    "/{contract_id}/billable-days", response_model=BillableDays, dependencies=[module_guard("days")]
+)
 def get_billable_days(
     contract_id: UUID,
     session: SessionDep,
@@ -48,7 +51,10 @@ def get_billable_days(
 
 
 @router.post(
-    "/{contract_id}/invoice-days", response_model=InvoiceRead, status_code=status.HTTP_201_CREATED
+    "/{contract_id}/invoice-days",
+    response_model=InvoiceRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[module_guard("days")],
 )
 def invoice_days(
     contract_id: UUID,
@@ -125,7 +131,9 @@ def invoice_fee(
     return billed
 
 
-@router.get("/{contract_id}/register", response_model=ContractRegister)
+@router.get(
+    "/{contract_id}/register", response_model=ContractRegister, dependencies=[module_guard("days")]
+)
 def get_register(
     contract_id: UUID, session: SessionDep, actor: ActorDep, date_from: DateFrom, date_to: DateTo
 ) -> ContractRegister:
@@ -134,7 +142,7 @@ def get_register(
     return ContractRegisterService(session).build(contract_id, date_from, date_to, actor)
 
 
-@router.get("/{contract_id}/register/csv")
+@router.get("/{contract_id}/register/csv", dependencies=[module_guard("days")])
 def get_register_csv(
     contract_id: UUID, session: SessionDep, actor: ActorDep, date_from: DateFrom, date_to: DateTo
 ) -> Response:
@@ -148,7 +156,10 @@ def get_register_csv(
 
 
 @router.post(
-    "/{contract_id}/register/pdf", response_model=DocumentRead, status_code=status.HTTP_201_CREATED
+    "/{contract_id}/register/pdf",
+    response_model=DocumentRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[module_guard("days")],
 )
 def render_register_pdf(
     contract_id: UUID,

@@ -240,7 +240,17 @@ def test_the_read_says_where_the_address_is_and_the_picker_lists_the_province(
     province's municipalities, whose name fixes it."""
     url = legal_entity_url(logged_in)
     first = logged_in.get(url).json()
-    read_only = {"id", "is_default", "active", "logo_key", "signature_key", "place", "created_at"}
+    read_only = {
+        "id",
+        "is_default",
+        "active",
+        "logo_key",
+        "signature_key",
+        "place",
+        "created_at",
+        "pack_id",
+        "social_security_surcharge",
+    }
     body = {k: v for k, v in first.items() if k not in read_only}
     saved = logged_in.put(url, json={**body, "city": "Reggio Emilia", "province": "RE"})
     assert saved.status_code == 200, saved.text

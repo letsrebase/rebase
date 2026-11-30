@@ -453,7 +453,7 @@ def simulate_ceiling(
     )
 
 
-@router.get("/days", response_model=DaysAnalysis, dependencies=[module_guard("contracts")])
+@router.get("/days", response_model=DaysAnalysis, dependencies=[module_guard("days")])
 def days_analysis(
     session: SessionDep,
     actor: ActorDep,

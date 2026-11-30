@@ -365,6 +365,27 @@ class DealRepository:
             or 0
         )
 
+    def open_totals(
+        self, close_from: date | None = None, close_to: date | None = None
+    ) -> tuple[int, Decimal]:
+        """How many deals sit in an open stage and the `Σ valore_previsto` of them (a deal with
+        no value adds nothing, as in `pipeline_summary`), limited to the ones whose
+        `expected_close_date` falls in `[close_from, close_to]` when both are given. The Home's
+        «Pipeline aperta» and «Chiudono questo mese»; the same predicate as `expected_closures`."""
+        conditions = [Deal.deleted_at.is_(None), PipelineStage.type == "open"]
+        if close_from is not None and close_to is not None:
+            conditions += [
+                Deal.expected_close_date.is_not(None),
+                Deal.expected_close_date >= close_from,
+                Deal.expected_close_date <= close_to,
+            ]
+        row = self.session.execute(
+            select(func.count(Deal.id), func.coalesce(func.sum(Deal.expected_value), literal(0)))
+            .join(PipelineStage, PipelineStage.id == Deal.pipeline_stage_id)
+            .where(*conditions)
+        ).one()
+        return int(row[0]), round_money(Decimal(row[1] or 0))
+
     def unattributable_closures(self, legal_entity_id: UUID | None = None) -> int:
         """Deals in a terminal stage with no `closed_at`.
 

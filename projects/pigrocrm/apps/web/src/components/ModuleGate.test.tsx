@@ -52,8 +52,8 @@ describe('ModuleGate (REB-953)', () => {
     ['/app/deal/list', ['deals'], 'Deal'],
     ['/app/deal/3f0c2a10', ['deals'], 'Deal'],
     ['/app/contracts/3f0c2a10', ['contracts'], 'Contratti'],
-    ['/app/days/new', ['contracts'], 'Contratti'],
-    ['/app/approvals/new', ['contracts'], 'Contratti'],
+    ['/app/days/new', ['days'], 'Giornate'],
+    ['/app/approvals/new', ['days'], 'Giornate'],
     ['/app/hours', ['time'], 'Ore'],
     ['/app/settings/cost-categories', ['purchases'], 'Acquisti'],
     // «Fornitori» is the purchases module's page; a stale bookmark says why (REB-1053).

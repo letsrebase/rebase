@@ -39,7 +39,7 @@ def test_collaborators_is_off_by_default_and_on_only_by_its_own_row() -> None:
 @pytest.mark.parametrize(
     ("profile", "expected"),
     [
-        ("solo", {"contracts", "purchases", "taxes", "cash"}),
+        ("solo", {"contracts", "days", "purchases", "taxes", "cash"}),
         ("company", {"deals", "contracts", "time", "purchases", "taxes", "cash"}),
     ],
 )
@@ -53,6 +53,15 @@ def test_a_stored_switch_outranks_the_profile_default_either_way() -> None:
         _settings(space_profile="company", module_contracts=False)
     )
     assert "purchases" not in enabled_modules(_settings(module_purchases=False))
+
+
+def test_days_follows_contracts_and_is_off_for_a_company_unless_its_row_says_so() -> None:
+    assert "days" not in enabled_modules(_settings(space_profile="company"))
+    assert "days" in enabled_modules(_settings(space_profile="company", module_days=True))
+    assert "days" not in enabled_modules(_settings(space_profile="solo", module_contracts=False))
+    assert "days" not in enabled_modules(
+        _settings(space_profile="company", module_contracts=False, module_days=True)
+    )
 
 
 def test_a_module_whose_requirement_is_off_reads_as_off_whatever_its_own_row_says() -> None:

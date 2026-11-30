@@ -26,6 +26,7 @@ import {
   useInvoiceLines,
   type PaymentStatus,
 } from '@/features/invoices/queries'
+import { isZero } from '@/features/cash/schedule/labels'
 import { useLegalEntity } from '@/lib/legalEntity'
 import { useCan } from '@/lib/auth'
 
@@ -156,8 +157,12 @@ export function InvoiceDetail() {
               <dd>{formatMoney(row.vat_amount)}</dd>
               {/* Stored but outside the total: DatiBollo declares that the issuer settled
                   it virtually, so adding it here would overstate what the customer owes. */}
-              <dt className="text-muted-foreground">Bollo</dt>
-              <dd>{formatMoney(row.stamp_duty)}</dd>
+              {isZero(row.stamp_duty) ? null : (
+                <>
+                  <dt className="text-muted-foreground">Bollo</dt>
+                  <dd>{formatMoney(row.stamp_duty)}</dd>
+                </>
+              )}
               <dt className="text-muted-foreground font-medium">Totale</dt>
               <dd className="font-medium">{formatMoney(row.total)}</dd>
               {payment !== null ? (

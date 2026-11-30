@@ -24,10 +24,10 @@ from pigrocrm.core.invoices.schemas import (
     PaymentStatus,
 )
 from pigrocrm.core.invoices.service import InvoiceService
+from pigrocrm.core.legal_entities.reading import read_row
 from pigrocrm.core.legal_entities.schemas import (
     TEMPLATE_EXCLUDED_FIELDS,
     LegalEntityCreate,
-    LegalEntityRead,
     LegalEntityUpsert,
 )
 from pigrocrm.core.legal_entities.service import LegalEntityService
@@ -320,20 +320,24 @@ LEGAL_ENTITY_FIELDS: Final[set[str]] = {
     "country",
     "is_default",
     "active",
+    "pack_id",
+    "social_security_surcharge",
 }
 
 
 # What `describe_legal_entity` adds beyond the row, or derives from it, and what
 # `update_legal_entity` ignores on the way back: the two image flags, and `place` (REB-1069),
 # the region and municipality codes read from the address.
-READ_ONLY_FLAGS: Final[frozenset[str]] = frozenset({"has_logo", "has_signature", "place"})
+READ_ONLY_FLAGS: Final[frozenset[str]] = frozenset(
+    {"has_logo", "has_signature", "place", "pack_id", "social_security_surcharge"}
+)
 
 
 def suggest_legal_entity(context: McpContext, country: str | None) -> dict[str, Any]:
     """The legal entity `LegalEntityService.propose` picks for a customer of `country`
     (REB-624, spec 2026-10-03 §1.6), in the shape `list_legal_entities` answers."""
     row = LegalEntityService(context.session).propose(country)
-    return LegalEntityRead.model_validate(row).model_dump(mode="json", include=LEGAL_ENTITY_FIELDS)
+    return read_row(context.session, row).model_dump(mode="json", include=LEGAL_ENTITY_FIELDS)
 
 
 def list_legal_entities(context: McpContext) -> list[dict[str, Any]]:

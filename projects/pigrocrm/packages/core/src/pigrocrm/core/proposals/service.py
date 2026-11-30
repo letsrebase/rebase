@@ -16,6 +16,7 @@ trigger `work_unit_enforce_state_machine` enforces it here exactly as it would t
 this method just never gives an agent a way to reach the raw write directly.
 """
 
+from collections.abc import Set as AbstractSet
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
@@ -39,6 +40,7 @@ from pigrocrm.core.inbox.access import visible_item
 from pigrocrm.core.inbox.models import MAX_READ_ATTEMPTS, InboxItem
 from pigrocrm.core.labels import PROPOSAL_STATUS, label
 from pigrocrm.core.legal_entities.service import LegalEntityService
+from pigrocrm.core.modules.registry import require_in
 from pigrocrm.core.organizations.models import Organization
 from pigrocrm.core.proposals.access import visible_to
 from pigrocrm.core.proposals.models import INBOX_TARGET_TYPES, Proposal
@@ -187,13 +189,18 @@ class ProposalService:
 
     # ---- create (the one proposal-creation step, reachable from any door) ---------
 
-    def create(self, data: ProposalCreate, actor: Actor) -> ProposalRead:
+    def create(
+        self, data: ProposalCreate, actor: Actor, *, modules: AbstractSet[str] | None = None
+    ) -> ProposalRead:
         """Reads a `documents` row and a `target_type`, never a source: whether the
         document arrived through `import_drive_file`, a direct upload, or a mail
         attachment archived the same way, this is the single call every door
         converges on (spec §10's own "none of the three needs its own
-        proposal-creation code path")."""
+        proposal-creation code path"). `modules` is what the space has on (`None`: everything): a
+        proposed day needs `days`, since accepting it writes a work unit."""
         actor.require_write("create_proposal")
+        if data.target_type == "work_unit" and modules is not None:
+            require_in(modules, "days")
         # One dispatch per target type, and no `else` that reads a kind this method does not
         # know as a day (REB-972): the source it reads from, then what it proposes.
         item: InboxItem | None = None
@@ -440,15 +447,25 @@ class ProposalService:
         self.session.flush()
         return ProposalRead.model_validate(proposal)
 
-    def accept(self, proposal_id: UUID, data: ProposalAccept, actor: Actor) -> ProposalRead:
+    def accept(
+        self,
+        proposal_id: UUID,
+        data: ProposalAccept,
+        actor: Actor,
+        *,
+        modules: AbstractSet[str] | None = None,
+    ) -> ProposalRead:
         """One transaction, start to finish: the target row (`Contract`+`RateCard`,
         or `Approval`+`WorkUnit`) is built, the proposal's own `status`/`accepted_fields`
         /`result_id`/`decided_by`/`decided_at` are set, and exactly one commit closes
         all of it. A `'work_unit'` accept never leaves a day at `'proposed'` because
-        there is no separate call in between that could be interrupted."""
+        there is no separate call in between that could be interrupted. `modules` is what the
+        space has on (`None`: everything): accepting a day needs `days`."""
         actor.require_person("accept_proposal")
         actor.require_write("accept_proposal")
         proposal = self._require_pending(proposal_id, actor)
+        if proposal.target_type == "work_unit" and modules is not None:
+            require_in(modules, "days")
         decider = self._decider(actor)
         accepted = (
             data.accepted_fields

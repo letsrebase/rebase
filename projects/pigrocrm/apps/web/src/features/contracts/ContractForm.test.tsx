@@ -3,6 +3,9 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '@/lib/api'
+import { LegalEntityContext, type LegalEntityValue } from '@/lib/legalEntity'
+import type { ModuleKey } from '@/lib/modules'
+import { seedModules } from '@/lib/modules.testing'
 import { ContractForm } from './ContractForm'
 import type { Contract } from './queries'
 
@@ -137,5 +140,89 @@ describe('ContractForm, the cap on the customer’s share', () => {
     expect(message).toBeInTheDocument()
     expect(box).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+})
+
+describe('ContractForm, the lines that follow the space (REB-1179, REB-1180)', () => {
+  const entity = (social_security_surcharge: boolean) =>
+    ({ id: 'a1', name: 'Studio', is_default: true, active: true, social_security_surcharge }) as never
+
+  function renderWith(opts: { surcharge: boolean; off?: ModuleKey[]; contract?: Contract }) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    seedModules(client, opts.off ?? [])
+    const record = entity(opts.surcharge)
+    const value: LegalEntityValue = {
+      legal_entities: [record],
+      selected: null,
+      select: () => {},
+      several: false,
+      scoped: false,
+      pinned: false,
+      loaded: true,
+      byId: (id) => (id === 'a1' ? record : undefined),
+    }
+    return render(
+      <QueryClientProvider client={client}>
+        <LegalEntityContext value={value}>
+          <ContractForm open onOpenChange={vi.fn()} customerId="cust-1" contract={opts.contract} />
+        </LegalEntityContext>
+      </QueryClientProvider>,
+    )
+  }
+
+  it('offers the INPS surcharge only where the legal entity’s regime charges it', async () => {
+    const { unmount } = renderWith({ surcharge: true })
+    expect(await screen.findByLabelText('Applica la rivalsa INPS in fattura')).toBeInTheDocument()
+    unmount()
+
+    renderWith({ surcharge: false })
+    await screen.findByLabelText('Titolo')
+    expect(screen.queryByLabelText('Applica la rivalsa INPS in fattura')).toBeNull()
+  })
+
+  it('reads the regime of the customer’s legal entity on a new contract, not the default’s', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    seedModules(client, [])
+    const standing = entity(false)
+    const flat = { id: 'b2', name: 'Ditta', is_default: false, active: true, social_security_surcharge: true } as never
+    vi.mocked(api.GET).mockImplementation(((path: string) =>
+      path === '/api/organizations/{organization_id}'
+        ? ok({ id: 'cust-1', legal_entity_id: 'b2' })
+        : ok(null)) as never)
+    const value: LegalEntityValue = {
+      legal_entities: [standing, flat],
+      selected: null,
+      select: () => {},
+      several: true,
+      scoped: false,
+      pinned: false,
+      loaded: true,
+      byId: (id) => (id === 'a1' ? standing : id === 'b2' ? flat : undefined),
+    }
+    render(
+      <QueryClientProvider client={client}>
+        <LegalEntityContext value={value}>
+          <ContractForm open onOpenChange={vi.fn()} customerId="cust-1" />
+        </LegalEntityContext>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByLabelText('Applica la rivalsa INPS in fattura')).toBeInTheDocument()
+  })
+
+  it('keeps the surcharge box on a contract that already stores it', async () => {
+    renderWith({ surcharge: false, contract: { ...CONTRACT, applies_social_charge: true } })
+    expect(await screen.findByLabelText('Applica la rivalsa INPS in fattura')).toBeChecked()
+  })
+
+  it('asks for the client’s prior approval only with days on', async () => {
+    const { unmount } = renderWith({ surcharge: false })
+    expect(
+      await screen.findByLabelText('Richiede l’approvazione preventiva del cliente'),
+    ).toBeInTheDocument()
+    unmount()
+
+    renderWith({ surcharge: false, off: ['days'] })
+    await screen.findByLabelText('Titolo')
+    expect(screen.queryByLabelText('Richiede l’approvazione preventiva del cliente')).toBeNull()
   })
 })

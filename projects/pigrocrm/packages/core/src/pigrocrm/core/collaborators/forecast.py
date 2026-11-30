@@ -26,10 +26,11 @@ from uuid import UUID
 
 from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.orm import Session
+from sqlalchemy.sql import ColumnElement
 
 from pigrocrm.core.collaborators import payments
 from pigrocrm.core.collaborators.models import PAYMENT_DAYS_LIMIT, Engagement
-from pigrocrm.core.contracts.models import Contract
+from pigrocrm.core.contracts.models import Contract, RateCard
 from pigrocrm.core.db import today_local
 from pigrocrm.core.db.clock import month_bounds
 from pigrocrm.core.due_items.models import DueItem
@@ -271,50 +272,78 @@ class EngagementForecastService:
 
         Several invoices can cover one period; the latest one is the one the freelancer waits
         for, since the client has paid for the work only once the last of them is settled."""
-        served = []
-        if engagement.deal_id is not None:
-            served.append(Invoice.deal_id == engagement.deal_id)
-        if engagement.contract_id is not None:
-            served.append(
-                exists().where(
-                    WorkUnit.contract_id == engagement.contract_id,
-                    WorkUnit.invoice_line_id == InvoiceLine.id,
-                    # The lines a proforma was built on stay its own when it is issued.
-                    or_(
-                        InvoiceLine.invoice_id == Invoice.id,
-                        InvoiceLine.invoice_id == Invoice.origin_proforma_id,
-                    ),
-                )
-            )
-        # An invoice with no accrual period belongs to the period that ended last before it was
-        # issued: from the period's last day up to, not including, the next month's last day,
-        # so two consecutive periods never claim the same invoice.
-        year, month = billing.period_end.year, billing.period_end.month
-        following = month_bounds(year + month // 12, month % 12 + 1)[1]
-        covers = or_(
-            and_(
-                Invoice.accrual_from <= billing.period_end,
-                Invoice.accrual_to >= billing.period_start,
-            ),
-            and_(
-                Invoice.accrual_from.is_(None),
-                Invoice.issue_date >= billing.period_end,
-                Invoice.issue_date < following,
-            ),
-        )
         stmt = (
             join_sales_item(select(DueItem))
             .where(
-                Invoice.customer_id == engagement.client_organization_id,
+                *period_invoice_conditions(engagement, billing.period_start, billing.period_end),
                 Invoice.legal_entity_id == legal_entity_id,
-                Invoice.type == "invoice",
-                Invoice.status == "issued",
-                Invoice.deleted_at.is_(None),
                 DueItem.state.in_(("expected", "settled")),
-                or_(*served),
-                covers,
             )
             .order_by(Invoice.issue_date.desc(), Invoice.id.desc())
             .limit(1)
         )
         return self.session.execute(stmt).scalar_one_or_none()
+
+
+def period_invoice_conditions(
+    engagement: Engagement,
+    period_start: dt.date,
+    period_end: dt.date,
+    *,
+    contract_rate_lines: bool = False,
+) -> list[ColumnElement[bool]]:
+    """The conditions on `Invoice` that make an issued sales invoice the one a period of the
+    engagement is billed on: the engagement's client, the engagement's deal or its contract's
+    worked days, and the period (the invoice's accrual period overlaps it, or, with no accrual
+    period, it was issued in the month after the period ends). The one pairing rule, read by the
+    forecasts above and by `invoicing.reports_to_invoice`.
+
+    `contract_rate_lines` also takes a line priced on one of the contract's rate cards (a fee
+    billed with «Fattura il canone») as billing the contract: what a space that bills the client
+    with no work days has, which the Home's reports to invoice must see (REB-1181). The payment
+    forecasts keep the days alone, the rule they were measured on."""
+    served = []
+    if engagement.deal_id is not None:
+        served.append(Invoice.deal_id == engagement.deal_id)
+    # The lines a proforma was built on stay its own when it is issued.
+    own_line = or_(
+        InvoiceLine.invoice_id == Invoice.id,
+        InvoiceLine.invoice_id == Invoice.origin_proforma_id,
+    )
+    if engagement.contract_id is not None:
+        served.append(
+            exists().where(
+                WorkUnit.contract_id == engagement.contract_id,
+                WorkUnit.invoice_line_id == InvoiceLine.id,
+                own_line,
+            )
+        )
+        if contract_rate_lines:
+            served.append(
+                exists().where(
+                    RateCard.contract_id == engagement.contract_id,
+                    InvoiceLine.rate_card_id == RateCard.id,
+                    own_line,
+                )
+            )
+    # An invoice with no accrual period belongs to the period that ended last before it was
+    # issued: from the period's last day up to, not including, the next month's last day,
+    # so two consecutive periods never claim the same invoice.
+    year, month = period_end.year, period_end.month
+    following = month_bounds(year + month // 12, month % 12 + 1)[1]
+    covers = or_(
+        and_(Invoice.accrual_from <= period_end, Invoice.accrual_to >= period_start),
+        and_(
+            Invoice.accrual_from.is_(None),
+            Invoice.issue_date >= period_end,
+            Invoice.issue_date < following,
+        ),
+    )
+    return [
+        Invoice.customer_id == engagement.client_organization_id,
+        Invoice.type == "invoice",
+        Invoice.status == "issued",
+        Invoice.deleted_at.is_(None),
+        or_(*served),
+        covers,
+    ]

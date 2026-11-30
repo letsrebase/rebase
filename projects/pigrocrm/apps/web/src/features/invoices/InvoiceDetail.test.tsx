@@ -65,10 +65,12 @@ function line(id: string, description: string): InvoiceLine {
 const INVOICES: Record<string, Invoice> = {
   'inv-1': draftInvoice('inv-1', '2026-11-01'),
   'inv-2': draftInvoice('inv-2', '2026-12-15'),
+  'inv-3': { ...draftInvoice('inv-3', '2026-12-15'), stamp_duty: '2.00' } as Invoice,
 }
 const LINES: Record<string, InvoiceLine[]> = {
   'inv-1': [line('l-1', 'Consulenza ottobre')],
   'inv-2': [line('l-2', 'Consulenza novembre')],
+  'inv-3': [line('l-3', 'Consulenza dicembre')],
 }
 
 vi.mock('@/features/invoices/queries', async (importOriginal) => {
@@ -102,5 +104,22 @@ describe('InvoiceDetail', () => {
 
     expect(screen.getByLabelText('Scadenza')).toHaveValue('2026-12-15')
     expect(screen.getByLabelText('Descrizione')).toHaveValue('Consulenza novembre')
+  })
+
+  it('draws the «Bollo» row only for an invoice that carries stamp duty (REB-1180)', () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const tree = () => (
+      <QueryClientProvider client={client}>
+        <InvoiceDetail />
+      </QueryClientProvider>
+    )
+    current = 'inv-1'
+    const view = render(tree())
+    expect(screen.queryByText('Bollo')).toBeNull()
+
+    current = 'inv-3'
+    view.rerender(tree())
+    expect(screen.getByText('Bollo')).toBeInTheDocument()
+    current = 'inv-1'
   })
 })

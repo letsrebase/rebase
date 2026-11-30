@@ -77,8 +77,11 @@ function ContractLink({ contract }: { contract: Pick<Contract, 'id' | 'title'> }
  * read (`billable-days`), so the line says what the draft will carry; nothing is added up
  * across contracts, because their currencies and rate cards are not the same sum.
  */
-function ToInvoice({ contracts }: { contracts: Contract[] }) {
-  const days = useQueries({ queries: contracts.map((contract) => billableDaysOptions(contract.id)) })
+function ToInvoice({ contracts, daysOn }: { contracts: Contract[]; daysOn: boolean }) {
+  // The ready days are `days`'s (REB-1179): with it off nothing is asked and only the fees remain.
+  const days = useQueries({
+    queries: contracts.map((contract) => ({ ...billableDaysOptions(contract.id), enabled: daysOn })),
+  })
   const reminders = useReminders()
   // The reminders are the caller's across every legal entity and every contract status; the
   // list above is the sidebar's legal entity's active contracts, so a fee counts only for one.
@@ -90,7 +93,7 @@ function ToInvoice({ contracts }: { contracts: Contract[] }) {
       activeIds.has(reminder.entity_id),
   )
 
-  if (days.some((query) => query.isPending) || reminders.isPending) {
+  if ((daysOn && days.some((query) => query.isPending)) || reminders.isPending) {
     return <Loading />
   }
 
@@ -100,7 +103,7 @@ function ToInvoice({ contracts }: { contracts: Contract[] }) {
     (error): error is Error => error !== null && error !== undefined,
   )
   const rows = contracts.flatMap((contract, index) => {
-    const ready = days[index]?.data
+    const ready = daysOn ? days[index]?.data : undefined
     if (!ready || ready.work_units === 0) return []
     return [{ contract, ready }]
   })
@@ -303,6 +306,7 @@ function FlatRateFigures({
 export function SoloHome({ notice }: { notice?: ReactNode }) {
   const modules = useModules()
   const contractsOn = modules.on('contracts')
+  const daysOn = modules.on('days')
   const taxesOn = modules.on('taxes')
   const { selected, legal_entities, several } = useLegalEntity()
   const active = useActiveContracts(selected, contractsOn)
@@ -318,13 +322,16 @@ export function SoloHome({ notice }: { notice?: ReactNode }) {
       <div className="space-y-8 px-8 py-6">
         {notice}
         {contractsOn && (
-          <Section title="Da fatturare ora" hint="Giornate pronte e canoni del periodo chiuso.">
+          <Section title="Da fatturare ora" hint={
+              daysOn ? 'Giornate pronte e canoni del periodo chiuso.' : 'Canoni del periodo chiuso.'
+            }
+          >
             {active.isError ? (
               <QueryErrorBanner error={active.error} />
             ) : active.isPending || !active.data ? (
               <Loading />
             ) : (
-              <ToInvoice contracts={active.data} />
+              <ToInvoice contracts={active.data} daysOn={daysOn} />
             )}
           </Section>
         )}

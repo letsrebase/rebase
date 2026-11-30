@@ -380,6 +380,40 @@ def test_create_gives_to_second_legal_entity_its_profile_in_one_call(db_session:
     assert [a.id for a in service.list(ADMIN)] == [first.id, created.id]
 
 
+def test_the_read_carries_the_pack_and_whether_it_charges_the_inps_surcharge(
+    db_session: Session,
+) -> None:
+    service = LegalEntityService(db_session)
+    bare = service.upsert_default(_upsert(), ADMIN)
+    srl = service.create(
+        _create(
+            name="srl",
+            vat_number="GB000000001",
+            fiscal_profile=FiscalProfileUpsert(pack_id="it-company", regime_code="RF01"),
+        ),
+        ADMIN,
+    )
+    flat = service.create(
+        _create(
+            name="forfettario",
+            vat_number="GB000000002",
+            fiscal_profile=FiscalProfileUpsert(pack_id="it-flat-rate", regime_code="RF19"),
+        ),
+        ADMIN,
+    )
+    # Created with the profile, not read back from a stale row.
+    assert (srl.pack_id, srl.social_security_surcharge) == ("it-company", False)
+    assert (flat.pack_id, flat.social_security_surcharge) == ("it-flat-rate", True)
+    assert (bare.pack_id, bare.social_security_surcharge) == (None, False)
+
+    listed = {
+        item.id: (item.pack_id, item.social_security_surcharge) for item in service.list(ADMIN)
+    }
+    assert listed[srl.id] == ("it-company", False)
+    assert listed[flat.id] == ("it-flat-rate", True)
+    assert (service.get(ADMIN, flat.id).pack_id) == "it-flat-rate"
+
+
 def test_the_first_legal_entity_to_space_creates_is_its_default(db_session: Session) -> None:
     created = LegalEntityService(db_session).create(_create(), ADMIN)
     assert created.is_default is True

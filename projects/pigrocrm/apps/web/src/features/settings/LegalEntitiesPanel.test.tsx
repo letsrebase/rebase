@@ -53,6 +53,8 @@ function legal_entity(id: string, name: string, overrides: Partial<LegalEntityRe
     fiscal_year_end_day: 31,
     registration_date: null,
     place: { status: 'unknown' },
+    pack_id: null,
+    social_security_surcharge: false,
     created_at: '2026-08-20T09:00:00Z',
     updated_at: '2026-08-20T09:00:00Z',
     ...overrides,

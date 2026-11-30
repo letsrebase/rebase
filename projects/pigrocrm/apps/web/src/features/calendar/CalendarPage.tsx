@@ -227,7 +227,9 @@ function DayCell({
 }) {
   const tasks = data?.tasks ?? []
   const invoices = data?.invoices ?? []
-  const work_units = data?.work_units ?? []
+  // The worked days are `days`'s (REB-1179): a space with it off draws and announces none.
+  const daysOn = useModules().on('days')
+  const work_units = daysOn ? (data?.work_units ?? []) : []
   const open = tasks.filter((item) => item.status === 'open').length
   const closed = tasks.length - open
   const hours = data ? formatItalianQuantity(data.hours) : null

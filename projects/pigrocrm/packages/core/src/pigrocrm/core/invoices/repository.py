@@ -15,7 +15,18 @@ from decimal import Decimal
 from typing import cast
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Row, case, delete, distinct, func, select, text
+from sqlalchemy import (
+    ColumnElement,
+    Row,
+    Select,
+    case,
+    delete,
+    distinct,
+    func,
+    literal,
+    select,
+    text,
+)
 from sqlalchemy.orm import Session
 
 from pigrocrm.core.deals.models import Deal
@@ -763,7 +774,9 @@ class InvoiceRepository:
     # that name in the *class* namespace, so any later method whose own return
     # annotation is a bare `list[...]` would resolve `list` to this method instead of
     # the builtin and fail at import time on Python 3.13.
-    def list(self, query: InvoiceListQuery) -> list[Invoice]:
+    def _filtered(self, query: InvoiceListQuery) -> Select[Invoice]:
+        """The rows the list's filters select, with neither cursor nor limit: what `list` pages
+        and `summarize` adds up, so a count and the page it links to are one definition."""
         stmt = select(Invoice).where(Invoice.deleted_at.is_(None))
         if query.customer_id:
             stmt = stmt.where(Invoice.customer_id == query.customer_id)
@@ -799,6 +812,19 @@ class InvoiceRepository:
             # silently dropped the caller's own `status` or `customer_id` would be answering
             # a different question from the one asked.
             stmt = join_sales_item(stmt).where(*_overdue_predicate())
+        return stmt
+
+    def summarize(self, query: InvoiceListQuery) -> tuple[int, Decimal]:
+        """How many documents the filters select and the sum of their `total`, whatever the
+        cursor and the limit say."""
+        rows = self._filtered(query).subquery()
+        count, total = self.session.execute(
+            select(func.count(), func.coalesce(func.sum(rows.c.total), literal(0)))
+        ).one()
+        return int(count), round_money(Decimal(total))
+
+    def list(self, query: InvoiceListQuery) -> list[Invoice]:
+        stmt = self._filtered(query)
         if query.cursor:
             stmt = stmt.where(Invoice.id < query.cursor)
         # Keyset pagination on a UUIDv7 id: ordered by creation, stable under inserts.

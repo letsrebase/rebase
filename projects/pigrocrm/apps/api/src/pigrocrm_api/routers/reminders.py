@@ -12,6 +12,7 @@ from pigrocrm.core.activities.service import ActivityService
 from pigrocrm.core.config import Settings
 from pigrocrm.core.modules import enabled_modules
 from pigrocrm.core.reminders.detectors import off_types
+from pigrocrm.core.reminders.detectors.space_fiscal import space_has_ceilings
 from pigrocrm.core.reminders.preferences import (
     SPACE_DEFAULTS_ENTITY,
     SPACE_DEFAULTS_ID,
@@ -54,7 +55,10 @@ TypePath = Annotated[
 
 
 def _preferences(session: Session, settings: Settings) -> ReminderPreferenceService:
-    return ReminderPreferenceService(session, off_types(enabled_modules(settings)))
+    return ReminderPreferenceService(
+        session,
+        off_types(enabled_modules(settings), ceilings=space_has_ceilings(session)),
+    )
 
 
 @router.get("", response_model=list[ReminderRead])

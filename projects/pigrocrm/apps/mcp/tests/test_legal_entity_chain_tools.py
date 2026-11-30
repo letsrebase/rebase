@@ -86,6 +86,8 @@ async def test_suggest_legal_entity_answers_the_rule_create_customer_applies(
                 "country",
                 "is_default",
                 "active",
+                "pack_id",
+                "social_security_surcharge",
             }
         created = _payload(
             await client.call_tool(

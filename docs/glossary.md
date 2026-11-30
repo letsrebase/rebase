@@ -32,7 +32,7 @@ This file is the single mapping from the Italian word to the English identifier.
 | riassunto / sintesi / riepilogo | `summary` / `profile_summary` / `recap` | Three different Italian words: a team request's summary, a card's synopsis of the person, a digest recap. |
 | incassato / pagato | `paid` | Both mean the customer paid: invoice payment status and work-unit state. `da_incassare` is `unpaid`. |
 | proposta | `proposal` | The `Proposal` entity. The CRM tool `propose_azienda` suggests a legal entity without creating a proposal, so it becomes `suggest_legal_entity`. |
-| giornata | `work_unit` | A contract day (package `work_units` already exists); the unit of measure `giorno` is `day`. |
+| giornata | `work_unit` | A contract day (package `work_units` already exists); the unit of measure `giorno` is `day`. The module that holds the days, their approvals and register is `days` («Giornate», REB-1179), which needs `contracts`. |
 | data | `date` | Column and field `data` on time entries, costs, work units, contract expenses and reports. |
 
 ## Domain terms (PigroCRM)

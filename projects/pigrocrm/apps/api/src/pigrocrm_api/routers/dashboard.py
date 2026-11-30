@@ -18,7 +18,8 @@ from datetime import date
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
+from sqlalchemy import Engine
 
 from pigrocrm.core.dashboard.schemas import (
     CommercialDashboard,
@@ -29,8 +30,18 @@ from pigrocrm.core.dashboard.schemas import (
 )
 from pigrocrm.core.dashboard.service import DashboardService
 from pigrocrm.core.modules import enabled_modules
-from pigrocrm_api.deps import ActorDep, SettingsDep, SnapshotSessionDep, get_actor, module_guard
+from pigrocrm.core.overview.schemas import HomeOverview
+from pigrocrm.core.overview.service import HomeOverviewService
+from pigrocrm_api.deps import (
+    ActorDep,
+    SettingsDep,
+    SnapshotSessionDep,
+    TenantsRegistryDep,
+    get_actor,
+    module_guard,
+)
 from pigrocrm_api.errors import PROBLEM_RESPONSES
+from pigrocrm_api.tenancy import tenant_slug
 
 router = APIRouter(
     prefix="/api/dashboard",
@@ -124,3 +135,26 @@ def receivables(
     owed is owed today, and a `da`/`a` the service ignored would be a parameter the API
     advertises and does not honour."""
     return DashboardService(session).get_receivables_dashboard(actor, legal_entity_id)
+
+
+@router.get("/overview", response_model=HomeOverview)
+def overview(
+    request: Request,
+    session: SnapshotSessionDep,
+    actor: ActorDep,
+    settings: SettingsDep,
+    registry: TenantsRegistryDep,
+) -> HomeOverview:
+    """The three blocks of the company Home («Panoramica», REB-1181): what waits for a person,
+    what can be invoiced, how the pipeline stands. No module guard of its own: each block follows
+    its module and is `null` when the module is off, and a row the caller may not read is `null`
+    too, never a 403 for the whole read. No period: every figure is today's, and the money
+    figures are `/api/cash/summary`'s."""
+    bind = registry.get_bind()
+    return HomeOverviewService(
+        session,
+        settings,
+        enabled_modules(settings),
+        space_slug=tenant_slug(request),
+        registry_engine=bind if isinstance(bind, Engine) else None,
+    ).get_home_overview(actor)

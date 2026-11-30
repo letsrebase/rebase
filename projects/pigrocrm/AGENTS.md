@@ -143,8 +143,15 @@ reads is a label in `ACTION_LABELS`. `apps/api/tests/test_role_matrix.py` walks 
 route with an administrator's token and lists the ones it reaches (`AGENT_REACHABLE`).
 
 **A module that is off is guarded once per surface, never by an `if` in a handler (REB-953).**
-`core/modules/registry.py` decides whether `deals`, `contracts`, `time`, `purchases`, `taxes` or `cash` is on
-(a stored `module_*` row over the profile's default, then the dependency `time` -> `deals`);
+`core/modules/registry.py` decides whether `deals`, `contracts`, `days`, `time`, `purchases`, `taxes` or `cash` is on
+(a stored `module_*` row over the profile's default, then the dependencies `time` -> `deals` and
+`days` -> `contracts`). `days` («Giornate», REB-1179) holds the work days, approvals, the day register,
+billable days and the days analysis, on for `solo` and off for `company`; contracts, cards, fees and
+caps stay `contracts`. A space that holds work units and has no `days` row is written `on` by the boot
+(`SpaceModulesService.keep_on_with_data`, whatever its profile), since a module with data never goes
+off unconfirmed. The ceiling reminders (`off_types(..., ceilings=)`) exist only in a space with a legal
+entity whose pack has ceilings, and `LegalEntityRead.pack_id` / `social_security_surcharge` say what the
+entity's pack charges (REB-1180);
 each surface asks it in one place. REST: `module_guard(...)` from `pigrocrm_api.deps`, listed
 after `get_actor` on a router or on one route (a route across modules lists all of them), which
 answers 404 `module_off` with the Italian sentence. MCP: `pigrocrm_mcp/modules.py::TOOL_MODULES`,

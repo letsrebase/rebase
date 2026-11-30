@@ -54,6 +54,8 @@ const LEGAL_ENTITY: LegalEntityRecord = {
     region_code: '03',
     region_name: 'Lombardia',
   },
+  pack_id: 'it-flat-rate',
+  social_security_surcharge: true,
   created_at: '2026-08-20T09:00:00Z',
   updated_at: '2026-08-20T09:00:00Z',
 }

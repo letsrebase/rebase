@@ -25,9 +25,9 @@ describe('modulesOfPath', () => {
     expect(modulesOfPath('/app/deal/list')).toEqual(['deals'])
     expect(modulesOfPath('/app/deal/abc')).toEqual(['deals'])
     expect(modulesOfPath('/app/contracts/abc')).toEqual(['contracts'])
-    expect(modulesOfPath('/app/days')).toEqual(['contracts'])
-    expect(modulesOfPath('/app/days/new')).toEqual(['contracts'])
-    expect(modulesOfPath('/app/approvals/new')).toEqual(['contracts'])
+    expect(modulesOfPath('/app/days')).toEqual(['days'])
+    expect(modulesOfPath('/app/days/new')).toEqual(['days'])
+    expect(modulesOfPath('/app/approvals/new')).toEqual(['days'])
     expect(modulesOfPath('/app/hours')).toEqual(['time'])
     expect(modulesOfPath('/app/taxes')).toEqual(['taxes'])
     expect(modulesOfPath('/app/staff')).toEqual(['staff'])
@@ -58,7 +58,7 @@ describe('moduleAccess', () => {
 
   it('reads the switches, names the first off and uses the server’s label', () => {
     const data = spaceModules(['purchases'])
-    data.modules[3]!.label = 'Acquisti e fatture'
+    data.modules.find((module) => module.key === 'purchases')!.label = 'Acquisti e fatture'
     const access = moduleAccess(data)
     expect(access.on('deals')).toBe(true)
     expect(access.on('deals', 'purchases')).toBe(false)

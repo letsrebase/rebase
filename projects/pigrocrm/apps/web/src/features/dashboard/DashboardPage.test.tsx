@@ -142,7 +142,25 @@ const EMPTY_SCHEDULE = {
   has_open_items: false,
 }
 
+const EMPTY_HOME_OVERVIEW = {
+  to_do: {
+    monthly_reports_to_approve: 0,
+    inbox_waiting: 0,
+    proposals_pending: 0,
+    expense_notes_waiting: 0,
+  },
+  to_invoice: null,
+  sales: {
+    open_pipeline: { count: 0, amount: '0.00' },
+    closing_this_month: { count: 0, amount: '0.00' },
+    stale: 0,
+    won_this_month: { count: 0, amount: '0.00' },
+  },
+  calculated_at: '2026-03-15T10:00:00Z',
+}
+
 const BY_PATH: Record<string, unknown> = {
+  '/api/dashboard/overview': EMPTY_HOME_OVERVIEW,
   '/api/dashboard/sales': EMPTY_DASHBOARD,
   '/api/dashboard/receivables': EMPTY_RECEIVABLES,
   '/api/cash/schedule': EMPTY_SCHEDULE,
@@ -188,12 +206,12 @@ const SEARCH: DashboardSearch = {
   base: 'accrual',
 }
 
-function renderPage(search = SEARCH) {
+function renderPage(search = SEARCH, lead?: React.ReactNode) {
   const onSearchChange = vi.fn()
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
-      <DashboardPage search={search} onSearchChange={onSearchChange} />
+      <DashboardPage search={search} onSearchChange={onSearchChange} lead={lead} />
     </QueryClientProvider>,
   )
   return { onSearchChange }
@@ -347,10 +365,10 @@ describe('DashboardPage, the page intestazione', () => {
 })
 
 describe('DashboardPage, four tabs', () => {
-  it('offers the economic, commercial, scadenziario, anno and giornate tabs, and marks the current one', () => {
+  it('offers the panoramica, economic, commercial, scadenziario, anno and giornate tabs, and marks the current one', () => {
     renderPage({ ...SEARCH, tab: 'economic' })
     const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent)
-    expect(tabs).toEqual(['Economica', 'Commerciale', 'Scadenziario', 'Anno', 'Giornate'])
+    expect(tabs).toEqual(['Panoramica', 'Economica', 'Commerciale', 'Scadenziario', 'Anno', 'Giornate'])
     expect(screen.getByRole('tab', { name: 'Economica' })).toHaveAttribute('aria-selected', 'true')
   })
 
@@ -365,6 +383,23 @@ describe('DashboardPage, four tabs', () => {
   it('shows the period picker on the two tabs that have a period', () => {
     renderPage({ ...SEARCH, tab: 'economic' })
     expect(screen.getByLabelText('Dal')).toBeInTheDocument()
+  })
+
+  /** REB-1181: the overview is the state of now, so it has no period either. The phone's lead
+   *  stays above it: below 640 px the figures lead the Home, and the tab leaves them out. */
+  it('mounts «Panoramica» without a period picker, under the phone lead', async () => {
+    renderPage({ ...SEARCH, tab: 'overview' }, <p>figure del telefono</p>)
+    await waitFor(() => expect(api.GET).toHaveBeenCalledWith('/api/dashboard/overview'))
+    expect(screen.getByRole('tab', { name: 'Panoramica' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByLabelText('Dal')).not.toBeInTheDocument()
+    expect(screen.getByText('figure del telefono')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Vendite' })).toBeInTheDocument()
+    expect(api.GET).not.toHaveBeenCalledWith('/api/dashboard/sales', expect.anything())
+  })
+
+  it('draws the phone lead above the other tabs', () => {
+    renderPage({ ...SEARCH, tab: 'economic' }, <p>figure del telefono</p>)
+    expect(screen.getByText('figure del telefono')).toBeInTheDocument()
   })
 
   /** REB-329, REB-1025: the scadenziario has no period, so the picker would change nothing on
@@ -396,13 +431,14 @@ describe('DashboardPage with modules off', () => {
     renderPage({ ...SEARCH, tab: 'commercial' })
     await waitFor(() => expect(screen.queryByRole('tab', { name: 'Commerciale' })).toBeNull())
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Panoramica',
       'Economica',
       'Scadenziario',
       'Anno',
       'Giornate',
     ])
-    expect(screen.getByRole('tab', { name: 'Economica' })).toHaveAttribute('aria-selected', 'true')
-    expect(await screen.findByRole('group', { name: 'Ricavi incassati' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Panoramica' })).toHaveAttribute('aria-selected', 'true')
+    await waitFor(() => expect(api.GET).toHaveBeenCalledWith('/api/dashboard/overview'))
     expect(api.GET).not.toHaveBeenCalledWith('/api/dashboard/sales', expect.anything())
   })
 
@@ -411,12 +447,27 @@ describe('DashboardPage with modules off', () => {
     renderPage({ ...SEARCH, tab: 'year' })
     await waitFor(() => expect(screen.queryByRole('tab', { name: 'Anno' })).toBeNull())
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Panoramica',
       'Economica',
       'Commerciale',
       'Scadenziario',
     ])
-    expect(await screen.findByRole('group', { name: 'Ricavi incassati' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Panoramica' })).toHaveAttribute('aria-selected', 'true')
     expect(api.GET).not.toHaveBeenCalledWith('/api/analytics/year', expect.anything())
+  })
+
+  it('draws no «Giornate» tab with days off while contracts stay on (REB-1179)', async () => {
+    answerModules(['days'])
+    renderPage({ ...SEARCH, tab: 'economic' })
+    await waitFor(() => expect(api.GET).toHaveBeenCalledWith('/api/settings/modules'))
+    await waitFor(() => expect(screen.queryByRole('tab', { name: 'Giornate' })).toBeNull())
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Panoramica',
+      'Economica',
+      'Commerciale',
+      'Scadenziario',
+      'Anno',
+    ])
   })
 
   it('leaves the economic tab without its fiscal estimate and ceilings with taxes off', async () => {
@@ -435,6 +486,7 @@ describe('DashboardPage with modules off', () => {
     renderPage({ ...SEARCH, tab: 'economic' })
     await waitFor(() => expect(api.GET).toHaveBeenCalledWith('/api/settings/modules'))
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Panoramica',
       'Economica',
       'Commerciale',
       'Scadenziario',

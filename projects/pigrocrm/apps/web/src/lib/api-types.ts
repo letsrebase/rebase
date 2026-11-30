@@ -3818,6 +3818,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Overview
+         * @description The three blocks of the company Home («Panoramica», REB-1181): what waits for a person,
+         *     what can be invoiced, how the pipeline stands. No module guard of its own: each block follows
+         *     its module and is `null` when the module is off, and a row the caller may not read is `null`
+         *     too, never a 403 for the whole read. No period: every figure is today's, and the money
+         *     figures are `/api/cash/summary`'s.
+         */
+        get: operations["overview_api_dashboard_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/automation-config": {
         parameters: {
             query?: never;
@@ -10440,6 +10464,23 @@ export interface components {
             /** Deductibility Kind */
             deductibility_kind?: ("full" | "vehicle" | "vehicle_agent" | "vehicle_employee" | "phone" | "hospitality" | "representation") | null;
         };
+        /** CountAmount */
+        CountAmount: {
+            /** Count */
+            count: number;
+            /** Amount */
+            amount: string;
+        };
+        /** CountOptionalAmount */
+        CountOptionalAmount: {
+            /** Count */
+            count: number;
+            /**
+             * Amount
+             * @description `null` when no occurrence of the row has a price
+             */
+            amount: string | null;
+        };
         /** CoverageMonthRead */
         CoverageMonthRead: {
             /**
@@ -14030,6 +14071,18 @@ export interface components {
             /** Reachable */
             reachable: boolean;
         };
+        /** HomeOverview */
+        HomeOverview: {
+            to_do: components["schemas"]["ToDo"];
+            to_invoice: components["schemas"]["ToInvoice"];
+            /** @description `null` when the `deals` module is off */
+            sales: components["schemas"]["SalesBlock"] | null;
+            /**
+             * Calculated At
+             * Format: date-time
+             */
+            calculated_at: string;
+        };
         /**
          * HourlyCostAdopt
          * @description The figure the person saw and confirms: adopted only if it is still what the cost
@@ -15829,6 +15882,16 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Pack Id
+             * @description The fiscal pack the legal entity's fiscal profile follows (`it-flat-rate`, `it-company`, ...); null while it has no fiscal profile. Read-only: it is set through the fiscal profile.
+             */
+            pack_id: string | null;
+            /**
+             * Social Security Surcharge
+             * @description Whether that pack charges the INPS surcharge (rivalsa INPS) on invoices, so a screen shows the line only where it exists. False without a fiscal profile. Read-only.
+             */
+            social_security_surcharge: boolean;
             /** Linked Organizations */
             linked_organizations: number;
             /** @description Where the address is, read from ISTAT's list of municipalities (REB-1069): the municipality's codes and the region, or `unknown` when the city is not a municipality of the province. Never stored and never sent back on a write. */
@@ -15899,6 +15962,16 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Pack Id
+             * @description The fiscal pack the legal entity's fiscal profile follows (`it-flat-rate`, `it-company`, ...); null while it has no fiscal profile. Read-only: it is set through the fiscal profile.
+             */
+            pack_id: string | null;
+            /**
+             * Social Security Surcharge
+             * @description Whether that pack charges the INPS surcharge (rivalsa INPS) on invoices, so a screen shows the line only where it exists. False without a fiscal profile. Read-only.
+             */
+            social_security_surcharge: boolean;
             /** @description Where the address is, read from ISTAT's list of municipalities (REB-1069): the municipality's codes and the region, or `unknown` when the city is not a municipality of the province. Never stored and never sent back on a write. */
             readonly place: components["schemas"]["Place"];
         };
@@ -16420,7 +16493,7 @@ export interface components {
              * Module
              * @enum {string}
              */
-            module: "deals" | "contracts" | "time" | "purchases" | "taxes" | "staff" | "collaborators" | "cash";
+            module: "deals" | "contracts" | "days" | "time" | "purchases" | "taxes" | "staff" | "collaborators" | "cash";
             /** Label */
             label: string;
             /**
@@ -16445,7 +16518,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "deals" | "contracts" | "time" | "purchases" | "taxes" | "staff" | "collaborators" | "cash";
+            key: "deals" | "contracts" | "days" | "time" | "purchases" | "taxes" | "staff" | "collaborators" | "cash";
             /**
              * Label
              * @description The module's name as a person reads it (Italian)
@@ -16460,7 +16533,7 @@ export interface components {
              * Requires
              * @description Modules that must be on for this one to be on: `time` needs `deals`
              */
-            requires: ("deals" | "contracts" | "time" | "purchases" | "taxes" | "staff" | "collaborators" | "cash")[];
+            requires: ("deals" | "contracts" | "days" | "time" | "purchases" | "taxes" | "staff" | "collaborators" | "cash")[];
             /**
              * Enabled
              * @description Whether the space has the module on right now
@@ -19753,6 +19826,21 @@ export interface components {
              */
             payable_amount: string | null;
         };
+        /** ReportsToInvoiceRow */
+        ReportsToInvoiceRow: {
+            /** Count */
+            count: number;
+            /**
+             * Amount
+             * @description Days times the daily rate in force over the months a daily rate prices; `null` when none is priced
+             */
+            amount: string | null;
+            /**
+             * Unpriced
+             * @description Months with no price: no contract, no daily rate in force, an hourly or flat letter
+             */
+            unpriced: number;
+        };
         /**
          * RevenueByCustomer
          * @description One customer's share of the year's invoiced revenue -- the concentration figure
@@ -19823,6 +19911,22 @@ export interface components {
         RootSpace: {
             /** Slug */
             slug: string | null;
+        };
+        /** SalesBlock */
+        SalesBlock: {
+            open_pipeline: components["schemas"]["CountAmount"];
+            closing_this_month: components["schemas"]["CountAmount"];
+            /**
+             * Stale
+             * @description Open deals with nothing on them for `stale_after_days` days
+             */
+            stale: number;
+            /**
+             * Stale After Days
+             * @description The age in days at which a deal is stale: the space's `deal_stale` reminder
+             */
+            stale_after_days: number;
+            won_this_month: components["schemas"]["CountAmount"];
         };
         /** ScheduledJobRead */
         ScheduledJobRead: {
@@ -20573,17 +20677,17 @@ export interface components {
              * On
              * @description Modules to switch on
              */
-            on?: ("deals" | "contracts" | "time" | "purchases" | "taxes" | "staff" | "collaborators" | "cash")[];
+            on?: ("deals" | "contracts" | "days" | "time" | "purchases" | "taxes" | "staff" | "collaborators" | "cash")[];
             /**
              * Off
              * @description Modules to switch off
              */
-            off?: ("deals" | "contracts" | "time" | "purchases" | "taxes" | "staff" | "collaborators" | "cash")[];
+            off?: ("deals" | "contracts" | "days" | "time" | "purchases" | "taxes" | "staff" | "collaborators" | "cash")[];
             /**
              * Confirm Off
              * @description The modules in `off` that hold records and that the caller agrees to switch off: one that holds data and is not named here is refused. Their data stays
              */
-            confirm_off?: ("deals" | "contracts" | "time" | "purchases" | "taxes" | "staff" | "collaborators" | "cash")[];
+            confirm_off?: ("deals" | "contracts" | "days" | "time" | "purchases" | "taxes" | "staff" | "collaborators" | "cash")[];
         };
         /** SpaceProfileProposal */
         SpaceProfileProposal: {
@@ -22019,6 +22123,33 @@ export interface components {
             /** Billable */
             billable?: boolean | null;
         };
+        /** ToDo */
+        ToDo: {
+            /**
+             * Monthly Reports To Approve
+             * @description The engagements waiting for a person (`/api/engagements/counts` `todo`)
+             */
+            monthly_reports_to_approve: number | null;
+            /**
+             * Inbox Waiting
+             * @description Inbox items new or proposed: the sidebar count
+             */
+            inbox_waiting: number | null;
+            /** Proposals Pending */
+            proposals_pending: number | null;
+            /**
+             * Expense Notes Waiting
+             * @description Notes to approve: the sidebar count
+             */
+            expense_notes_waiting: number | null;
+        };
+        /** ToInvoice */
+        ToInvoice: {
+            confirmed_proformas: components["schemas"]["CountAmount"] | null;
+            closed_period_fees: components["schemas"]["CountOptionalAmount"] | null;
+            unbilled_hours: components["schemas"]["UnbilledHours"] | null;
+            reports_to_invoice: components["schemas"]["ReportsToInvoiceRow"] | null;
+        };
         /**
          * TokenOptions
          * @description What a member making a token may choose here, which the space decides.
@@ -22072,6 +22203,13 @@ export interface components {
             entries_without_rate: number;
             /** Entries */
             entries: number;
+        };
+        /** UnbilledHours */
+        UnbilledHours: {
+            /** Hours */
+            hours: string;
+            /** Value */
+            value: string;
         };
         /** Unsubscribe */
         Unsubscribe: {
@@ -51850,6 +51988,123 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReceivablesDashboard"];
+                };
+            };
+            /** @description Permission denied: the actor does not have the required role. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** Type */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail: string;
+                        /** Code */
+                        code: string;
+                        /** Instance */
+                        instance: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description The requested resource does not exist or was removed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** Type */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail: string;
+                        /** Code */
+                        code: string;
+                        /** Instance */
+                        instance: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description The request conflicts with the current state of the resource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** Type */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail: string;
+                        /** Code */
+                        code: string;
+                        /** Instance */
+                        instance: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description A domain rule was not met (application/problem+json), or the request's body, parameters or path did not have the expected shape and never reached the endpoint (application/json). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** Type */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail: string;
+                        /** Code */
+                        code: string;
+                        /** Instance */
+                        instance: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    overview_api_dashboard_overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeOverview"];
                 };
             };
             /** @description Permission denied: the actor does not have the required role. */

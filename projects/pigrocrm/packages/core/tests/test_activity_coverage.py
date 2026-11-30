@@ -127,6 +127,10 @@ _READS: dict[Method, str] = {
     ("AnalyticsService", "get_tax_calendar"): "reads the pack's dates, writes nothing",
     ("F24GroupService", "get_f24_group"): "reads one F24 group, writes nothing",
     (
+        "HomeOverviewService",
+        "get_home_overview",
+    ): "reads the Home's counts in one snapshot, writes nothing",
+    (
         "F24GroupService",
         "list_f24_groups",
     ): "reads the F24 groups of a legal entity, writes nothing",

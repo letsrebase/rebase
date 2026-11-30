@@ -250,7 +250,7 @@ def period_pnl(
         query.customer_id,
         legal_entity,
         hours=hours_on,
-        contract_days=modules is None or "contracts" in modules,
+        contract_days=modules is None or "days" in modules,
     )
 
     deals = repo.deals_in_range(

@@ -717,6 +717,8 @@ function legalEntityRecord(id: string, name: string): LegalEntityRecord {
     fiscal_year_end_day: 31,
     registration_date: null,
     place: { status: 'unknown' },
+    pack_id: null,
+    social_security_surcharge: false,
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z',
   }

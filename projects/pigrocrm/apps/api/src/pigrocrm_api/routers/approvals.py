@@ -9,7 +9,7 @@ router = APIRouter(
     prefix="/api/approvals",
     tags=["work_units"],
     responses=PROBLEM_RESPONSES,
-    dependencies=[Depends(get_actor), module_guard("contracts")],
+    dependencies=[Depends(get_actor), module_guard("days")],
 )
 
 

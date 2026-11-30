@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from pigrocrm.core.actor import Actor
+from pigrocrm.core.modules import enabled_modules
 from pigrocrm.core.proposals.schemas import (
     ProposalAccept,
     ProposalCreate,
@@ -17,7 +18,7 @@ from pigrocrm.core.proposals.schemas import (
     ProposalTargetType,
 )
 from pigrocrm.core.proposals.service import ProposalService
-from pigrocrm_api.deps import ActorDep, SessionDep, get_actor, module_guard
+from pigrocrm_api.deps import ActorDep, SessionDep, SettingsDep, get_actor, module_guard
 from pigrocrm_api.errors import PROBLEM_RESPONSES
 from pigrocrm_api.timeline import timeline_router
 
@@ -30,15 +31,18 @@ router = APIRouter(
 
 
 # A proposal is core, its queue stays readable, but both kinds name a contract or one of its
-# days: filing or accepting one writes into `contracts`, so it needs the module (REB-978).
+# days: filing or accepting one writes into `contracts`, so it needs the module (REB-978), and a
+# proposed day writes a work unit, which needs `days` as well: asked for only on that kind.
 @router.post(
     "",
     response_model=ProposalRead,
     status_code=status.HTTP_201_CREATED,
     dependencies=[module_guard("contracts")],
 )
-def create(data: ProposalCreate, session: SessionDep, actor: ActorDep) -> ProposalRead:
-    return ProposalService(session).create(data, actor)
+def create(
+    data: ProposalCreate, session: SessionDep, actor: ActorDep, settings: SettingsDep
+) -> ProposalRead:
+    return ProposalService(session).create(data, actor, modules=enabled_modules(settings))
 
 
 @router.get("", response_model=ProposalPage)
@@ -74,12 +78,18 @@ def get(proposal_id: UUID, session: SessionDep, actor: ActorDep) -> ProposalRead
     dependencies=[module_guard("contracts")],
 )
 def accept(
-    proposal_id: UUID, data: ProposalAccept, session: SessionDep, actor: ActorDep
+    proposal_id: UUID,
+    data: ProposalAccept,
+    session: SessionDep,
+    actor: ActorDep,
+    settings: SettingsDep,
 ) -> ProposalRead:
     """The confirm half of "agents propose, humans confirm": creates the
     `contracts`+`rate_cards` pair or the `approvals`+`work_units` pair the proposal
     named, in one transaction with the proposal's own `status` flip."""
-    return ProposalService(session).accept(proposal_id, data, actor)
+    return ProposalService(session).accept(
+        proposal_id, data, actor, modules=enabled_modules(settings)
+    )
 
 
 @router.post("/{proposal_id}/reject", response_model=ProposalRead)

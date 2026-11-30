@@ -30,6 +30,7 @@ export type OnboardingState = SpaceModules['onboarding']
 export const MODULE_LABELS: Record<ModuleKey, string> = {
   deals: 'Deal',
   contracts: 'Contratti',
+  days: 'Giornate',
   time: 'Ore',
   purchases: 'Acquisti',
   taxes: 'Tasse',
@@ -52,10 +53,11 @@ export const ROUTE_MODULES: ReadonlyArray<{ path: string; modules: readonly Modu
   // deals: pipeline, deals, offers.
   { path: '/app/deal', modules: ['deals'] },
   { path: '/app/settings/pipeline', modules: ['deals'] },
-  // contracts: contracts, rate cards, worked days and their approvals.
+  // contracts: contracts, rate cards, renewals, recurring fees, expenses and caps.
   { path: '/app/contracts', modules: ['contracts'] },
-  { path: '/app/days', modules: ['contracts'] },
-  { path: '/app/approvals', modules: ['contracts'] },
+  // days (REB-1179): worked days, their approvals and the day register, on top of the contracts.
+  { path: '/app/days', modules: ['days'] },
+  { path: '/app/approvals', modules: ['days'] },
   // time: the hours register, the timer and the rates the hours are priced with.
   { path: '/app/hours', modules: ['time'] },
   { path: '/app/settings/rates', modules: ['time'] },
@@ -96,14 +98,14 @@ export function modulesOfPath(path: string): readonly ModuleKey[] {
 
 /**
  * Which dashboard tab belongs to which module (B5): «Anno» to `taxes`, «Giornate» to
- * `contracts`, «Commerciale» to `deals`. The tabs that are the core's (Economica,
+ * `days`, «Commerciale» to `deals`. The tabs that are the core's (Economica,
  * Scadenziario) have no row. Keyed by the tab id so `features/dashboard/search.ts` keeps
  * the list of tabs and this file the ownership.
  */
 export const TAB_MODULES: Readonly<Record<string, readonly ModuleKey[]>> = {
   commercial: ['deals'],
   year: ['taxes'],
-  work_units: ['contracts'],
+  work_units: ['days'],
 }
 
 /** What a page asks about the space's modules. */

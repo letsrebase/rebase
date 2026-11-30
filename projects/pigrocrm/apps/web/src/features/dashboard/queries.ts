@@ -7,6 +7,7 @@ import { queryKeys, retryUnlessMissing } from '@/lib/query'
 import type { Period } from './period'
 import type { CashBase } from './search'
 
+export type HomeOverview = components['schemas']['HomeOverview']
 export type CommercialDashboard = components['schemas']['CommercialDashboard']
 export type EconomicDashboard = components['schemas']['EconomicDashboard']
 export type EconomicOverview = components['schemas']['EconomicOverview']
@@ -51,6 +52,17 @@ export function useCommercialDashboard(period: Period) {
   return useQuery({
     queryKey: queryKeys.dashboard('commercial', params),
     queryFn: () => unwrap(api.GET('/api/dashboard/sales', { params: { query: params } })),
+    staleTime: DASHBOARD_STALE_MS,
+  })
+}
+
+/** The Home's «Panoramica» (REB-1181): what waits for a person, what is ready to invoice and the
+ *  sales, in one read. No period: it is the state of now. A block the space has off, or the caller
+ *  may not read, comes back `null`. */
+export function useHomeOverview() {
+  return useQuery({
+    queryKey: queryKeys.dashboard('overview', {}),
+    queryFn: () => unwrap(api.GET('/api/dashboard/overview')),
     staleTime: DASHBOARD_STALE_MS,
   })
 }

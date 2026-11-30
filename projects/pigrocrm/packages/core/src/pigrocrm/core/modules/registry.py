@@ -19,7 +19,7 @@ from typing import Literal, Protocol
 from pigrocrm.core.errors import ModuleOff
 
 ModuleKey = Literal[
-    "deals", "contracts", "time", "purchases", "taxes", "staff", "collaborators", "cash"
+    "deals", "contracts", "days", "time", "purchases", "taxes", "staff", "collaborators", "cash"
 ]
 Profile = Literal["solo", "company"]
 
@@ -62,9 +62,16 @@ MODULES: tuple[Module, ...] = (
     Module(
         "contracts",
         "Contratti",
-        "Contratti, listini, giornate lavorate, approvazioni e registro delle giornate.",
+        "Contratti, listini, rinnovi, canoni ricorrenti, spese e tetti sulla quota del cliente.",
         (),
         {"solo": True, "company": True},
+    ),
+    Module(
+        "days",
+        "Giornate",
+        "Giornate lavorate sui contratti, approvazioni del cliente e registro delle giornate.",
+        ("contracts",),
+        {"solo": True, "company": False},
     ),
     Module(
         "time",
@@ -141,6 +148,7 @@ class _Shaped(Protocol):
     onboarding_skipped: bool | None
     module_deals: bool | None
     module_contracts: bool | None
+    module_days: bool | None
     module_time: bool | None
     module_purchases: bool | None
     module_taxes: bool | None

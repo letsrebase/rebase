@@ -30,6 +30,8 @@ from pigrocrm.core.tenants.service import migrate_to_head
 ALL_ON = {
     f"module_{key}": "true" for key in ("deals", "contracts", "time", "purchases", "taxes", "cash")
 }
+# `days` is a freelancer's surface: a `company` profile reads it as off.
+DAYS_OFF = {"module_days": "false"}
 # `staff` and `collaborators` are on «when the onboarding says so» and nothing asks yet, so a
 # profile reads them as off.
 STAFF_OFF = {"module_staff": "false", "module_collaborators": "false"}
@@ -38,6 +40,7 @@ SOLO = {
     "space_profile": "solo",
     "module_deals": "true",
     "module_contracts": "true",
+    "module_days": "true",
     "module_time": "false",
     "module_purchases": "true",
     "module_taxes": "true",
@@ -115,7 +118,12 @@ def test_rebases_own_space_reads_company_with_every_module_on(
 ) -> None:
     _open(db_engine, registry, spaces, "prova-rebase")
     _boot(_settings(db_engine, leads_space="prova-rebase"), monkeypatch)
-    assert _stored(db_engine, "prova-rebase") == {"space_profile": "company", **ALL_ON, **STAFF_OFF}
+    assert _stored(db_engine, "prova-rebase") == {
+        "space_profile": "company",
+        **ALL_ON,
+        **DAYS_OFF,
+        **STAFF_OFF,
+    }
     assert "prova-rebase: profile company inferred (rebase's own space)" in capsys.readouterr().out
 
 
@@ -266,6 +274,7 @@ def test_the_root_that_is_rebases_own_space_reads_company(
                 assert {r.key: r.value for r in connection.execute(SHAPE_SQL)} == {
                     "space_profile": "company",
                     **ALL_ON,
+                    **DAYS_OFF,
                     **STAFF_OFF,
                 }
         finally:
@@ -309,7 +318,7 @@ def test_a_space_that_cannot_be_written_is_one_line_and_the_boot_goes_on(
 def test_ensure_profile_on_a_session_writes_once(db_session: Session) -> None:
     service = SpaceModulesService(db_session, Settings(_env_file=None))  # type: ignore[call-arg]
     first = service.ensure_profile("solo", Actor.rebase(), keep_on=("deals",))
-    assert first == sorted(["space_profile", *ALL_ON, *STAFF_OFF])
+    assert first == sorted(SOLO)
     assert service.ensure_profile("company", Actor.rebase()) == []
     assert service.describe().profile == "solo"
 
@@ -332,3 +341,97 @@ def test_the_same_space_without_entries_has_time_off(db_session: Session) -> Non
     service.ensure_profile("solo", Actor.rebase(), keep_on=("deals",))
     state = {m.key: m.stored for m in service.describe().modules}
     assert state["time"] is False and state["deals"] is True
+
+
+def _store_company_profile(db_engine: Engine, slug: str, *, with_work_unit: bool) -> None:
+    """A space the previous release gave the `company` profile, with a row for every module
+    that existed then, so `days` has none; optionally holding one work unit."""
+    from datetime import date
+    from decimal import Decimal
+
+    from pigrocrm.core.contracts.models import Contract
+    from pigrocrm.core.db.scope import bind_scope
+    from pigrocrm.core.organizations.models import Organization
+    from pigrocrm.core.work_units.models import WorkUnit
+
+    settings = _settings(db_engine)
+    engine = create_engine(tenant_database_url(settings, tenant_database_name(slug)), future=True)
+    try:
+        with engine.begin() as connection:
+            for key, value in {
+                "space_profile": "company",
+                **{f"module_{k}": "true" for k in ("deals", "contracts", "time", "purchases")},
+                "module_taxes": "true",
+                "module_cash": "true",
+                "module_staff": "false",
+                "module_collaborators": "false",
+            }.items():
+                connection.execute(
+                    text("insert into space_settings (key, value) values (:k, :v)"),
+                    {"k": key, "v": value},
+                )
+        if with_work_unit:
+            with session_factory(engine)() as session:
+                bind_scope(session, Actor.system())
+                customer = Organization(legal_name="Cliente")
+                session.add(customer)
+                session.flush()
+                contract = Contract(
+                    customer_id=customer.id,
+                    title="Consulenza",
+                    start=date(2026, 1, 1),
+                    renewal_type="none",
+                    termination_notice_days=30,
+                    billing_cadence="monthly",
+                    expense_policy={"kind": "not_reimbursable"},
+                    requires_prior_approval=False,
+                )
+                session.add(contract)
+                session.flush()
+                session.add(
+                    WorkUnit(
+                        contract_id=contract.id,
+                        date=date(2026, 3, 2),
+                        quantity=Decimal("1.00"),
+                        description="Revisione",
+                        status="worked",
+                    )
+                )
+                session.commit()
+    finally:
+        engine.dispose()
+
+
+def test_a_company_space_that_holds_work_units_keeps_days_on_at_the_boot(
+    db_engine: Engine,
+    registry: Engine,
+    spaces: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    for slug, holds in (("prova-days", True), ("prova-nodays", False)):
+        _open(db_engine, registry, spaces, slug)
+        _store_company_profile(db_engine, slug, with_work_unit=holds)
+    settings = _settings(db_engine)
+
+    _boot(settings, monkeypatch)
+
+    assert _stored(db_engine, "prova-days")["module_days"] == "true"
+    assert "prova-days: kept on because they hold records: module_days" in capsys.readouterr().out
+    # Nothing to lose: the module keeps reading the profile's default, with no row.
+    assert "module_days" not in _stored(db_engine, "prova-nodays")
+    before = {slug: _stored(db_engine, slug) for slug in ("prova-days", "prova-nodays")}
+
+    _boot(settings, monkeypatch)
+
+    assert {slug: _stored(db_engine, slug) for slug in before} == before
+    assert "kept on" not in capsys.readouterr().out
+
+
+def test_keep_on_with_data_writes_nothing_where_every_module_has_a_row(
+    db_session: Session,
+) -> None:
+    service = SpaceModulesService(db_session, Settings(_env_file=None))  # type: ignore[call-arg]
+    service.ensure_profile("solo", Actor.rebase())
+    # Every module has a row after `ensure_profile`: there is nothing to write.
+    assert service.keep_on_with_data(Actor.system()) == []

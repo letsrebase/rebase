@@ -70,7 +70,7 @@ export function DayPanel({
 
         <div className="min-h-0 space-y-5 overflow-y-auto">
           {modules.on('time') && <Worked data={data} />}
-          {modules.on('contracts') && <PanelDays day={day} days={data?.work_units ?? []} />}
+          {modules.on('days') && <PanelDays day={day} days={data?.work_units ?? []} />}
           <Due data={data} />
           {canWrite && (
             <>

@@ -34,6 +34,7 @@ from decimal import Decimal
 from uuid import uuid5
 
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from pigrocrm.core.actor import Actor
 from pigrocrm.core.analytics.service import AnalyticsService
@@ -83,6 +84,24 @@ def _load_legal_entities(ctx: DetectorContext) -> _LegalEntities:
         if any(ceiling.id == REVENUE_CEILING for ceiling in pack.ceilings):
             found.append((legal_entity, pack))
     return found
+
+
+def space_has_ceilings(session: Session) -> bool:
+    """Whether the space has an active legal entity whose fiscal pack declares ceilings: the
+    types below mean nothing anywhere else, so the catalogue and the preferences leave them
+    out (`detectors.off_types`)."""
+    for pack_id, pack_version in session.execute(
+        select(FiscalProfile.pack_id, FiscalProfile.pack_version)
+        .join(LegalEntity, LegalEntity.id == FiscalProfile.legal_entity_id)
+        .where(LegalEntity.active.is_(True))
+        .distinct()
+    ):
+        try:
+            if resolve_pack(pack_id, pack_version).ceilings:
+                return True
+        except KeyError:
+            continue  # a version this build does not ship declares nothing it can show
+    return False
 
 
 def _applies(ctx: DetectorContext) -> bool:
@@ -202,6 +221,8 @@ def detect_overrun(ctx: DetectorContext) -> list[Detection]:
         )
     return found
 
+
+CEILING_TYPES: frozenset[str] = frozenset({APPROACHING.key, OVERRUN.key})
 
 DETECTORS = (
     Detector(APPROACHING, detect_approaching, _applies),

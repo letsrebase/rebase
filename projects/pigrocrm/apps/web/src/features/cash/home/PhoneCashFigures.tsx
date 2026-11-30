@@ -54,15 +54,21 @@ function ForecastPart({ value }: { value: string | null }) {
   )
 }
 
-/** The figures of a settled summary; separate from the hook so each state is testable. */
-export function CashFigures({ summary }: { summary: CashSummary }) {
+/** The figures of a settled summary; separate from the hook so each state is testable. With `row`
+ *  the four figures sit in one row from 1024 px (the Home's «Panoramica»); the phone keeps its two
+ *  by two. */
+export function CashFigures({ summary, row = false }: { summary: CashSummary; row?: boolean }) {
   const solo = !summary.show_outgoing || summary.payable === null
   const payable = summary.payable
   const cash = summary.cash_enabled
   const balance = summary.cash_enabled ? summary.balance_today : null
   return (
-    <div className="space-y-3">
-      {summary.cash_enabled && summary.alert && <CashBand alert={summary.alert} today={summary.today} />}
+    <div className={row ? 'space-y-3 lg:grid lg:grid-cols-4 lg:gap-3 lg:space-y-0' : 'space-y-3'}>
+      {summary.cash_enabled && summary.alert && (
+        <div className={row ? 'lg:col-span-full' : undefined}>
+          <CashBand alert={summary.alert} today={summary.today} />
+        </div>
+      )}
       {balance !== null && (
         <Link to="/app/cash" className={CARD}>
           <p className={LABEL}>Saldo oggi</p>
@@ -77,7 +83,9 @@ export function CashFigures({ summary }: { summary: CashSummary }) {
           )}
         </Link>
       )}
-      <div className={solo ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-2 gap-3'}>
+      <div
+        className={`${solo ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-2 gap-3'}${row ? ' lg:contents' : ''}`}
+      >
         <div className={CARD}>
           <CashLink cash={cash} className="block">
             <p className={LABEL}>Da incassare</p>
@@ -122,11 +130,12 @@ export function CashFigures({ summary }: { summary: CashSummary }) {
   )
 }
 
-function Figures() {
+/** The summary read and its three states, for a screen that draws the figures itself. */
+export function Figures({ row = false }: { row?: boolean }) {
   const summary = useCashSummary(true)
   if (summary.isError) return <QueryErrorBanner error={summary.error} onRetry={() => void summary.refetch()} />
   if (summary.isPending || !summary.data) return <LoadingState label="Leggo le cifre della cassa…" />
-  return <CashFigures summary={summary.data} />
+  return <CashFigures summary={summary.data} row={row} />
 }
 
 /**

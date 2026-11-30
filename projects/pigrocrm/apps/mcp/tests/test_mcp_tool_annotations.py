@@ -92,7 +92,10 @@ SURFACES: dict[str, dict[str, Any]] = {
 # REB-1089: 110.4 KB, up from 109.9 KB, for `deductibility_kind` and `asset_group` in the purchase
 # create and update schemas (every token's, 480 bytes): how the law treats a cost is stated by name
 # and value, which is how an agent learns them, measured at 110,381.
-DEFAULT_BUDGET_BYTES = 110_400
+# REB-1181: 110.8 KB, up from 110.4 KB, for `get_home_overview` (every token's, 368 bytes): the
+# company Home's counts to do and to invoice and the pipeline, one read without a parameter,
+# measured at 110,768.
+DEFAULT_BUDGET_BYTES = 110_800
 # REB-957: 111.9 KB, up from 111.6 KB, for `skip_space_onboarding` (a full-access
 # administrator's), measured at 111,786 bytes; `describe_space`'s `onboarding` fits the default.
 # REB-977: 116.2 KB, up from 113.4 KB, for `create_staff_member`, `update_staff_member`,
@@ -161,7 +164,8 @@ DEFAULT_BUDGET_BYTES = 110_400
 # REB-1089: 151.7 KB, up from 150.3 KB, for the purchase fields above and the kind in
 # `create_cost_category` and `update_cost_category` (a full-access administrator's), measured at
 # 151,651.
-FULL_ACCESS_BUDGET_BYTES = 151_700
+# REB-1181: 152.1 KB, up from 151.7 KB, for `get_home_overview` above, measured at 152,066.
+FULL_ACCESS_BUDGET_BYTES = 152_100
 
 # A name starting with one of these reads. The tools that read without such a name are
 # listed, so adding one is a decision somebody wrote down.
