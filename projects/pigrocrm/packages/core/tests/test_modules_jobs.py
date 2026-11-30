@@ -39,7 +39,11 @@ def test_every_detector_of_a_module_is_tied_to_it() -> None:
     assert by_type["deal_past_close"] == by_type["deal_stale"] == ("deals",)
     assert by_type["timer_running_long"] == ("time",) == by_type["hours_unbilled"]
     assert by_type["contract_expiring"] == ("contracts",)
-    assert by_type["worked_without_approval"] == ("contracts",)
+    assert by_type["worked_without_approval"] == ("days",)
+    # The contract-billing types: the ones about days follow `days`, fees and completion do not.
+    assert by_type["billable_period_closed"] == by_type["invoice_days_unlinked"] == ("days",)
+    assert by_type["fixed_fee_period_unbilled"] == ("contracts",)
+    assert by_type["on_completion_unbilled"] == ("contracts",)
     assert by_type["ceiling_approaching"] == ("taxes",)
     assert by_type["tax_payment_due"] == by_type["tax_figure_missing"] == ("taxes",)
     # The core is never tied: a task, an invoice and the reminders' own health.
@@ -200,8 +204,13 @@ def test_the_catalogue_and_the_preferences_list_only_the_types_a_space_can_recei
     from pigrocrm.core.reminders.preferences import ReminderPreferenceService
 
     actor = Actor(id=None, type="system", role="admin")
-    every_module = frozenset({"deals", "contracts", "time", "purchases", "taxes"})
+    every_module = frozenset({"deals", "contracts", "days", "time", "purchases", "taxes"})
     assert off_types(None) == off_types(every_module) == frozenset()
+
+    # Without `days`, the types about work days go and the contract's own stay.
+    no_days = off_types(every_module - {"days"})
+    assert {"worked_without_approval", "billable_period_closed", "invoice_days_unlinked"} <= no_days
+    assert not no_days & {"contract_expiring", "fixed_fee_period_unbilled"}
 
     off = off_types(every_module - {"deals", "time", "taxes"})
     assert {"deal_stale", "timer_running_long", "hours_unbilled", "ceiling_approaching"} <= off

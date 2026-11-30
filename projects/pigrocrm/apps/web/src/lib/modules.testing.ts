@@ -8,8 +8,9 @@ const KEYS = Object.keys(MODULE_LABELS) as ModuleKey[]
 
 /**
  * What `GET /api/settings/modules` answers for a space whose modules in `off` are off and
- * the rest on. `time` needs `deals`, as the server computes it, so turning `deals` off turns
- * `time` off too: a test that wants the other state is not describing a space that exists.
+ * the rest on. `time` needs `deals` and `days` needs `contracts`, as the server computes it, so turning
+ * the first off turns the second off too: a test that wants the other state is not describing a
+ * space that exists.
  */
 export function spaceModules(
   off: readonly ModuleKey[] = [],
@@ -17,17 +18,20 @@ export function spaceModules(
   onboarding: SpaceModules['onboarding'] = 'done',
 ): SpaceModules {
   const dealsOff = off.includes('deals')
+  const contractsOff = off.includes('contracts')
   return {
     profile,
     onboarding,
     modules: KEYS.map((key) => {
-      const requires: ModuleKey[] = key === 'time' ? ['deals'] : []
+      const requires: ModuleKey[] =
+        key === 'time' ? ['deals'] : key === 'days' ? ['contracts'] : []
       return {
         key,
         label: MODULE_LABELS[key],
         description: '',
         requires,
-        enabled: !off.includes(key) && !(key === 'time' && dealsOff),
+        enabled:
+          !off.includes(key) && !(key === 'time' && dealsOff) && !(key === 'days' && contractsOff),
         stored: null,
         default: true,
         holds_data: false,

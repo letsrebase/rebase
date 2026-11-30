@@ -13,6 +13,7 @@ from pigrocrm.core.invoices.fatturapa.normalise import (
     normalise_foreign_fiscal_id,
 )
 from pigrocrm.core.legal_entities.models import VAT_NUMBER_WIDTH, LegalEntity
+from pigrocrm.core.legal_entities.reading import read_row, read_rows
 from pigrocrm.core.legal_entities.repository import LegalEntityRepository
 from pigrocrm.core.legal_entities.schemas import (
     NAME_MAX_LENGTH,
@@ -167,9 +168,7 @@ class LegalEntityService:
     # -- reads ---------------------------------------------------------------
 
     def list(self, actor: Actor, *, only_active: bool = True) -> list[LegalEntityRead]:
-        return [
-            LegalEntityRead.model_validate(row) for row in self.repo.list(only_active=only_active)
-        ]
+        return read_rows(self.session, self.repo.list(only_active=only_active))
 
     def propose(self, country: str | None) -> LegalEntity:
         """The legal entity a new customer of `country` is billed by when the caller names
@@ -251,7 +250,7 @@ class LegalEntityService:
         return row
 
     def get(self, actor: Actor, legal_entity_id: UUID | None = None) -> LegalEntityRead:
-        return LegalEntityRead.model_validate(self.resolve(legal_entity_id))
+        return read_row(self.session, self.resolve(legal_entity_id))
 
     def as_template_values(
         self, actor: Actor, legal_entity_id: UUID | None = None
@@ -265,7 +264,10 @@ class LegalEntityService:
         """
         profile = self.get(actor, legal_entity_id)
         # `place` is derived from `city` and `province`, which a template already prints.
-        fields = profile.model_dump(mode="json", exclude={*TEMPLATE_EXCLUDED_FIELDS, "place"})
+        fields = profile.model_dump(
+            mode="json",
+            exclude={*TEMPLATE_EXCLUDED_FIELDS, "place", "pack_id", "social_security_surcharge"},
+        )
         return {"emittente": with_seat(italian_keys(fields, LEGAL_ENTITY_KEYS))}
 
     # -- writes --------------------------------------------------------------
@@ -299,7 +301,7 @@ class LegalEntityService:
         except IntegrityError as exc:
             self.session.rollback()
             raise Conflict(ENTITY, self._conflict_reason(exc)) from exc
-        return LegalEntityRead.model_validate(row)
+        return read_row(self.session, row)
 
     def create(self, data: LegalEntityCreate, actor: Actor) -> LegalEntityRead:
         """A second legal entity, with its fiscal profile, in one transaction (REB-630, spec
@@ -345,7 +347,7 @@ class LegalEntityService:
             # space racing for the default, which the fallback names.
             self.session.rollback()
             raise Conflict(ENTITY, self._conflict_reason(exc)) from exc
-        return LegalEntityRead.model_validate(row)
+        return read_row(self.session, row)
 
     def update(
         self, legal_entity_id: UUID, data: LegalEntityUpsert, actor: Actor
@@ -375,7 +377,7 @@ class LegalEntityService:
             raise Conflict(
                 ENTITY, self._conflict_reason(exc, "i dati fiscali sono gia' di un'altra azienda")
             ) from exc
-        return LegalEntityRead.model_validate(row)
+        return read_row(self.session, row)
 
     def set_default(self, legal_entity_id: UUID, actor: Actor) -> LegalEntityRead:
         """Move the default. One transaction, old row off first, so the partial unique
@@ -404,7 +406,7 @@ class LegalEntityService:
             # deactivation that landed in between. A clean Conflict, not a 500.
             self.session.rollback()
             raise Conflict(ENTITY, "la predefinita e' cambiata nel frattempo: ricarica") from exc
-        return LegalEntityRead.model_validate(row)
+        return read_row(self.session, row)
 
     def deactivate(self, legal_entity_id: UUID, actor: Actor) -> LegalEntityDeactivated:
         """Switch a legal entity off. Never a delete: a legal entity that issued an invoice
@@ -432,7 +434,7 @@ class LegalEntityService:
             self.session.rollback()
             raise Conflict(ENTITY, "l'azienda e' diventata la predefinita nel frattempo") from exc
         return LegalEntityDeactivated(
-            **LegalEntityRead.model_validate(row).model_dump(),
+            **read_row(self.session, row).model_dump(),
             linked_organizations=self.repo.count_organizations(row.id),
         )
 

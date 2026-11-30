@@ -224,6 +224,7 @@ class Settings(BaseSettings):
     module_staff: bool | None = None
     module_collaborators: bool | None = None
     module_cash: bool | None = None
+    module_days: bool | None = None
 
     # The emitter's timezone, and the only one. Every `Date` column in the product is a
     # calendar day in *this* zone: `invoices.issue_date` (slice 3 §6.2),

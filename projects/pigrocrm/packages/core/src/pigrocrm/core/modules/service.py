@@ -48,6 +48,7 @@ from pigrocrm.core.purchases.models import Purchase
 from pigrocrm.core.space_settings.service import ENTITY, SETTINGS_ID, SpaceSettingsService
 from pigrocrm.core.staff.models import StaffMember
 from pigrocrm.core.timetracking.models import TimeEntry
+from pigrocrm.core.work_units.models import WorkUnit
 
 SET_PROFILE = "set_space_profile"
 SET_MODULES = "set_space_modules"
@@ -66,7 +67,8 @@ _RECORDS: dict[
     | type[Purchase]
     | type[StaffMember]
     | type[Engagement]
-    | type[BankAccount],
+    | type[BankAccount]
+    | type[WorkUnit],
 ] = {
     "deals": Deal,
     "contracts": Contract,
@@ -75,6 +77,7 @@ _RECORDS: dict[
     "staff": StaffMember,
     "collaborators": Engagement,
     "cash": BankAccount,
+    "days": WorkUnit,
 }
 
 
@@ -85,7 +88,8 @@ def _live(
     | type[Purchase]
     | type[StaffMember]
     | type[Engagement]
-    | type[BankAccount],
+    | type[BankAccount]
+    | type[WorkUnit],
 ) -> ColumnElement[bool]:
     """The rows a person would miss: the ones not deleted, and every row of a table that
     deletes nothing."""
@@ -240,6 +244,41 @@ class SpaceModulesService:
                     if need in wanted:
                         wanted[need] = True
         values.update({setting_key(key): _bit(on) for key, on in wanted.items()})
+        self._write(values, actor)
+        return sorted(values)
+
+    def keep_on_with_data(self, actor: Actor) -> list[str]:
+        """Writes `on` for every module that has no row of its own, would read off and holds
+        records, and for the modules it needs that have no row either: a module that gets its
+        own switch after a space chose its profile (a space with no profile reads
+        its modules on already and is left alone) (`days`) must not hide what the space
+        already stores. Whatever the profile, with no admin and no confirmation, like the
+        boot's other steps. A row that exists is never touched. Answers the keys written, empty
+        when it did nothing, which is what makes a second call a no-op."""
+        self.settings.lock()
+        effective = self.settings.effective()
+        if effective.space_profile is None:
+            # Everything but an onboarding answer reads on until a profile is chosen.
+            return []
+        on = enabled_modules(effective)
+        counts = self._counts()
+        wanted = {
+            module.key
+            for module in MODULES
+            if module.key not in on
+            and stored_switch(effective, module.key) is None
+            and counts.get(module.key, 0) > 0
+        }
+        for module in reversed(MODULES):
+            if module.key in wanted:
+                wanted.update(
+                    need
+                    for need in module.requires
+                    if need not in on and stored_switch(effective, need) is None
+                )
+        if not wanted:
+            return []
+        values: dict[str, str | None] = {setting_key(key): _bit(True) for key in sorted(wanted)}
         self._write(values, actor)
         return sorted(values)
 

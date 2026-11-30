@@ -7,6 +7,7 @@ import { Input } from '@rebase/ui/input'
 import { Label } from '@rebase/ui/label'
 import { Textarea } from '@rebase/ui/textarea'
 import { fieldErrorFrom, toProblem } from '@/lib/api'
+import { useModules } from '@/lib/modules'
 import {
   useCreateEmailTemplate,
   useEmailVariables,
@@ -24,6 +25,11 @@ const STARTING_BODY =
   'Gentile {{cliente}},\n\nin allegato la fattura {{numero_fattura}} del {{data_fattura}} di {{importo}} ' +
   'e il registro delle giornate di {{periodo}}.\n\nCordiali saluti\n{{emittente.ragione_sociale}}'
 
+/** The starting email of a space without `days`: no register to attach, none to mention. */
+const STARTING_BODY_WITHOUT_REGISTER =
+  'Gentile {{cliente}},\n\nin allegato la fattura {{numero_fattura}} del {{data_fattura}} di {{importo}}.' +
+  '\n\nCordiali saluti\n{{emittente.ragione_sociale}}'
+
 interface Values {
   name: string
   subject: string
@@ -31,13 +37,13 @@ interface Values {
   attachments: AttachmentKind[]
 }
 
-function startingValues(template: EmailTemplate | undefined): Values {
+function startingValues(template: EmailTemplate | undefined, daysOn: boolean): Values {
   return template === undefined
     ? {
         name: '',
         subject: 'Fattura {{numero_fattura}} - {{contratto}}',
-        body: STARTING_BODY,
-        attachments: ['invoice_pdf', 'register_pdf'],
+        body: daysOn ? STARTING_BODY : STARTING_BODY_WITHOUT_REGISTER,
+        attachments: daysOn ? ['invoice_pdf', 'register_pdf'] : ['invoice_pdf'],
       }
     : {
         name: template.name,
@@ -59,7 +65,10 @@ interface Props {
  *  the refusal is shown on the field it names. */
 export function EmailTemplateDialog({ contractId, template, open, onOpenChange }: Props) {
   // Seeded once per opening: the caller mounts this fresh (`key`) for each template.
-  const [values, setValues] = useState(() => startingValues(template))
+  // The register is the day register, `days`'s (REB-1179): offered with it on, or when the saved
+  // template already carries it, so no stored choice is hidden.
+  const daysOn = useModules().on('days')
+  const [values, setValues] = useState(() => startingValues(template, daysOn))
   const variables = useEmailVariables(contractId)
   const create = useCreateEmailTemplate(contractId)
   const update = useUpdateEmailTemplate(contractId, template?.id ?? '')
@@ -133,7 +142,9 @@ export function EmailTemplateDialog({ contractId, template, open, onOpenChange }
         </div>
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">Allegati</legend>
-          {ATTACHMENTS.map(({ kind, label }) => (
+          {ATTACHMENTS.filter(
+            ({ kind }) => kind !== 'register_pdf' || daysOn || values.attachments.includes(kind),
+          ).map(({ kind, label }) => (
             <div key={kind} className="flex items-center gap-2">
               <Checkbox
                 id={`email-template-${kind}`}

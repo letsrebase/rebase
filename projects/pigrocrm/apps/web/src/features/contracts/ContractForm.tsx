@@ -21,6 +21,8 @@ import {
 } from '@rebase/ui/select'
 import { Textarea } from '@rebase/ui/textarea'
 import { fieldErrorFrom, toProblem, type ProblemDetail } from '@/lib/api'
+import { useLegalEntity } from '@/lib/legalEntity'
+import { useModules } from '@/lib/modules'
 import { useEntitySchema } from '@/lib/schema'
 import {
   CADENCES,
@@ -92,6 +94,17 @@ export function ContractForm({ open, onOpenChange, customerId, contract, onSaved
   const [values, setValues] = useState<ContractFormValues>(initial ?? defaultContractFormValues())
   const [problem, setProblem] = useState<ProblemDetail | null>(null)
   const schema = useEntitySchema('contract')
+  const daysOn = useModules().on('days')
+  const legalEntities = useLegalEntity()
+  // The INPS surcharge is offered where the legal entity's regime charges it (REB-1180); a contract
+  // that already stores it keeps the box, so no stored fact is hidden. A new contract has no legal
+  // entity yet: the sidebar's selection, or the default, stands for it.
+  const chargingEntity = legalEntities.byId(
+    contract?.legal_entity_id ??
+      legalEntities.selected ??
+      legalEntities.legal_entities.find((entity) => entity.is_default)?.id,
+  )
+  const surchargeOn = chargingEntity?.social_security_surcharge === true || values.applies_social_charge
   const customFields = schema.data?.custom_fields ?? []
   const create = useCreateContract()
   const update = useUpdateContract(contract?.id ?? '')
@@ -338,26 +351,30 @@ export function ContractForm({ open, onOpenChange, customerId, contract, onSaved
         </div>
 
         <div className="space-y-3">
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id="contract-approval"
-              checked={values.requires_prior_approval}
-              onCheckedChange={(checked) => set('requires_prior_approval', checked === true)}
-            />
-            <Label htmlFor="contract-approval" className="font-normal">
-              Richiede l’approvazione preventiva del cliente
-            </Label>
-          </div>
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id="contract-surcharge"
-              checked={values.applies_social_charge}
-              onCheckedChange={(checked) => set('applies_social_charge', checked === true)}
-            />
-            <Label htmlFor="contract-surcharge" className="font-normal">
-              Applica la rivalsa INPS in fattura
-            </Label>
-          </div>
+          {daysOn && (
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="contract-approval"
+                checked={values.requires_prior_approval}
+                onCheckedChange={(checked) => set('requires_prior_approval', checked === true)}
+              />
+              <Label htmlFor="contract-approval" className="font-normal">
+                Richiede l’approvazione preventiva del cliente
+              </Label>
+            </div>
+          )}
+          {surchargeOn && (
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="contract-surcharge"
+                checked={values.applies_social_charge}
+                onCheckedChange={(checked) => set('applies_social_charge', checked === true)}
+              />
+              <Label htmlFor="contract-surcharge" className="font-normal">
+                Applica la rivalsa INPS in fattura
+              </Label>
+            </div>
+          )}
         </div>
 
         <div className="space-y-2">

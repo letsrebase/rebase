@@ -31,7 +31,7 @@ export function RecordDayShortcut() {
   // with the button nor take the `N` key (REB-1054): the day form is one click away from the
   // «+» sheet, the sidebar and the contract.
   const modules = useModules()
-  const canWrite = useCanWrite() && modules.on('contracts') && !daysInBackground(modules)
+  const canWrite = useCanWrite() && modules.on('days') && !daysInBackground(modules)
   // The key presses the button's own link, so the navigation is the router's own and this
   // component needs no router hook of its own.
   const link = useRef<HTMLAnchorElement>(null)

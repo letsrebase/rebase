@@ -127,7 +127,8 @@ _SIGNAL_MODULES: dict[str, tuple[str, ...]] = {
 # The activity rows of each module's records: an off module's history is not in the feed.
 _MODULE_ENTITIES: dict[str, frozenset[str]] = {
     "deals": frozenset({"deal"}),
-    "contracts": frozenset({"contract", "contract_expense", "work_unit", "approval"}),
+    "contracts": frozenset({"contract", "contract_expense"}),
+    "days": frozenset({"work_unit", "approval"}),
     "time": frozenset({"time_entry"}),
     "purchases": frozenset({"purchase"}),
     "taxes": frozenset(

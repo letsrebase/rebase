@@ -3,6 +3,8 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '@/lib/api'
+import type { ModuleKey } from '@/lib/modules'
+import { seedModules } from '@/lib/modules.testing'
 import { CalendarPage } from './CalendarPage'
 
 vi.mock('@/lib/api', async (importOriginal) => {
@@ -127,8 +129,9 @@ beforeEach(() => {
   vi.mocked(api.POST).mockReset()
 })
 
-function renderPage(onMonthChange = vi.fn()) {
+function renderPage(onMonthChange = vi.fn(), off: ModuleKey[] = []) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  seedModules(client, off)
   render(
     <QueryClientProvider client={client}>
       <CalendarPage month="2026-09" onMonthChange={onMonthChange} />
@@ -421,6 +424,33 @@ describe('CalendarPage', () => {
     expect(within(dialog).getAllByText(/Consulenza architetturale/)).toHaveLength(2)
     expect(within(dialog).getByText('Lavorata senza approvazione')).toBeInTheDocument()
     expect(within(dialog).getByText('Approvata')).toBeInTheDocument()
+  })
+
+  it('draws no worked day in a cell or its name with days off (REB-1179)', async () => {
+    const worked = {
+      id: 'day-1',
+      contract_id: 'c1',
+      contract_title: 'Consulenza architetturale',
+      customer_name: 'Acme S.r.l.',
+      quantity: '0.50',
+      status: 'worked_without_approval',
+    }
+    routeGet({
+      '/api/calendar': () =>
+        ok({
+          ...month,
+          days: [
+            ...month.days,
+            { day: '2026-09-22', hours: '0.00', per_deal: [], tasks: [], invoices: [], work_units: [worked] },
+          ],
+        }),
+    })
+    renderPage(vi.fn(), ['days'])
+    await screen.findByRole('grid')
+
+    const cell = screen.getByRole('button', { name: /^22\/09\/2026:/ })
+    expect(cell.getAttribute('aria-label')).not.toContain('giornat')
+    expect(screen.queryByText('senza approvazione')).toBeNull()
   })
 
   it('says so when the month could not be read, instead of drawing an empty one', async () => {

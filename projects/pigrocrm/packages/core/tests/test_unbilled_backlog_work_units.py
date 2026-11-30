@@ -307,8 +307,8 @@ def test_work_units_and_time_entries_combine_in_the_same_figure(
 def test_each_half_of_the_backlog_belongs_to_its_own_module(
     db_session: Session, seeded_deal_id: UUID, seeded_user_id: UUID
 ) -> None:
-    """Hours are `time`'s and approved contract days `contracts`': a solo space (time off)
-    still has its days, a space with contracts off still has its hours, and neither is
+    """Hours are `time`'s and approved contract days `days`': a solo space (time off)
+    still has its days, a space with days off still has its hours, and neither is
     counted twice or dropped by the other being off."""
     db_session.add(
         TimeEntry(
@@ -329,7 +329,7 @@ def test_each_half_of_the_backlog_belongs_to_its_own_module(
     _work_unit(db_session, contract, status="approved")
     service = AnalyticsService(db_session)
 
-    no_time = service.unbilled_backlog(READONLY, modules=frozenset({"contracts"}))
+    no_time = service.unbilled_backlog(READONLY, modules=frozenset({"contracts", "days"}))
     assert no_time.billable_uninvoiced_hours is None
     assert (no_time.accrued_value, no_time.entries) == (Decimal("500.00"), 1)
 

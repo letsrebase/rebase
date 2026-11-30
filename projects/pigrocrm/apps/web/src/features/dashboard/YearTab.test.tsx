@@ -143,12 +143,82 @@ describe('YearTab', () => {
   })
 
   it('names the regime in the settings screen\'s words', async () => {
-    vi.mocked(api.GET).mockImplementation(() => ok(overview()))
+    vi.mocked(api.GET).mockImplementation(() =>
+      ok(
+        overview({
+          regimes: [
+            { regime_code: 'RF19', pack_id: 'it-flat-rate', invoices: 1, revenue: '2080.00' },
+            { regime_code: null, pack_id: 'it-company', invoices: 1, revenue: '1500.00' },
+          ],
+        }),
+      ),
+    )
     renderTab()
 
     const table = (await screen.findByText('Ricavi per regime')).closest('section')!
     expect(within(table).getByText('Forfettario (RF19)')).toBeInTheDocument()
-    expect(within(table).getByText('3.580,00 €')).toBeInTheDocument()
+    expect(within(table).getByText('2.080,00 €')).toBeInTheDocument()
+  })
+
+  it('draws no surcharge, stamp or regime block for a company whose figures are all zero (REB-1180)', async () => {
+    vi.mocked(api.GET).mockImplementation(() =>
+      ok(
+        overview({
+          total: {
+            invoices: 1,
+            taxable_amount: '1500.00',
+            social_security_surcharge: '0.00',
+            stamp_duty: '0.00',
+            total: '1830.00',
+          },
+          regimes: [{ regime_code: null, pack_id: 'it-company', invoices: 1, revenue: '1500.00' }],
+          register: [
+            {
+              invoice_id: 'i2',
+              year: 2026,
+              number: 2,
+              issue_date: '2026-05-04',
+              customer_id: 'c2',
+              legal_name: 'Beta SpA',
+              vat_number: null,
+              sdi_document_type: 'TD01',
+              taxable_amount: '1500.00',
+              social_security_surcharge: '0.00',
+              stamp_duty: '0.00',
+              total: '1830.00',
+              stamp_duty_declaration: null,
+              payment_status: 'unpaid',
+              payment_date: null,
+            },
+          ],
+        }),
+      ),
+    )
+    renderTab()
+
+    const register = (await screen.findByText('Registro delle fatture emesse')).closest('section')!
+    expect(screen.getByText('Ricavi dell’anno')).toBeInTheDocument()
+    expect(screen.queryAllByText('di cui rivalsa INPS')).toHaveLength(0)
+    expect(screen.queryByText('Bollo virtuale')).toBeNull()
+    expect(screen.queryByText('Ricavi per regime')).toBeNull()
+    expect(within(register).queryByRole('columnheader', { name: 'Bollo' })).toBeNull()
+    expect(within(register).queryByRole('columnheader', { name: 'di cui rivalsa INPS' })).toBeNull()
+    expect(
+      screen.getByText('Registro 2026: le fatture emesse nell’anno.'),
+    ).toBeInTheDocument()
+  })
+
+  it('keeps the flat-rate blocks and names them in the caption', async () => {
+    vi.mocked(api.GET).mockImplementation(() => ok(overview()))
+    renderTab()
+
+    expect(await screen.findByRole('columnheader', { name: 'di cui rivalsa INPS' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Bollo' })).toBeInTheDocument()
+    expect(screen.getAllByText('di cui rivalsa INPS')).toHaveLength(2)
+    expect(screen.getByText('Bollo virtuale')).toBeInTheDocument()
+    expect(
+      screen.getByText('Registro 2026: le fatture emesse nell’anno, con il bollo e la rivalsa a parte.'),
+    ).toBeInTheDocument()
   })
 
   it('lists the register with its total, and links each number to its invoice', async () => {

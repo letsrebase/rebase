@@ -154,6 +154,20 @@ class LegalEntityRead(BaseModel):
     registration_date: date | None
     created_at: datetime
     updated_at: datetime
+    pack_id: str | None = Field(
+        description=(
+            "The fiscal pack the legal entity's fiscal profile follows (`it-flat-rate`, "
+            "`it-company`, ...); null while it has no fiscal profile. Read-only: it is set "
+            "through the fiscal profile."
+        ),
+    )
+    social_security_surcharge: bool = Field(
+        description=(
+            "Whether that pack charges the INPS surcharge (rivalsa INPS) on invoices, so a "
+            "screen shows the line only where it exists. False without a fiscal profile. "
+            "Read-only."
+        ),
+    )
 
     @computed_field(  # type: ignore[prop-decorator]
         description=(

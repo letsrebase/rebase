@@ -38,7 +38,7 @@ TOOL_MODULES: Mapping[str, tuple[ModuleKey, ...]] = {
     "list_pipeline_stages": ("deals",),
     "get_commercial_dashboard": ("deals",),
     "set_offer_state": ("deals",),
-    # contracts: the contract, its cards, its days.
+    # contracts: the contract, its cards, its fees and its renewals.
     "create_contract": ("contracts",),
     "get_contract": ("contracts",),
     "update_contract": ("contracts",),
@@ -52,7 +52,6 @@ TOOL_MODULES: Mapping[str, tuple[ModuleKey, ...]] = {
     "update_clause_note": ("contracts",),
     "list_clause_notes": ("contracts",),
     "get_contract_concentration": ("contracts",),
-    "get_contract_register": ("contracts",),
     "list_contract_email_templates": ("contracts",),
     "preview_contract_email": ("contracts",),
     "set_renewal_assumption": ("contracts",),
@@ -61,10 +60,14 @@ TOOL_MODULES: Mapping[str, tuple[ModuleKey, ...]] = {
     "list_fee_occurrences": ("contracts",),
     "bill_contract_fee": ("contracts",),
     "propose_contract": ("contracts",),
-    "propose_day": ("contracts",),
-    "get_work_unit": ("contracts",),
-    "list_work_units": ("contracts",),
-    "get_days_analysis": ("contracts",),
+    # days: the work days of a contract, their register and the analysis of them. The engagements
+    # door's `get_engagement_report` reads a freelancer's own space, not this one's days, and
+    # belongs to `collaborators` only.
+    "propose_day": ("days",),
+    "get_work_unit": ("days",),
+    "list_work_units": ("days",),
+    "get_days_analysis": ("days",),
+    "get_contract_register": ("days",),
     # time: hours, the timer and rates.
     "log_time": ("time",),
     "update_time_entry": ("time",),
@@ -223,7 +226,7 @@ KIND_REFERENCES: Mapping[str, str] = {
 KIND_MODULES: Mapping[str, ModuleKey] = {
     "deal": "deals",
     "contract": "contracts",
-    "work_unit": "contracts",
+    "work_unit": "days",
     "time_entry": "time",
     "purchase": "purchases",
 }

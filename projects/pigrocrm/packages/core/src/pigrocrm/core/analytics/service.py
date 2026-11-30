@@ -233,11 +233,11 @@ class AnalyticsService:
         does not grow.
 
         `modules` is what the space has on (`None`: everything). The hours are `time`'s and
-        the approved contract days `contracts`': each half is left out when its module is
+        the approved contract days `days`': each half is left out when its module is
         off, and the hours are `None` without `time`.
         """
         hours_on = modules is None or "time" in modules
-        days_on = modules is None or "contracts" in modules
+        days_on = modules is None or "days" in modules
         hours, value, without_rate, entries = self.repo.unbilled_backlog(
             legal_entity_id=legal_entity_id, hours=hours_on, contract_days=days_on
         )

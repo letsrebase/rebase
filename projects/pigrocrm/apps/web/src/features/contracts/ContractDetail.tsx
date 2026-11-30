@@ -37,6 +37,7 @@ import { useOrganization } from '@/features/organizations/queries'
 import { formatDate } from '@/features/invoices/format'
 import { toProblem } from '@/lib/api'
 import { useCan } from '@/lib/auth'
+import { useLegalEntity } from '@/lib/legalEntity'
 import { useModules } from '@/lib/modules'
 
 const EMPTY = '—'
@@ -73,6 +74,9 @@ export function ContractDetail() {
   const contract = useContract(contractId)
   const customer = useOrganization(contract.data?.customer_id ?? '')
   const modules = useModules()
+  const legalEntities = useLegalEntity()
+  // The worked days are `days`'s (REB-1179); contracts, rate cards and fees stay `contracts`'.
+  const daysOn = modules.on('days')
 
   if (contract.isLoading) return <LoadingState className="m-8" />
   if (contract.isError) {
@@ -148,11 +152,18 @@ export function ContractDetail() {
                 <Row label="Cadenza" value={cadenceLabel(row.billing_cadence)} />
                 <Row label="Termini di pagamento" value={paymentTerms(row)} />
                 <Row label="Divisa" value={row.currency} />
-                <Row
-                  label="Approvazione preventiva"
-                  value={row.requires_prior_approval ? 'Richiesta' : 'Non richiesta'}
-                />
-                <Row label="Rivalsa INPS" value={row.applies_social_charge ? 'Applicata' : 'No'} />
+                {daysOn && (
+                  <Row
+                    label="Approvazione preventiva"
+                    value={row.requires_prior_approval ? 'Richiesta' : 'Non richiesta'}
+                  />
+                )}
+                {/* Only where the legal entity's regime charges it (REB-1180); a contract that
+                    already stores the charge keeps the row, so no stored fact is hidden. */}
+                {(legalEntities.byId(row.legal_entity_id)?.social_security_surcharge === true ||
+                  row.applies_social_charge) && (
+                  <Row label="Rivalsa INPS" value={row.applies_social_charge ? 'Applicata' : 'No'} />
+                )}
                 <Row label="Spese" value={expensePolicy(row)} />
                 <Row
                   label="Tetto sulla quota"
@@ -176,13 +187,15 @@ export function ContractDetail() {
             {/* A card of its own in the grid, not a wrapper around one: a contract with no
                 recurring fee draws nothing, and an empty grid item would still take its gap. */}
             <FeeOccurrencesSection contractId={row.id} currency={row.currency} />
-            <div className="lg:col-span-2">
-              <ContractDays
-                contractId={row.id}
-                customerId={row.customer_id}
-                requiresPriorApproval={row.requires_prior_approval}
-              />
-            </div>
+            {daysOn && (
+              <div className="lg:col-span-2">
+                <ContractDays
+                  contractId={row.id}
+                  customerId={row.customer_id}
+                  requiresPriorApproval={row.requires_prior_approval}
+                />
+              </div>
+            )}
             {/* The expenses pick their category from the cost categories: a surface of the
                 contracts and of the purchases, drawn only when both are on (REB-953). */}
             {modules.on('purchases') && (
@@ -190,12 +203,16 @@ export function ContractDetail() {
                 <ExpensesSection contractId={row.id} currency={row.currency} />
               </div>
             )}
-            <div className="lg:col-span-2">
-              <DaysToInvoiceSection contractId={row.id} currency={row.currency} />
-            </div>
-            <div className="lg:col-span-2">
-              <RegisterSection contractId={row.id} />
-            </div>
+            {daysOn && (
+              <div className="lg:col-span-2">
+                <DaysToInvoiceSection contractId={row.id} currency={row.currency} />
+              </div>
+            )}
+            {daysOn && (
+              <div className="lg:col-span-2">
+                <RegisterSection contractId={row.id} />
+              </div>
+            )}
             <div className="lg:col-span-2">
               <ContractEmailSection contractId={row.id} customerId={row.customer_id} />
             </div>

@@ -15829,6 +15829,16 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Pack Id
+             * @description The fiscal pack the legal entity's fiscal profile follows (`it-flat-rate`, `it-company`, ...); null while it has no fiscal profile. Read-only: it is set through the fiscal profile.
+             */
+            pack_id: string | null;
+            /**
+             * Social Security Surcharge
+             * @description Whether that pack charges the INPS surcharge (rivalsa INPS) on invoices, so a screen shows the line only where it exists. False without a fiscal profile. Read-only.
+             */
+            social_security_surcharge: boolean;
             /** Linked Organizations */
             linked_organizations: number;
             /** @description Where the address is, read from ISTAT's list of municipalities (REB-1069): the municipality's codes and the region, or `unknown` when the city is not a municipality of the province. Never stored and never sent back on a write. */
@@ -15899,6 +15909,16 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Pack Id
+             * @description The fiscal pack the legal entity's fiscal profile follows (`it-flat-rate`, `it-company`, ...); null while it has no fiscal profile. Read-only: it is set through the fiscal profile.
+             */
+            pack_id: string | null;
+            /**
+             * Social Security Surcharge
+             * @description Whether that pack charges the INPS surcharge (rivalsa INPS) on invoices, so a screen shows the line only where it exists. False without a fiscal profile. Read-only.
+             */
+            social_security_surcharge: boolean;
             /** @description Where the address is, read from ISTAT's list of municipalities (REB-1069): the municipality's codes and the region, or `unknown` when the city is not a municipality of the province. Never stored and never sent back on a write. */
             readonly place: components["schemas"]["Place"];
         };
@@ -16420,7 +16440,7 @@ export interface components {
              * Module
              * @enum {string}
              */
-            module: "deals" | "contracts" | "time" | "purchases" | "taxes" | "staff" | "collaborators" | "cash";
+            module: "deals" | "contracts" | "days" | "time" | "purchases" | "taxes" | "staff" | "collaborators" | "cash";
             /** Label */
             label: string;
             /**
@@ -16445,7 +16465,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "deals" | "contracts" | "time" | "purchases" | "taxes" | "staff" | "collaborators" | "cash";
+            key: "deals" | "contracts" | "days" | "time" | "purchases" | "taxes" | "staff" | "collaborators" | "cash";
             /**
              * Label
              * @description The module's name as a person reads it (Italian)
@@ -16460,7 +16480,7 @@ export interface components {
              * Requires
              * @description Modules that must be on for this one to be on: `time` needs `deals`
              */
-            requires: ("deals" | "contracts" | "time" | "purchases" | "taxes" | "staff" | "collaborators" | "cash")[];
+            requires: ("deals" | "contracts" | "days" | "time" | "purchases" | "taxes" | "staff" | "collaborators" | "cash")[];
             /**
              * Enabled
              * @description Whether the space has the module on right now
@@ -20573,17 +20593,17 @@ export interface components {
              * On
              * @description Modules to switch on
              */
-            on?: ("deals" | "contracts" | "time" | "purchases" | "taxes" | "staff" | "collaborators" | "cash")[];
+            on?: ("deals" | "contracts" | "days" | "time" | "purchases" | "taxes" | "staff" | "collaborators" | "cash")[];
             /**
              * Off
              * @description Modules to switch off
              */
-            off?: ("deals" | "contracts" | "time" | "purchases" | "taxes" | "staff" | "collaborators" | "cash")[];
+            off?: ("deals" | "contracts" | "days" | "time" | "purchases" | "taxes" | "staff" | "collaborators" | "cash")[];
             /**
              * Confirm Off
              * @description The modules in `off` that hold records and that the caller agrees to switch off: one that holds data and is not named here is refused. Their data stays
              */
-            confirm_off?: ("deals" | "contracts" | "time" | "purchases" | "taxes" | "staff" | "collaborators" | "cash")[];
+            confirm_off?: ("deals" | "contracts" | "days" | "time" | "purchases" | "taxes" | "staff" | "collaborators" | "cash")[];
         };
         /** SpaceProfileProposal */
         SpaceProfileProposal: {

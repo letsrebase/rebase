@@ -145,7 +145,7 @@ class CalendarService:
 
         for work_unit, contract_title, customer_name in (
             self.repo.work_units_in_window(date_from, date_to, legal_entity_id=legal_entity_id)
-            if modules is None or "contracts" in modules
+            if modules is None or "days" in modules
             else []
         ):
             day(work_unit.date).work_units.append(

@@ -419,6 +419,19 @@ describe('DashboardPage with modules off', () => {
     expect(api.GET).not.toHaveBeenCalledWith('/api/analytics/year', expect.anything())
   })
 
+  it('draws no «Giornate» tab with days off while contracts stay on (REB-1179)', async () => {
+    answerModules(['days'])
+    renderPage({ ...SEARCH, tab: 'economic' })
+    await waitFor(() => expect(api.GET).toHaveBeenCalledWith('/api/settings/modules'))
+    await waitFor(() => expect(screen.queryByRole('tab', { name: 'Giornate' })).toBeNull())
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Economica',
+      'Commerciale',
+      'Scadenziario',
+      'Anno',
+    ])
+  })
+
   it('leaves the economic tab without its fiscal estimate and ceilings with taxes off', async () => {
     answerModules(['taxes'])
     renderPage({ ...SEARCH, tab: 'economic' })

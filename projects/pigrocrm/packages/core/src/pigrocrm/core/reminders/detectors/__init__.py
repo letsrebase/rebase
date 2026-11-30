@@ -24,12 +24,25 @@ from pigrocrm.core.reminders.detectors import (
     tax_dates,
     timers,
 )
+from pigrocrm.core.reminders.detectors.space_fiscal import CEILING_TYPES
 
 
 def _of(modules: tuple[ModuleKey, ...], detectors: Iterable[Detector]) -> tuple[Detector, ...]:
     """`detectors`, each tied to the modules it reads: the engine skips it where one is off."""
     return tuple(replace(detector, modules=modules) for detector in detectors)
 
+
+# What each contract-billing detector reads: the days (`work_units`) of a contract are `days`'s,
+# so a type about them goes with that module. `fixed_fee_period_unbilled` and
+# `on_completion_unbilled` are about fees and completion and stay `contracts`: the fee detector
+# reads a day only to tell which invoices cover a fee, and the completion one also reports a
+# one-off fee that a space without `days` still bills.
+_BILLING_CONTRACTS_MODULES: dict[str, tuple[ModuleKey, ...]] = {
+    "billable_period_closed": ("days",),
+    "fixed_fee_period_unbilled": ("contracts",),
+    "on_completion_unbilled": ("contracts",),
+    "invoice_days_unlinked": ("days",),
+}
 
 DETECTORS: tuple[Detector, ...] = (
     *tasks.DETECTORS,
@@ -39,22 +52,29 @@ DETECTORS: tuple[Detector, ...] = (
         replace(detector, modules=("time",)) if detector.kind.key == "hours_unbilled" else detector
         for detector in billing.DETECTORS
     ),
-    *_of(("contracts",), billing_contracts.DETECTORS),
+    *(
+        replace(detector, modules=_BILLING_CONTRACTS_MODULES[detector.kind.key])
+        for detector in billing_contracts.DETECTORS
+    ),
     *_of(("contracts",), contracts.DETECTORS),
-    *_of(("contracts",), days.DETECTORS),
+    *_of(("days",), days.DETECTORS),
     *_of(("taxes",), space_fiscal.DETECTORS),
     *_of(("taxes",), tax_dates.DETECTORS),
     *space.DETECTORS,
 )
 
 
-def off_types(modules: AbstractSet[str] | None) -> frozenset[str]:
+def off_types(modules: AbstractSet[str] | None, *, ceilings: bool = True) -> frozenset[str]:
     """The type keys a space with `modules` on does not have: the ones whose detector reads a
-    module that is off (`None`: everything is on). The engine skips those detectors, and the
-    catalogue and the preferences leave the same types out, so what a person can tune is what
-    can reach them."""
-    if modules is None:
-        return frozenset()
-    return frozenset(
-        detector.kind.key for detector in DETECTORS if not set(detector.modules) <= modules
+    module that is off (`None`: everything is on), and the ceiling types when the space has no
+    legal entity whose fiscal pack has ceilings (`ceilings`, from `space_has_ceilings`). The
+    engine skips those detectors, and the catalogue and the preferences leave the same types
+    out, so what a person can tune is what can reach them."""
+    off = (
+        frozenset()
+        if modules is None
+        else frozenset(
+            detector.kind.key for detector in DETECTORS if not set(detector.modules) <= modules
+        )
     )
+    return off if ceilings else off | CEILING_TYPES

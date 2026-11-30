@@ -35,7 +35,7 @@ from pigrocrm.core.legal_entities.models import LegalEntity
 from pigrocrm.core.organizations.models import Organization
 from pigrocrm.core.proposals.models import Proposal
 from pigrocrm.core.reminders.catalogue import LADDER_MAX, REMINDER_TYPES, Severity
-from pigrocrm.core.reminders.detectors import DETECTORS
+from pigrocrm.core.reminders.detectors import DETECTORS, off_types
 from pigrocrm.core.reminders.detectors.space import (
     BROKEN,
     MAX_PROPOSALS,
@@ -182,6 +182,27 @@ def test_to_flat_rate_space_at_90_percent_tells_its_admins_not_members_and_an_or
     assert [r for r in ordinary.reminders if r.type.startswith(("ceiling", "year_end"))] == []
     assert "ceiling_approaching" not in ordinary.ran, "skipped, not run and discarded"
     assert "year_end_overrun_projected" not in ordinary.ran
+
+
+def test_the_ceiling_types_are_offered_only_where_a_pack_has_ceilings(space: Space) -> None:
+    from pigrocrm.core.reminders.detectors.space_fiscal import space_has_ceilings
+
+    ceiling_types = {"ceiling_approaching", "year_end_overrun_projected"}
+    assert space_has_ceilings(space.session)
+    assert not off_types(None, ceilings=True) & ceiling_types
+
+    _ordinary(space)
+    assert not space_has_ceilings(space.session), "the ordinary regime's pack has no ceiling"
+    off = off_types(None, ceilings=space_has_ceilings(space.session))
+    assert ceiling_types <= off
+    catalogue = ReminderPreferenceService(space.session, off).catalogue()
+    assert not {item.key for item in catalogue} & ceiling_types
+    assert ceiling_types <= {
+        item.key for item in ReminderPreferenceService(space.session).catalogue()
+    }
+
+    FiscalProfileService(space.session).upsert(FiscalProfileUpsert(regime_code="RF19"), _admin())
+    assert space_has_ceilings(space.session)
 
 
 @pytest.mark.parametrize(

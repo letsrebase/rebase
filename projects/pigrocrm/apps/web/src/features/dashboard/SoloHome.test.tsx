@@ -169,6 +169,17 @@ describe('SoloHome', () => {
     expect(within(section).queryByText(/Attività scaduta/)).toBeNull()
   })
 
+  it('asks for no ready days with days off and keeps the fixed fees (REB-1179)', async () => {
+    answers['/api/reminders'] = [
+      { key: 'r1', type: 'fixed_fee_period_unbilled', label: 'Canone del periodo da fatturare', severity: 'serious', title: 'Canone del periodo da fatturare: Contratto Acme', detail: '', entity: 'contract', entity_id: 'k-1', customer_id: 'c-1', status: 'open' },
+    ]
+    renderHome(['days'])
+    const section = (await screen.findByRole('heading', { name: 'Da fatturare ora' })).closest('section')!
+    expect(await within(section).findByText('Canone del periodo da fatturare')).toBeInTheDocument()
+    expect(within(section).queryByText(/giornate pronte/)).toBeNull()
+    expect(api.GET).not.toHaveBeenCalledWith('/api/contracts/{contract_id}/billable-days', expect.anything())
+  })
+
   it('does not list a fixed fee of a contract the list does not hold', async () => {
     answers['/api/reminders'] = [
       { key: 'r9', type: 'fixed_fee_period_unbilled', label: 'Canone del periodo da fatturare', severity: 'serious', title: 'Canone del periodo da fatturare: Altro', detail: '', entity: 'contract', entity_id: 'elsewhere', customer_id: null, status: 'open' },

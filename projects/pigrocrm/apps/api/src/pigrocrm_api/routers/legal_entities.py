@@ -24,6 +24,7 @@ from pigrocrm.core.errors import NotFound
 from pigrocrm.core.fiscal.schemas import FiscalProfileRead, FiscalProfileUpsert
 from pigrocrm.core.fiscal.service import FiscalProfileService
 from pigrocrm.core.legal_entities.assets import ASSETS_ACTION, MAX_IMAGE_BYTES, LegalEntityAssets
+from pigrocrm.core.legal_entities.reading import read_row
 from pigrocrm.core.legal_entities.schemas import (
     COUNTRY_MAX_LENGTH,
     PROVINCE_MAX_LENGTH,
@@ -92,7 +93,7 @@ def suggest_legal_entity(
     (REB-624, spec 2026-10-03 §1.6). The form and an agent both ask here, so the rule
     lives in the service once; `POST /api/organizations` applies the same one
     when `legal_entity_id` is left out."""
-    return LegalEntityRead.model_validate(LegalEntityService(session).propose(country))
+    return read_row(session, LegalEntityService(session).propose(country))
 
 
 @router.get("/municipalities", response_model=list[MunicipalityOption])

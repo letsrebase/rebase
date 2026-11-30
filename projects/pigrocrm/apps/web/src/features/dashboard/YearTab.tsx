@@ -6,6 +6,7 @@ import { toProblem } from '@/lib/api'
 import { formatIsoDateItalian } from '@/lib/dates'
 import { DownloadButton } from '@/components/DownloadButton'
 import { LoadingState } from '@/components/LoadingState'
+import { isZero } from '@/features/cash/schedule/labels'
 import {
   Table,
   TableBody,
@@ -60,6 +61,10 @@ function Register({ overview }: { overview: YearOverview }) {
     )
   }
   const declarations = stampDutyDeclarations(register)
+  // The surcharge and the stamp columns are drawn only where the year has any (REB-1180): a
+  // regime that charges neither would show two columns of zeros.
+  const withSurcharge = !isZero(total.social_security_surcharge)
+  const withStamp = !isZero(total.stamp_duty)
   return (
     <div className="space-y-3">
       <Table scrollLabel="Registro delle fatture emesse">
@@ -69,8 +74,8 @@ function Register({ overview }: { overview: YearOverview }) {
             <TableHead>Data</TableHead>
             <TableHead>Cliente</TableHead>
             <TableHead className="text-right">Imponibile</TableHead>
-            <TableHead className="text-right">di cui rivalsa INPS</TableHead>
-            <TableHead className="text-right">Bollo</TableHead>
+            {withSurcharge && <TableHead className="text-right">di cui rivalsa INPS</TableHead>}
+            {withStamp && <TableHead className="text-right">Bollo</TableHead>}
             <TableHead className="text-right">Totale</TableHead>
             <TableHead>Incasso</TableHead>
           </TableRow>
@@ -101,8 +106,10 @@ function Register({ overview }: { overview: YearOverview }) {
                 ) : null}
               </TableCell>
               <TableCell className="text-right tabular-nums">{money(row.taxable_amount)}</TableCell>
-              <TableCell className="text-right tabular-nums">{money(row.social_security_surcharge)}</TableCell>
-              <TableCell className="text-right tabular-nums">{money(row.stamp_duty)}</TableCell>
+              {withSurcharge && (
+                <TableCell className="text-right tabular-nums">{money(row.social_security_surcharge)}</TableCell>
+              )}
+              {withStamp && <TableCell className="text-right tabular-nums">{money(row.stamp_duty)}</TableCell>}
               <TableCell className="text-right tabular-nums">{money(row.total)}</TableCell>
               <TableCell>
                 {row.payment_status === 'paid'
@@ -122,12 +129,16 @@ function Register({ overview }: { overview: YearOverview }) {
             <TableCell className="text-right font-semibold tabular-nums">
               {money(total.taxable_amount)}
             </TableCell>
-            <TableCell className="text-right font-semibold tabular-nums">
-              {money(total.social_security_surcharge)}
-            </TableCell>
-            <TableCell className="text-right font-semibold tabular-nums">
-              {money(total.stamp_duty)}
-            </TableCell>
+            {withSurcharge && (
+              <TableCell className="text-right font-semibold tabular-nums">
+                {money(total.social_security_surcharge)}
+              </TableCell>
+            )}
+            {withStamp && (
+              <TableCell className="text-right font-semibold tabular-nums">
+                {money(total.stamp_duty)}
+              </TableCell>
+            )}
             <TableCell className="text-right font-semibold tabular-nums">
               {money(total.total)}
             </TableCell>
@@ -194,13 +205,20 @@ export function YearPanel({
   // The azienda the file is of: the block's own, else the one the sidebar selected. The
   // server resolves the only legal entity of a one-legal-entity space by itself, so nothing is sent.
   const csvLegalEntity = legalEntityId ?? selected
+  // What the regime charges decides what is drawn (REB-1180): the figures themselves say it.
+  const withSurcharge = !isZero(overview.total.social_security_surcharge)
+  const withStamp = !isZero(overview.total.stamp_duty)
+  const apart = [withStamp ? 'il bollo' : null, withSurcharge ? 'la rivalsa' : null].filter(
+    (name): name is string => name !== null,
+  )
+  const caption = `Registro ${year}: le fatture emesse nell’anno${apart.length > 0 ? `, con ${apart.join(' e ')} a parte` : ''}.`
 
   return (
     <section className="space-y-6" aria-label={`Anno ${year}${title ? ` · ${title}` : ''}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
           {title ? <strong className="mr-2 font-semibold text-foreground">{title}</strong> : null}
-          Registro {year}: le fatture emesse nell’anno, con il bollo e la rivalsa a parte.
+          {caption}
           {overview.cancelled > 0
             ? ` ${overview.cancelled === 1 ? 'Una fattura annullata resta fuori' : `${overview.cancelled} fatture annullate restano fuori`} dai totali.`
             : ''}
@@ -218,20 +236,24 @@ export function YearPanel({
           tone="accent"
           hint={`${overview.total.invoices} ${overview.total.invoices === 1 ? 'fattura emessa' : 'fatture emesse'}`}
         />
-        <BigNumber
-          label="di cui rivalsa INPS"
-          value={money(overview.total.social_security_surcharge)}
-          hint="già nei ricavi"
-        />
-        <BigNumber
-          label="Bollo virtuale"
-          value={money(overview.total.stamp_duty)}
-          hint="a carico dell’emittente, fuori dai ricavi"
-        />
+        {withSurcharge && (
+          <BigNumber
+            label="di cui rivalsa INPS"
+            value={money(overview.total.social_security_surcharge)}
+            hint="già nei ricavi"
+          />
+        )}
+        {withStamp && (
+          <BigNumber
+            label="Bollo virtuale"
+            value={money(overview.total.stamp_duty)}
+            hint="a carico dell’emittente, fuori dai ricavi"
+          />
+        )}
         <BigNumber label="Totale documenti" value={money(overview.total.total)} />
       </div>
 
-      {overview.regimes.length > 0 ? (
+      {overview.regimes.length > 1 ? (
         <section className="space-y-2">
           <h2 className="text-sm font-medium">Ricavi per regime</h2>
           <p className="text-sm text-muted-foreground">

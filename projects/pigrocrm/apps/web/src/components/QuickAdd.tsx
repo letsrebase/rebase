@@ -84,7 +84,7 @@ export function QuickAdd({
         : 'Su un cliente o una persona',
       icon: StickyNote,
     },
-    ...(modules.on('contracts') && !daysInBackground(modules) ? [dayEntry] : []),
+    ...(modules.on('days') && !daysInBackground(modules) ? [dayEntry] : []),
     ...(modules.on('time')
       ? [{ action: 'hours' as const, label: 'Ore', hint: 'Ore lavorate su un deal', icon: Clock }]
       : []),
@@ -122,7 +122,7 @@ export function QuickAdd({
     },
     // A company space records days rarely (REB-1054): the entry stays, after everything it does
     // more often, instead of being the third thing the sheet offers.
-    ...(modules.on('contracts') && daysInBackground(modules) ? [dayEntry] : []),
+    ...(modules.on('days') && daysInBackground(modules) ? [dayEntry] : []),
   ]
 
   return (

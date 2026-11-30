@@ -14,10 +14,26 @@ def test_the_catalogue_lists_the_types_with_their_default_ladders(logged_in: Tes
     by_key = {item["key"]: item for item in response.json()}
     assert by_key["task_overdue"]["ladder"] == {"serious": 1, "critical": 14}
     assert by_key["timer_running_long"]["unit"] == "hours"
-    assert by_key["ceiling_approaching"]["unit"] == "percent"
-    assert by_key["ceiling_approaching"]["audience"] == "admins"
+    assert "ceiling_approaching" not in by_key, "no legal entity whose pack has ceilings"
     assert by_key["job_late"]["unit"] == "minutes"
     assert by_key["task_due"]["direction"] == "until"
+
+
+def test_the_ceiling_types_are_listed_once_a_legal_entity_follows_a_pack_with_ceilings(
+    logged_in: TestClient,
+) -> None:
+    from legal_entities_helpers import legal_entity_url
+
+    saved = logged_in.put(
+        legal_entity_url(logged_in, "/fiscal-profile"), json={"regime_code": "RF19"}
+    )
+    assert saved.status_code == 200, saved.text
+
+    by_key = {item["key"]: item for item in logged_in.get("/api/reminders/types").json()}
+
+    assert by_key["ceiling_approaching"]["unit"] == "percent"
+    assert by_key["ceiling_approaching"]["audience"] == "admins"
+    assert "year_end_overrun_projected" in by_key
 
 
 def test_an_admin_sets_a_default_and_a_member_overrides_it_for_themselves(

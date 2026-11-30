@@ -966,6 +966,11 @@ _CONFIGURATION: dict[Method, str] = {
         "(REB-955): it is no person's or agent's act, and an agent changes the profile with "
         "`set_space_profile`"
     ),
+    ("SpaceModulesService", "keep_on_with_data"): (
+        "the boot's own step that writes `on` for a module that holds records and has no row, so a "
+        "module split off another (`days`) never hides what a space already stores: it is no "
+        "person's or agent's act, and an agent switches modules with `set_space_modules`"
+    ),
     ("SpaceSettingsService", "version"): (
         "an internal read (REB-622): the newest override row's `updated_at`, which `read` "
         "answers and `update` checks a save against; no actor, and nothing an agent would "

@@ -6,6 +6,7 @@ import { Button } from '@rebase/ui/button'
 import { Card, CardContent } from '@rebase/ui/card'
 import { LoadingState } from '@/components/LoadingState'
 import { useCan } from '@/lib/auth'
+import { useModules } from '@/lib/modules'
 import { EmailTemplateDialog } from './EmailTemplateDialog'
 import { SendInvoiceDialog } from './SendInvoiceDialog'
 import { useEmailTemplates, useUpdateEmailTemplate, type EmailTemplate } from './emailQueries'
@@ -44,6 +45,8 @@ export function ContractEmailSection({
   const templates = useEmailTemplates(contractId)
   const [editing, setEditing] = useState<{ open: boolean; template?: EmailTemplate }>({ open: false })
   const [sending, setSending] = useState(false)
+  // The register is the `days` module's (REB-1179): with it off the invoice travels alone.
+  const withRegister = useModules().on('days')
   const active = (templates.data ?? []).filter((template) => template.active)
 
   return (
@@ -61,7 +64,7 @@ export function ContractEmailSection({
             {canSend && active.length > 0 && (
               <Button size="sm" onClick={() => setSending(true)}>
                 <Send className="mr-2 size-4" />
-                Invia fattura e registro
+                {withRegister ? 'Invia fattura e registro' : 'Invia fattura'}
               </Button>
             )}
           </div>
@@ -73,8 +76,9 @@ export function ContractEmailSection({
           <QueryErrorBanner error={templates.error} />
         ) : (templates.data ?? []).length === 0 ? (
           <p className="text-muted-foreground">
-            Nessun modello su questo contratto: salvane uno e invii la fattura con il registro in due
-            clic.
+            {withRegister
+              ? 'Nessun modello su questo contratto: salvane uno e invii la fattura con il registro in due clic.'
+              : 'Nessun modello su questo contratto: salvane uno e invii la fattura in due clic.'}
           </p>
         ) : (
           <ul className="divide-y">

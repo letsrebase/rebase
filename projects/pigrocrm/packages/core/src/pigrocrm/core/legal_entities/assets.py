@@ -28,6 +28,7 @@ from pigrocrm.core.actor import Actor
 from pigrocrm.core.db.base import uuid7
 from pigrocrm.core.errors import NotFound, ValidationFailed
 from pigrocrm.core.legal_entities.models import LegalEntity
+from pigrocrm.core.legal_entities.reading import read_row
 from pigrocrm.core.legal_entities.repository import LegalEntityRepository
 from pigrocrm.core.legal_entities.schemas import LegalEntityRead
 from pigrocrm.core.storage.base import DocumentStorage
@@ -392,7 +393,7 @@ class LegalEntityAssets:
         # file is an orphan, which costs nothing.
         if previous:
             self._forget(previous)
-        return LegalEntityRead.model_validate(row)
+        return read_row(self.session, row)
 
     def _remove(self, legal_entity_id: UUID | None, actor: Actor, *, slot: Slot) -> LegalEntityRead:
         actor.require_admin(ASSETS_ACTION)
@@ -405,7 +406,7 @@ class LegalEntityAssets:
             self.session.commit()
             # The file goes last, for the same reason as in `_set`.
             self._forget(key)
-        return LegalEntityRead.model_validate(row)
+        return read_row(self.session, row)
 
     def _forget(self, key: str) -> None:
         """Best effort after a commit: the row no longer names `key`, and a storage that
