@@ -30,7 +30,7 @@ from sqlalchemy.sql import ColumnElement
 
 from pigrocrm.core.collaborators import payments
 from pigrocrm.core.collaborators.models import PAYMENT_DAYS_LIMIT, Engagement
-from pigrocrm.core.contracts.models import Contract
+from pigrocrm.core.contracts.models import Contract, RateCard
 from pigrocrm.core.db import today_local
 from pigrocrm.core.db.clock import month_bounds
 from pigrocrm.core.due_items.models import DueItem
@@ -286,28 +286,46 @@ class EngagementForecastService:
 
 
 def period_invoice_conditions(
-    engagement: Engagement, period_start: dt.date, period_end: dt.date
+    engagement: Engagement,
+    period_start: dt.date,
+    period_end: dt.date,
+    *,
+    contract_rate_lines: bool = False,
 ) -> list[ColumnElement[bool]]:
     """The conditions on `Invoice` that make an issued sales invoice the one a period of the
     engagement is billed on: the engagement's client, the engagement's deal or its contract's
     worked days, and the period (the invoice's accrual period overlaps it, or, with no accrual
     period, it was issued in the month after the period ends). The one pairing rule, read by the
-    forecasts above and by `invoicing.reports_to_invoice`."""
+    forecasts above and by `invoicing.reports_to_invoice`.
+
+    `contract_rate_lines` also takes a line priced on one of the contract's rate cards (a fee
+    billed with «Fattura il canone») as billing the contract: what a space that bills the client
+    with no work days has, which the Home's reports to invoice must see (REB-1181). The payment
+    forecasts keep the days alone, the rule they were measured on."""
     served = []
     if engagement.deal_id is not None:
         served.append(Invoice.deal_id == engagement.deal_id)
+    # The lines a proforma was built on stay its own when it is issued.
+    own_line = or_(
+        InvoiceLine.invoice_id == Invoice.id,
+        InvoiceLine.invoice_id == Invoice.origin_proforma_id,
+    )
     if engagement.contract_id is not None:
         served.append(
             exists().where(
                 WorkUnit.contract_id == engagement.contract_id,
                 WorkUnit.invoice_line_id == InvoiceLine.id,
-                # The lines a proforma was built on stay its own when it is issued.
-                or_(
-                    InvoiceLine.invoice_id == Invoice.id,
-                    InvoiceLine.invoice_id == Invoice.origin_proforma_id,
-                ),
+                own_line,
             )
         )
+        if contract_rate_lines:
+            served.append(
+                exists().where(
+                    RateCard.contract_id == engagement.contract_id,
+                    InvoiceLine.rate_card_id == RateCard.id,
+                    own_line,
+                )
+            )
     # An invoice with no accrual period belongs to the period that ended last before it was
     # issued: from the period's last day up to, not including, the next month's last day,
     # so two consecutive periods never claim the same invoice.

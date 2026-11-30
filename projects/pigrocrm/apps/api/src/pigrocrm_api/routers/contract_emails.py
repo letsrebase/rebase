@@ -16,11 +16,13 @@ from pigrocrm.core.gmail.schemas import EmailDraftRead
 from pigrocrm_api.deps import ActorDep, SessionDep, SettingsDep, StorageDep, get_actor, module_guard
 from pigrocrm_api.errors import PROBLEM_RESPONSES
 
+# The email sends an invoice with the days it bills and their register: the `days` module's
+# (REB-1179), so a space with it off has no such email to write.
 router = APIRouter(
     prefix="/api/contracts",
     tags=["contract-emails"],
     responses=PROBLEM_RESPONSES,
-    dependencies=[Depends(get_actor), module_guard("contracts")],
+    dependencies=[Depends(get_actor), module_guard("days")],
 )
 
 

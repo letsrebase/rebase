@@ -139,6 +139,28 @@ def _populate(client: TestClient, session: Session) -> dict[str, Any]:
             held_dates=[],
         )
     )
+    # A report another freelancer sent this month, still waiting for a decision.
+    other = _freelancer(session)
+    waiting = _create(
+        client,
+        other,
+        starts_on=last_month.isoformat(),
+        ends_on=(first_of_month - dt.timedelta(days=1)).isoformat(),
+        deal_id=deal_id,
+        payment_rule="fixed_term",
+    )
+    _activate(client, waiting["id"])
+    session.add(
+        MonthlyReport(
+            engagement_id=waiting["id"],
+            freelancer_id=other.id,
+            month=last_month,
+            state="requested",
+            received_on=first_of_month,
+            tacit_on=today + dt.timedelta(days=5),
+            held_dates=[],
+        )
+    )
     session.commit()
     return {"deal_id": deal_id}
 
@@ -158,8 +180,8 @@ def test_every_block_is_filled_for_an_admin_of_a_company_space(
 
     assert set(body) == {"to_do", "to_invoice", "sales", "calculated_at"}
     to_do, to_invoice, sales = body["to_do"], body["to_invoice"], body["sales"]
-    counts = overview.get("/api/engagements/counts").json()
-    assert to_do["monthly_reports_to_approve"] == counts["todo"]
+    # The reports waiting for a decision, not the engagements waiting for a person.
+    assert to_do["monthly_reports_to_approve"] == 1
     assert to_do["inbox_waiting"] == 1
     assert to_do["proposals_pending"] == 1
     assert to_do["expense_notes_waiting"] == 0

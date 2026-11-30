@@ -37,8 +37,9 @@ export type TabId = (typeof DASHBOARD_TABS)[number]['id']
 
 /**
  * The tabs a space with these modules on shows (REB-953, spec 2026-11-09 B5): «Anno» is
- * `taxes`, «Giornate» is `contracts`, «Commerciale» is `deals` (the table is `TAB_MODULES`);
- * «Economica» and «Scadenziario» are the core's and always stay.
+ * `taxes`, «Giornate» is `days`, «Commerciale» is `deals` (the table is `TAB_MODULES`);
+ * «Economica» and «Scadenziario» are the core's and always stay, and «Panoramica» leads a
+ * company's Home (REB-1181).
  */
 export function availableTabs(access: ModuleAccess) {
   return DASHBOARD_TABS.filter((tab) => access.on(...(TAB_MODULES[tab.id] ?? [])))

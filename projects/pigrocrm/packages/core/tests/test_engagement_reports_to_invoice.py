@@ -13,16 +13,22 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from test_engagement_forecasts import World
 from test_engagement_monthly_reports import ADMIN, FakeDoor, _answer, _settings, _unit
 
 from pigrocrm.core.collaborators import days_report
 from pigrocrm.core.collaborators.days_report import DaysReportService
-from pigrocrm.core.collaborators.invoicing import ReportsToInvoice, reports_to_invoice
+from pigrocrm.core.collaborators.invoicing import (
+    LOOKBACK_MONTHS,
+    ReportsToInvoice,
+    reports_to_invoice,
+)
 from pigrocrm.core.collaborators.models import MonthlyReport
 from pigrocrm.core.contracts.models import Contract, RateCard
 from pigrocrm.core.engagements.service import SpaceUnreachable
+from pigrocrm.core.invoices.models import InvoiceLine
 
 
 @pytest.fixture(autouse=True)
@@ -236,3 +242,42 @@ def test_an_hourly_letter_is_unpriced_even_with_a_daily_rate(
     contract = _contract(world, daily="600.00")
     _report(world, _contract_engagement(world, contract, fee_unit="hour", fee=Decimal("60.00")))
     assert _read(world) == ReportsToInvoice(count=1, amount=None, unpriced=1)
+
+
+def test_a_fee_line_on_the_contract_takes_a_contract_only_month_out(world: World) -> None:
+    """A space with no work days bills the client with the contract's own cards: an invoice line
+    on one of them, over the month, is the invoice the month is billed on."""
+    contract = _contract(world, daily="600.00")
+    _report(world, _contract_engagement(world, contract))
+    assert _read(world).count == 1
+    invoice = world.client_invoice(period_covered=True)
+    invoice.deal_id = None
+    card = world.session.scalars(select(RateCard).where(RateCard.contract_id == contract.id)).one()
+    world.session.add(
+        InvoiceLine(
+            invoice_id=invoice.id,
+            line_number=1,
+            description="Consulenza",
+            quantity=Decimal("1"),
+            unit_price=Decimal("600.00"),
+            total_price=Decimal("600.00"),
+            vat_rate=Decimal("22.00"),
+            rate_card_id=card.id,
+            period_start=world.period_start,
+        )
+    )
+    world.session.flush()
+    assert _read(world).count == 0
+
+
+def test_an_engagement_no_invoice_could_pair_is_left_out(world: World) -> None:
+    _report(world, world.engagement(deal_id=None, client_organization_id=world.client_id).id)
+    assert _read(world) == ReportsToInvoice(count=0, amount=None, unpriced=0)
+
+
+def test_a_month_older_than_the_lookback_is_left_out(world: World) -> None:
+    old = world.period_start
+    for _ in range(LOOKBACK_MONTHS):
+        old = (old - dt.timedelta(days=1)).replace(day=1)
+    _report(world, world.engagement(starts_on=old).id, month=old)
+    assert _read(world).count == 0

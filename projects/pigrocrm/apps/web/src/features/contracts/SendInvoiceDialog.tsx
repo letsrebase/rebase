@@ -10,7 +10,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { LoadingState } from '@/components/LoadingState'
 import { formatInvoiceNumber } from '@/features/invoices/format'
 import { useInvoices } from '@/features/invoices/queries'
-import { useModules } from '@/lib/modules'
 import { formatAmount } from './labels'
 import { useEmailPreview, useSendContractEmail, type EmailTemplate } from './emailQueries'
 
@@ -30,8 +29,6 @@ interface Props {
  * newest issued one and the template the first, so the usual send is just «Invia».
  */
 export function SendInvoiceDialog({ contractId, customerId, templates, open, onOpenChange }: Props) {
-  // The invoice «with the days» is `days`'s sentence (REB-1179).
-  const daysOn = useModules().on('days')
   const invoices = useInvoices({ customer_id: customerId, type: 'invoice', status: 'issued', limit: 50 })
   const [invoiceChoice, setInvoiceChoice] = useState<string>()
   const [templateChoice, setTemplateChoice] = useState<string>()
@@ -70,7 +67,7 @@ export function SendInvoiceDialog({ contractId, customerId, templates, open, onO
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{daysOn ? 'Invia fattura e registro' : 'Invia fattura'}</DialogTitle>
+          <DialogTitle>Invia fattura e registro</DialogTitle>
         </DialogHeader>
 
         {invoices.isLoading ? (
@@ -79,7 +76,7 @@ export function SendInvoiceDialog({ contractId, customerId, templates, open, onO
           <QueryErrorBanner error={invoices.error} />
         ) : issued.length === 0 ? (
           <p className="text-muted-foreground">
-            Il cliente non ha ancora una fattura emessa: {daysOn ? 'emetti prima quella con le giornate.' : 'emetti prima la fattura.'}
+            Il cliente non ha ancora una fattura emessa: emetti prima quella con le giornate.
           </p>
         ) : (
           <>

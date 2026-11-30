@@ -249,12 +249,12 @@ class SpaceModulesService:
 
     def keep_on_with_data(self, actor: Actor) -> list[str]:
         """Writes `on` for every module that has no row of its own, would read off and holds
-        records, and for the modules it needs that have no row either: a module that gets its
-        own switch after a space chose its profile (a space with no profile reads
-        its modules on already and is left alone) (`days`) must not hide what the space
-        already stores. Whatever the profile, with no admin and no confirmation, like the
-        boot's other steps. A row that exists is never touched. Answers the keys written, empty
-        when it did nothing, which is what makes a second call a no-op."""
+        records, and for the modules it needs that have no row either. A module that gets its
+        own switch after a space chose its profile (`days`) must not hide what the space already
+        stores; a space with no profile reads its modules on already and is left alone. Whatever
+        the profile, with no admin and no confirmation, like the boot's other steps. A row that
+        exists is never touched. Answers the keys written, empty when it did nothing, which is
+        what makes a second call a no-op."""
         self.settings.lock()
         effective = self.settings.effective()
         if effective.space_profile is None:

@@ -21,6 +21,8 @@ that each public method of a service be a tool or a named exclusion.
 from typing import Any
 from uuid import UUID
 
+from sqlalchemy import Engine
+
 from pigrocrm.core.dashboard.schemas import PeriodQuery
 from pigrocrm.core.dashboard.service import DashboardService
 from pigrocrm.core.overview.service import HomeOverviewService
@@ -91,11 +93,23 @@ def get_receivables_dashboard(
 def get_home_overview(context: McpContext) -> dict[str, Any]:
     """The company Home's three blocks, in one `REPEATABLE READ` transaction like the
     dashboards (so the session must have none in progress, as above). `modules` leaves out a
-    block whose module is off; a row the credential may not read is `null`."""
-    return (
-        HomeOverviewService(
-            context.session, context.settings, context.modules, space_slug=context.space
+    block whose module is off; a row the credential may not read is `null`. The live days
+    reports of the freelancers' spaces share the registry's engine, as on the REST door, rather
+    than opening one per engagement."""
+    registry = context.registry_session() if context.registry_session is not None else None
+    try:
+        bind = registry.get_bind() if registry is not None else None
+        return (
+            HomeOverviewService(
+                context.session,
+                context.settings,
+                context.modules,
+                space_slug=context.space,
+                registry_engine=bind if isinstance(bind, Engine) else None,
+            )
+            .get_home_overview(context.actor)
+            .model_dump(mode="json")
         )
-        .get_home_overview(context.actor)
-        .model_dump(mode="json")
-    )
+    finally:
+        if registry is not None:
+            registry.close()

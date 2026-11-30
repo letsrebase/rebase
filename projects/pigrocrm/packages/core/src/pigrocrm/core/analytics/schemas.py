@@ -185,7 +185,7 @@ class UnbilledBacklog(BaseModel):
     """
 
     # `None` when the space has the `time` module off: the hours are `time`'s, while the
-    # approved contract days in `accrued_value` are `contracts`'.
+    # approved contract days in `accrued_value` are `days`'.
     billable_uninvoiced_hours: Decimal | None = Field(max_digits=8, decimal_places=2)
     # `Σ ROUND(ore × tariffa_applicata, 2)` over `time_entries` -- slice 4 §7.3's
     # formula, computed here because §3 forbids `core/dashboard/` any multiplication at

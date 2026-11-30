@@ -186,7 +186,9 @@ describe('ContractDetail', () => {
     expect(screen.queryByRole('heading', { name: 'Giornate da fatturare' })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Registro giornate' })).toBeNull()
     expect(screen.queryByText('Approvazione preventiva')).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Email al cliente' })).toBeNull()
     expect(mockGet).not.toHaveBeenCalledWith('/api/work-units', expect.anything())
+    expect(mockGet).not.toHaveBeenCalledWith('/api/contracts/{contract_id}/email-templates', expect.anything())
     expect(mockGet).not.toHaveBeenCalledWith('/api/contracts/{contract_id}/billable-days', expect.anything())
   })
 

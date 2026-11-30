@@ -180,6 +180,35 @@ describe('ContractForm, the lines that follow the space (REB-1179, REB-1180)', (
     expect(screen.queryByLabelText('Applica la rivalsa INPS in fattura')).toBeNull()
   })
 
+  it('reads the regime of the customer’s legal entity on a new contract, not the default’s', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    seedModules(client, [])
+    const standing = entity(false)
+    const flat = { id: 'b2', name: 'Ditta', is_default: false, active: true, social_security_surcharge: true } as never
+    vi.mocked(api.GET).mockImplementation(((path: string) =>
+      path === '/api/organizations/{organization_id}'
+        ? ok({ id: 'cust-1', legal_entity_id: 'b2' })
+        : ok(null)) as never)
+    const value: LegalEntityValue = {
+      legal_entities: [standing, flat],
+      selected: null,
+      select: () => {},
+      several: true,
+      scoped: false,
+      pinned: false,
+      loaded: true,
+      byId: (id) => (id === 'a1' ? standing : id === 'b2' ? flat : undefined),
+    }
+    render(
+      <QueryClientProvider client={client}>
+        <LegalEntityContext value={value}>
+          <ContractForm open onOpenChange={vi.fn()} customerId="cust-1" />
+        </LegalEntityContext>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByLabelText('Applica la rivalsa INPS in fattura')).toBeInTheDocument()
+  })
+
   it('keeps the surcharge box on a contract that already stores it', async () => {
     renderWith({ surcharge: false, contract: { ...CONTRACT, applies_social_charge: true } })
     expect(await screen.findByLabelText('Applica la rivalsa INPS in fattura')).toBeChecked()

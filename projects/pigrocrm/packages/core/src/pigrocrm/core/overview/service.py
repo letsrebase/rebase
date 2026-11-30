@@ -15,13 +15,13 @@ from collections.abc import Callable
 from collections.abc import Set as AbstractSet
 from datetime import date, timedelta
 
-from sqlalchemy import Engine
+from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
 from pigrocrm.core.actor import Actor
 from pigrocrm.core.analytics.service import AnalyticsService
 from pigrocrm.core.collaborators.invoicing import reports_to_invoice
-from pigrocrm.core.collaborators.service import EngagementService
+from pigrocrm.core.collaborators.models import REPORTING_STATES, Engagement, MonthlyReport
 from pigrocrm.core.config import Settings, get_settings
 from pigrocrm.core.contracts.fee_billing import FeeBillingService
 from pigrocrm.core.contracts.repository import ContractRepository
@@ -35,7 +35,7 @@ from pigrocrm.core.inbox.access import visible_to as inbox_visible_to
 from pigrocrm.core.inbox.repository import InboxRepository
 from pigrocrm.core.inbox.schemas import InboxListQuery
 from pigrocrm.core.invoices.repository import InvoiceRepository
-from pigrocrm.core.invoices.schemas import CURRENCY, InvoiceListQuery
+from pigrocrm.core.invoices.schemas import InvoiceListQuery
 from pigrocrm.core.money import sum_money
 from pigrocrm.core.overview.schemas import (
     CountAmount,
@@ -47,8 +47,8 @@ from pigrocrm.core.overview.schemas import (
     ToInvoice,
     UnbilledHours,
 )
-from pigrocrm.core.proposals.schemas import ProposalListQuery
-from pigrocrm.core.proposals.service import ProposalService
+from pigrocrm.core.proposals.access import visible_to as proposals_visible_to
+from pigrocrm.core.proposals.repository import ProposalRepository
 from pigrocrm.core.reminders.detectors.deals import count_stale
 from pigrocrm.core.reminders.preferences import ReminderSettings
 
@@ -102,23 +102,39 @@ class HomeOverviewService:
     def _to_do(self, actor: Actor) -> ToDo:
         return ToDo(
             monthly_reports_to_approve=(
-                _readable(lambda: EngagementService(self.session).counts(actor).todo)
+                _readable(lambda: self._reports_to_approve(actor))
                 if self._on("collaborators")
                 else None
             ),
             inbox_waiting=self._inbox_waiting(actor),
             proposals_pending=_readable(
-                lambda: len(
-                    ProposalService(self.session)
-                    .list(ProposalListQuery(status="pending"), actor)
-                    .items
-                )
+                lambda: ProposalRepository(self.session).count_pending(proposals_visible_to(actor))
             ),
             expense_notes_waiting=(
                 _readable(lambda: self._notes_to_approve(actor))
                 if self._on("staff", "purchases")
                 else None
             ),
+        )
+
+    def _reports_to_approve(self, actor: Actor) -> int:
+        """The monthly reports a freelancer sent that still wait for a decision: requested and
+        not yet approved by silence (`rules.counts_as_approved`), of an engagement that still
+        reports. A draft engagement or one missing its client link waits for a person too, but
+        on the engagements page, not here."""
+        actor.require_admin("read_engagements")
+        today = today_local(self.settings)
+        return int(
+            self.session.execute(
+                select(func.count())
+                .select_from(MonthlyReport)
+                .join(Engagement, Engagement.id == MonthlyReport.engagement_id)
+                .where(
+                    Engagement.state.in_(REPORTING_STATES),
+                    MonthlyReport.state == "requested",
+                    MonthlyReport.tacit_on >= today,
+                )
+            ).scalar_one()
         )
 
     def _inbox_waiting(self, actor: Actor) -> int:
@@ -159,11 +175,11 @@ class HomeOverviewService:
     def _closed_period_fees(self, today: date) -> CountOptionalAmount:
         """The occurrences of an active contract's recurring fee whose period ended before today
         and that no draft, proforma or invoice bills (`FeeBillingService.occurrences`, the
-        contract page's own read). The amount stays `None` when a card is in another currency
-        than the invoices', which one total could not add up."""
+        contract page's own read). A contract the CRM cannot bill a fee of (one in a currency
+        other than the invoices', `billable` false) is not counted, as its page offers no
+        «Fattura il canone» either; so every amount added is in the invoices' currency."""
         fees = FeeBillingService(self.session)
         amounts = []
-        mixed = False
         count = 0
         for contract in ContractRepository(self.session).list_active():
             if contract.status != "active":
@@ -183,14 +199,12 @@ class HomeOverviewService:
                 ):
                     count += 1
                     amounts.append(occurrence.amount)
-                    mixed = mixed or found.currency != CURRENCY
-        return CountOptionalAmount(
-            count=count, amount=sum_money(amounts) if amounts and not mixed else None
-        )
+        return CountOptionalAmount(count=count, amount=sum_money(amounts) if amounts else None)
 
     def _unbilled_hours(self, actor: Actor) -> UnbilledHours | None:
         """The hours billable and not on an invoice, valued at their own rates: the contract
-        days of `days` are another row's business and are left out of the value."""
+        days of `days` are not this row's and are left out of the value; the approved brief has
+        no row for them, as a company space keeps `days` off."""
         backlog = AnalyticsService(self.session).unbilled_backlog(actor, None, {"time"})
         if backlog.billable_uninvoiced_hours is None:
             return None

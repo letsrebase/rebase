@@ -52,8 +52,6 @@ TOOL_MODULES: Mapping[str, tuple[ModuleKey, ...]] = {
     "update_clause_note": ("contracts",),
     "list_clause_notes": ("contracts",),
     "get_contract_concentration": ("contracts",),
-    "list_contract_email_templates": ("contracts",),
-    "preview_contract_email": ("contracts",),
     "set_renewal_assumption": ("contracts",),
     "get_renewal_assumption": ("contracts",),
     "project_contract_revenue": ("contracts",),
@@ -68,6 +66,9 @@ TOOL_MODULES: Mapping[str, tuple[ModuleKey, ...]] = {
     "list_work_units": ("days",),
     "get_days_analysis": ("days",),
     "get_contract_register": ("days",),
+    # The contract's email sends an invoice with its days and their register.
+    "list_contract_email_templates": ("days",),
+    "preview_contract_email": ("days",),
     # time: hours, the timer and rates.
     "log_time": ("time",),
     "update_time_entry": ("time",),

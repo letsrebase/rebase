@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import Session
 
 from pigrocrm.core.proposals.models import Proposal
@@ -52,6 +52,14 @@ class ProposalRepository:
         self.session.add(proposal)
         self.session.flush()
         return proposal
+
+    def count_pending(self, visible: ColumnElement[bool] | None = None) -> int:
+        """How many proposals wait for a decision among those `visible` lets through, with no
+        limit: the Home's count, where `list`'s page would stop at its limit."""
+        stmt = select(func.count()).select_from(Proposal).where(Proposal.status == "pending")
+        if visible is not None:
+            stmt = stmt.where(visible)
+        return int(self.session.execute(stmt).scalar_one())
 
     # `list` is defined LAST in this class on purpose: `def list(...)` rebinds `list`
     # in the class namespace, and Python 3.13 evaluates annotations eagerly, so a

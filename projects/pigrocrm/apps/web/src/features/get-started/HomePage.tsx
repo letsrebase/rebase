@@ -72,8 +72,8 @@ export function HomePage({
     </>
   )
   // The profile picks the Home (spec 2026-11-09 B5, REB-958): `solo` gets its own, every
-  // other space (`company`, not chosen yet, or a read that failed) the five tabs it always
-  // had. Not drawn before the profile is known, so a solo space never flashes the tabs.
+  // other space (`company`, not chosen yet, or a read that failed) the tabs, «Panoramica» first
+  // (REB-1181). Not drawn before the profile is known, so a solo space never flashes the tabs.
   if (modules.loading) return null
   // The phone's money figures lead (REB-1025); from 640 px they draw nothing. Under the
   // title on the company Home, at the head of the body on the solo one.

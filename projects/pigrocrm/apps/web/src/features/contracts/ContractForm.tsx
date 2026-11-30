@@ -24,6 +24,7 @@ import { fieldErrorFrom, toProblem, type ProblemDetail } from '@/lib/api'
 import { useLegalEntity } from '@/lib/legalEntity'
 import { useModules } from '@/lib/modules'
 import { useEntitySchema } from '@/lib/schema'
+import { useOrganization } from '@/features/organizations/queries'
 import {
   CADENCES,
   EXPENSE_POLICY_KINDS,
@@ -97,10 +98,13 @@ export function ContractForm({ open, onOpenChange, customerId, contract, onSaved
   const daysOn = useModules().on('days')
   const legalEntities = useLegalEntity()
   // The INPS surcharge is offered where the legal entity's regime charges it (REB-1180); a contract
-  // that already stores it keeps the box, so no stored fact is hidden. A new contract has no legal
-  // entity yet: the sidebar's selection, or the default, stands for it.
+  // that already stores it keeps the box, so no stored fact is hidden. A new contract takes its
+  // customer's legal entity, as the server does; until that is read, or for a customer with none,
+  // the sidebar's selection or the default stands for it.
+  const customer = useOrganization(customerId ?? '', { enabled: isCreate })
   const chargingEntity = legalEntities.byId(
     contract?.legal_entity_id ??
+      customer.data?.legal_entity_id ??
       legalEntities.selected ??
       legalEntities.legal_entities.find((entity) => entity.is_default)?.id,
   )

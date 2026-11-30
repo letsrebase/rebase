@@ -6,7 +6,12 @@ A monthly «Rendiconto» counts when a person approved it or its tacit date pass
 to invoice to the client when no issued sales invoice of the engagement's deal or contract covers
 its month, by the pairing rule the `on_collection` forecasts use
 (`forecast.period_invoice_conditions`: the accrual period overlaps the month, or, with no
-accrual period, the invoice was issued in the month after it). Nothing here is written and
+accrual period, the invoice was issued in the month after it), where a line on one of the
+contract's rate cards also bills the contract. An engagement that rule cannot pair (no client,
+or neither a deal nor a contract) is left out: no invoice could ever cover it, and the Home's
+«Da fare» already counts it among the engagements waiting for a person. The months read are the
+last `LOOKBACK_MONTHS`, so a forgotten month from years ago does not grow the read for ever.
+Nothing here is written and
 nothing is invented: a month is priced only when its engagement is a daily letter whose
 client contract has a daily rate card in force on the month's first day
 (the days payable in that month, as the engagement's page reads them live from the freelancer's
@@ -36,6 +41,9 @@ from pigrocrm.core.invoices.models import Invoice
 from pigrocrm.core.money import round_money, sum_money
 from pigrocrm.core.organizations.models import Organization
 
+# The months of reports read: a year, the window a client is still invoiced in.
+LOOKBACK_MONTHS = 12
+
 
 @dataclass(frozen=True)
 class ReportsToInvoice:
@@ -63,12 +71,18 @@ def reports_to_invoice(
     softly (those months are `unpriced`), because the Home must open when a freelancer's space
     does not answer."""
     today = today or today_local(settings)
+    oldest = today.replace(day=1)
+    for _ in range(LOOKBACK_MONTHS - 1):
+        oldest = (oldest - dt.timedelta(days=1)).replace(day=1)
     rows = session.execute(
         select(MonthlyReport, Engagement)
         .join(Engagement, Engagement.id == MonthlyReport.engagement_id)
         .join(Organization, Organization.id == Engagement.freelancer_id)
         .where(
             Engagement.state.in_(REPORTING_STATES),
+            Engagement.client_organization_id.is_not(None),
+            or_(Engagement.deal_id.is_not(None), Engagement.contract_id.is_not(None)),
+            MonthlyReport.month >= oldest,
             or_(MonthlyReport.state == "approved", MonthlyReport.tacit_on < today),
         )
         .order_by(Engagement.id, MonthlyReport.month)
@@ -87,7 +101,11 @@ def reports_to_invoice(
             continue
         covered = session.scalar(
             select(Invoice.id)
-            .where(*period_invoice_conditions(engagement, period_start, period_end))
+            .where(
+                *period_invoice_conditions(
+                    engagement, period_start, period_end, contract_rate_lines=True
+                )
+            )
             .limit(1)
         )
         if covered is None:

@@ -213,9 +213,12 @@ export function ContractDetail() {
                 <RegisterSection contractId={row.id} />
               </div>
             )}
-            <div className="lg:col-span-2">
-              <ContractEmailSection contractId={row.id} customerId={row.customer_id} />
-            </div>
+            {/* The email sends an invoice with its days and their register: `days`'s too. */}
+            {daysOn && (
+              <div className="lg:col-span-2">
+                <ContractEmailSection contractId={row.id} customerId={row.customer_id} />
+              </div>
+            )}
             <div className="lg:col-span-2">
               <ClauseNotesSection contractId={row.id} />
             </div>
