@@ -170,7 +170,17 @@ test('a city that matches no municipality is saved, flagged and fixed from the p
       unknown
     >[]
     const studio = rows.find((row) => row.is_default === true)!
-    const readOnly = ['id', 'is_default', 'active', 'logo_key', 'signature_key', 'place', 'created_at']
+    const readOnly = [
+      'id',
+      'is_default',
+      'active',
+      'logo_key',
+      'signature_key',
+      'place',
+      'created_at',
+      'pack_id',
+      'social_security_surcharge',
+    ]
     const body = Object.fromEntries(Object.entries(studio).filter(([key]) => !readOnly.includes(key)))
     const restored = await page.request.put(`/api/legal-entities/${studio.id as string}`, {
       data: { ...body, city: 'Roma' },

@@ -294,9 +294,9 @@ test.describe('il ciclo completo — metà umana', () => {
     expect(shared).toContain(`to=${a}`)
     await page.goto(shared.replace('/app?', '/app/?'))
     await expect(page.getByRole('group', { name: 'Ricavi incassati' })).toBeVisible()
-    // Five tabs since the Work units joined them (REB-756, after the Year of REB-757 and the
-    // Scadenziario of REB-329); the operational one left the page on 2026-09-08.
-    await expect(page.getByRole('tab')).toHaveCount(5)
+    // Six tabs since «Panoramica» leads them (REB-1181), after the Work units of REB-756, the
+    // Year of REB-757 and the Scadenziario of REB-329; the operational one left on 2026-09-08.
+    await expect(page.getByRole('tab')).toHaveCount(6)
 
     // The days analysis opens from its own URL and reads the same period.
     await page.goto(`/app/?tab=work_units&from=${da}&to=${a}`)

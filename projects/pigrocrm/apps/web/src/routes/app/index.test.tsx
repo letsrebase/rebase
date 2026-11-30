@@ -34,7 +34,7 @@ describe('the /app/ route', () => {
     // (function, object, adapter, standard schema) and only one of them is callable.
     const validate = Route.options.validateSearch as typeof validateHomeSearch
     const search = validate({})
-    expect(search.tab).toBe('economic')
+    expect(search.tab).toBe('overview')
     expect(search.from).toMatch(/^\d{4}-\d{2}-01$/)
   })
 })
