@@ -181,14 +181,12 @@ def test_the_invoice_pdf_carries_the_issuing_legal_entity_s_logo(
     assert "Rebase S" in seen["header"]
 
 
-def test_the_invoice_header_without_a_logo_sets_the_name_in_type() -> None:
-    scope = {
-        "emittente": {"ragione_sociale": "Studio Rossi", "indirizzo_display": ""},
-        "fiscale": {"regime_display": "RF19 Regime forfettario"},
-    }
+def test_the_invoice_header_draws_the_logo_above_the_name_and_the_name_alone_without() -> None:
+    scope = {"emittente": {"ragione_sociale": "Studio Rossi", "indirizzo_display": ""}}
     header = invoice_pdf.build_invoice_header(scope)
-    assert "#image(" not in header and 'weight: "bold")[Studio Rossi]' in header
-    assert '#image("./media/logo.png"' in invoice_pdf.build_invoice_header(scope, logo="logo.png")
+    assert "#image(" not in header and "[Studio Rossi]" in header
+    with_logo = invoice_pdf.build_invoice_header(scope, logo="logo.png")
+    assert '#image("./media/logo.png"' in with_logo and "[Studio Rossi]" in with_logo
 
 
 # --- mail ---------------------------------------------------------------------------
