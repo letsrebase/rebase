@@ -7,7 +7,9 @@ to invoice to the client when no issued sales invoice of the engagement's deal o
 its month, by the pairing rule the `on_collection` forecasts use
 (`forecast.period_invoice_conditions`: the accrual period overlaps the month, or, with no
 accrual period, the invoice was issued in the month after it), where a line on one of the
-contract's rate cards also bills the contract. An engagement that rule cannot pair (no client,
+contract's rate cards also bills the contract: a daily or hourly card's line when one is in
+force over the month, so a fee invoice of that month does not take the days out, and a fee
+line when the contract is priced by fees alone. An engagement that rule cannot pair (no client,
 or neither a deal nor a contract) is left out: no invoice could ever cover it, and the Home's
 «Da fare» already counts it among the engagements waiting for a person. The months read are the
 last `LOOKBACK_MONTHS`, so a forgotten month from years ago does not grow the read for ever.

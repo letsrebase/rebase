@@ -271,20 +271,23 @@ def test_the_due_date_comes_from_the_profile(service: InvoiceService, db_session
 
 
 def test_the_due_date_follows_the_customer_terms(
-    service: InvoiceService, db_session: Session
+    service: InvoiceService, db_session: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """REB-326: the profile's days are the default, the customer's terms win. Issued on
     22/09 to a customer at «30 giorni fine mese», 2026/21 was due 17/10 (the profile's
-    25 days) and the scadenziario, the digest and the reminders all read that date."""
+    25 days) and the scadenziario, the digest and the reminders all read that date. Issued on
+    that day here too: on the 1st of a 31-day month the two rules give the same date."""
+    issued_on = date(2026, 9, 22)
+    freeze_today(monkeypatch, issued_on)
     hemisphere = _customer(db_session, payment_days=30, payment_end_of_month=True)
     invoice = service.issue(_draft(service, hemisphere), InvoiceIssue(), ADMIN)
-    assert invoice.due_date == due_date_from_terms(TODAY, 30, month_end=True)
-    assert invoice.due_date != TODAY + timedelta(days=30)
+    assert invoice.due_date == due_date_from_terms(issued_on, 30, month_end=True)
+    assert invoice.due_date != issued_on + timedelta(days=30)
 
     # Days without the switch: the profile's rule with the customer's number.
     a_sixty = _customer(db_session, vat_number="12345678902", payment_days=60)
     invoice = service.issue(_draft(service, a_sixty), InvoiceIssue(), ADMIN)
-    assert invoice.due_date == TODAY + timedelta(days=60)
+    assert invoice.due_date == issued_on + timedelta(days=60)
 
 
 def test_a_due_date_written_on_the_draft_wins_over_the_terms(
