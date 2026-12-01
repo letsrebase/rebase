@@ -1,30 +1,35 @@
+// The invoice's page and the emitter block (REB-1186). Included in the document's header,
+// so the `#let`s below are visible to `template-invoice.md`, which places the emitter
+// block at the top of the first page. The font comes from `render/assets/fonts`: Pandoc's
+// template sets Libertinus after this file, so the body sets Inter again where it starts.
+#let ink = rgb("#16181d")
+#let muted = rgb("#5b6270")
+#let hairline = rgb("#d9dce1")
+#let tint = rgb("#f4f5f7")
+#let caption(body) = text(size: 7pt, weight: "semibold", fill: muted, tracking: 0.06em, upper(body))
+
+#let emitter = [
+  {{#if logo.png}}#image("./media/logo.png", height: 28pt)#v(6pt){{/if}}{{#if logo.svg}}#image("./media/logo.svg", height: 28pt)#v(6pt){{/if}}
+  #text(size: 13pt, weight: "semibold")[{{emittente.ragione_sociale}}]
+  #v(3pt)
+  #stack(
+    spacing: 3pt,
+    {{#if emittente.indirizzo_display}}text(size: 7.5pt, fill: muted)[{{emittente.indirizzo_display}}],{{/if}}
+    {{#if emittente.riga_fiscale}}text(size: 7.5pt, fill: muted)[{{emittente.riga_fiscale}}],{{/if}}
+    {{#if emittente.riga_sdi}}text(size: 7.5pt, fill: muted)[{{emittente.riga_sdi}}],{{/if}}
+    {{#if emittente.riga_contatti}}text(size: 7.5pt, fill: muted)[{{emittente.riga_contatti}}],{{/if}}
+  )
+]
+
 #set page(
-  margin: (x: 1.25in, top: 2.5in, bottom: 1.25in),
-  numbering: "1",
-  header-ascent: 25%,
-  header: [
-    #grid(
-      columns: (auto, 1fr),
-      column-gutter: 0.6cm,
-      [
-        #box(inset: (top: 6pt))[
-          {{#if logo.png}}#image("./media/logo.png", width: 60pt){{/if}}{{#if logo.svg}}#image("./media/logo.svg", width: 60pt){{/if}}{{#if logo.none}}#text(size: 11pt, weight: "bold")[{{emittente.ragione_sociale}}]{{/if}}
-        ]
-      ],
-      [
-        #align(right)[
-          #stack(
-            spacing: 2.5pt,
-            [#text(size: 10pt, weight: "bold")[{{emittente.ragione_sociale}}]],
-            {{#if emittente.identificativo_iva}}[#text(size: 8pt, fill: rgb("#8A8A8A"))[Identificativo fiscale ai fini IVA: {{emittente.identificativo_iva}}]],{{/if}}
-            {{#if emittente.codice_fiscale}}[#text(size: 8pt)[Codice fiscale: {{emittente.codice_fiscale}}]],{{/if}}
-            [#text(size: 8pt)[Regime fiscale: {{fiscale.regime_display}}]],
-            {{#if emittente.codice_sdi}}[#text(size: 8pt)[Codice destinatario: {{emittente.codice_sdi}}]],{{/if}}
-            {{#if emittente.indirizzo_display}}[#text(size: 8pt)[Indirizzo: {{emittente.indirizzo_display}}]],{{/if}}
-            {{#if emittente.email}}[#text(size: 8pt)[Email: {{emittente.email}}]],{{/if}}
-          )
-        ]
-      ],
+  paper: "a4",
+  margin: (x: 18mm, top: 16mm, bottom: 20mm),
+  footer: context {
+    set text(font: "Inter", size: 7.5pt, fill: muted)
+    grid(
+      columns: (1fr, auto),
+      [{{emittente.ragione_sociale}}],
+      [Pagina #counter(page).display() di #counter(page).final().first()],
     )
-  ],
+  },
 )

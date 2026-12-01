@@ -1,112 +1,121 @@
 ```{=typst}
-#let muted = rgb("#465362")
-#let divider = rgb("#E2E2E2")
-{{#if fattura.dichiarazione_proforma}}
+#set text(font: "Inter", size: 9pt, fill: ink, number-type: "lining")
+#set par(leading: 0.55em)
+// Tabular figures where numbers stack (the band, the amount columns, the totals), never
+// in running text: Inter's tabular hyphen would space out `PROV-2026-0001` and `1-2`.
+#show table.cell: it => if it.x > 0 { set text(number-width: "tabular"); it } else { it }
 
-#block(fill: rgb("#F9DC5C"), inset: 8pt, radius: 4pt, width: 100%)[
-  #align(center)[#text(size: 11pt, weight: "bold")[{{fattura.dichiarazione_proforma}}]]
-]
-
-#v(12pt)
-{{/if}}
-
-#text(size: 9pt, fill: muted)[{{fattura.etichetta}} | Numero: {{fattura.numero}} | Data: {{fattura.data}}]
-{{#if fattura.periodo_competenza}}
-
-#text(size: 9pt, fill: muted)[Periodo di competenza: {{fattura.periodo_competenza}}]
-{{/if}}
-{{#if fattura.riferimento_ordine}}
-
-#text(size: 9pt, fill: muted)[Riferimento ordine: {{fattura.riferimento_ordine}}]
-{{/if}}
-
-#v(14pt)
-#text(size: 9pt, weight: "bold", fill: muted)[Committente]
-#v(6pt)
-#stack(
-  spacing: 2.5pt,
-  [#text(size: 9pt)[{{cliente.riga_identita}}]],
-  [#text(size: 9pt)[{{cliente.riga_recapiti}}]],
-)
-
-#v(18pt)
-#text(size: 9pt, weight: "bold", fill: muted)[Dettaglio]
-#table(
-  columns: (0.62fr, 0.14fr, 0.24fr),
-  align: (left, center, right),
-  inset: (x: 4pt, y: 6pt),
-  stroke: none,
-  table.header(
-    [#text(size: 8pt, weight: "bold", fill: muted)[DESCRIZIONE]],
-    [#text(size: 8pt, weight: "bold", fill: muted)[%IVA]],
-    [#text(size: 8pt, weight: "bold", fill: muted)[PREZZO TOTALE]],
-  ),
-  {{#each righe}}[#text(size: 9pt)[{{descrizione}}]], [#text(size: 9pt)[{{iva}}]], [#text(size: 9pt)[{{prezzo_totale}}]],{{/each}}
-)
-{{#if fattura.mostra_totali}}
-
-#v(6pt)
-#align(right)[
-  #table(
-    columns: (auto, auto),
-    align: (left, right),
-    inset: (x: 4pt, y: 4pt),
-    stroke: none,
-    [#text(size: 9pt, fill: muted)[Imponibile]], [#text(size: 9pt)[{{fattura.imponibile}}]],
-    [#text(size: 9pt, fill: muted)[Imposta]], [#text(size: 9pt)[{{fattura.imposta}}]],
-    [#text(size: 10pt, weight: "bold")[Totale documento]], [#text(size: 10pt, weight: "bold")[{{fattura.totale}}]],
-    {{#if fattura.ritenuta}}[#text(size: 9pt, fill: muted)[Ritenuta d'acconto]], [#text(size: 9pt)[-{{fattura.ritenuta}}]],{{/if}}
-    {{#if fattura.iva_scissione}}[#text(size: 9pt, fill: muted)[IVA versata dal cliente (scissione dei pagamenti)]], [#text(size: 9pt)[-{{fattura.iva_scissione}}]],{{/if}}
-    {{#if fattura.mostra_netto}}[#text(size: 10pt, weight: "bold")[Netto a pagare]], [#text(size: 10pt, weight: "bold")[{{fattura.netto}}]],{{/if}}
-  )
-]
-{{/if}}
-
-#v(18pt)
-#text(size: 9pt, weight: "bold", fill: muted)[Modalita pagamento]
-#table(
-  columns: (0.2fr, 0.44fr, 0.16fr, 0.2fr),
-  align: (left, left, center, right),
-  inset: (x: 4pt, y: 6pt),
-  stroke: none,
-  table.header(
-    [#text(size: 8pt, weight: "bold", fill: muted)[MODALITA PAGAMENTO]],
-    [#text(size: 8pt, weight: "bold", fill: muted)[DETTAGLI]],
-    [#text(size: 8pt, weight: "bold", fill: muted)[SCADENZE]],
-    [#text(size: 8pt, weight: "bold", fill: muted)[IMPORTO]],
-  ),
-  [#text(size: 9pt)[{{pagamento.codice}}]],
-  [#text(size: 9pt)[{{pagamento.dettagli}}]],
-  [#text(size: 9pt)[{{fattura.data_scadenza}}]],
-  [#text(size: 9pt)[{{fattura.netto}}]],
-)
-
-#v(18pt)
-#line(length: 100%, stroke: 0.6pt + divider)
-{{#if fattura.dichiarazione_regime}}
-
-#v(8pt)
-#text(size: 8pt, fill: muted)[{{fattura.dichiarazione_regime}}]
-{{/if}}
-{{#if fattura.dichiarazione_bollo}}
-
-#v(4pt)
-#text(size: 8pt, fill: muted)[{{fattura.dichiarazione_bollo}}]
-{{/if}}
-
-#v(16pt)
 #grid(
-  columns: (1fr, 1fr),
-  [#text(size: 12pt, weight: "bold")[Thank you!]],
+  columns: (1fr, auto),
+  align: (left + top, right + top),
+  emitter,
   [
     #align(right)[
-      #stack(
-        spacing: 2.5pt,
-        {{#if emittente.email}}[#text(size: 9pt)[{{emittente.email}}]],{{/if}}
-        {{#if emittente.telefono}}[#text(size: 9pt)[{{emittente.telefono}}]],{{/if}}
-        {{#if emittente.sito_web}}[#text(size: 9pt)[{{emittente.sito_web}}]],{{/if}}
-      )
+      #text(size: 9pt, fill: muted)[{{fattura.etichetta}}]
+      #v(1pt)
+      #text(size: 18pt, weight: "semibold")[{{fattura.numero}}]
+      {{#if fattura.dichiarazione_proforma}}
+      #v(4pt)
+      #box(stroke: 0.75pt + ink, inset: (x: 5pt, y: 3pt), radius: 2pt)[#text(size: 7pt, weight: "semibold", tracking: 0.04em)[{{fattura.dichiarazione_proforma}}]]
+      {{/if}}
     ]
   ],
 )
+
+#v(16pt)
+#block(fill: tint, stroke: 0.5pt + hairline, radius: 3pt, inset: (x: 12pt, y: 11pt), width: 100%)[
+  #set text(number-width: "tabular")
+  #grid(
+    // Every cell as wide as its content and the free width shared between them, so an
+    // eight-figure amount and a full IBAN still fit on one line each.
+    columns: (auto, auto, auto, auto),
+    column-gutter: 1fr,
+    row-gutter: 5pt,
+    align: (left + bottom),
+    caption[Totale da pagare], caption[Data], caption[Scadenza], caption[{{pagamento.titolo_banda}}],
+    text(size: 19pt, weight: "semibold")[{{fattura.netto}}],
+    text(size: 11pt, weight: "medium")[{{fattura.data}}],
+    text(size: 11pt, weight: "medium")[{{fattura.data_scadenza}}],
+    text(size: 9pt, weight: "medium")[{{pagamento.valore_banda}}],
+  )
+]
+
+#v(18pt)
+#grid(
+  columns: (1fr, 1fr),
+  column-gutter: 14pt,
+  [
+    #caption[Cliente]
+    #v(4pt)
+    #text(size: 10pt, weight: "semibold")[{{cliente.ragione_sociale}}]
+    #v(2pt)
+    #stack(
+      spacing: 3pt,
+      {{#if cliente.indirizzo_display}}text(size: 8.5pt, fill: muted)[{{cliente.indirizzo_display}}],{{/if}}
+      {{#if cliente.riga_fiscale}}text(size: 8.5pt, fill: muted)[{{cliente.riga_fiscale}}],{{/if}}
+      {{#if cliente.riga_recapiti}}text(size: 8.5pt, fill: muted)[{{cliente.riga_recapiti}}],{{/if}}
+    )
+  ],
+  [
+    #caption[Dettagli]
+    #v(4pt)
+    #stack(
+      spacing: 4pt,
+      {{#if pagamento.descrizione}}text(size: 8.5pt)[Pagamento: {{pagamento.descrizione}}],{{/if}}
+      {{#if fattura.periodo_competenza}}text(size: 8.5pt)[Periodo di competenza: {{fattura.periodo_competenza}}],{{/if}}
+      {{#if fattura.riferimento_ordine}}text(size: 8.5pt)[Riferimento ordine: {{fattura.riferimento_ordine}}],{{/if}}
+    )
+  ],
+)
+
+#v(20pt)
+#table(
+  columns: (1fr, auto, auto, auto, auto),
+  align: (left, right, right, right, right),
+  inset: (x: 6pt, y: 7pt),
+  fill: (x, y) => if y == 0 { tint },
+  stroke: (x, y) => (bottom: 0.5pt + hairline, top: if y == 0 { 0.5pt + hairline }),
+  table.header(
+    text(size: 7.5pt, weight: "semibold", fill: muted)[Descrizione],
+    text(size: 7.5pt, weight: "semibold", fill: muted)[Q.tà],
+    text(size: 7.5pt, weight: "semibold", fill: muted)[Prezzo],
+    text(size: 7.5pt, weight: "semibold", fill: muted)[IVA],
+    text(size: 7.5pt, weight: "semibold", fill: muted)[Importo],
+  ),
+  {{#each righe}}[{{descrizione}}{{#if sconto}} #linebreak() #text(size: 7.5pt, fill: muted)[{{sconto}}]{{/if}}], [{{quantita}}], [{{prezzo_unitario}}], [{{iva}}], [{{prezzo_totale}}],{{/each}}
+)
+
+#v(10pt)
+#align(right)[
+  #block(width: 70mm)[
+    #set text(number-width: "tabular")
+    #grid(
+      columns: (1fr, auto),
+      row-gutter: 7pt,
+      column-gutter: 16pt,
+      align: (right, right),
+      {{#if fattura.mostra_totali}}text(fill: muted)[Imponibile], [{{fattura.imponibile}}],
+      text(fill: muted)[Imposta], [{{fattura.imposta}}],{{/if}}
+      text(size: 10pt, weight: "semibold")[Totale documento], text(size: 10pt, weight: "semibold")[{{fattura.totale}}],
+      {{#if fattura.ritenuta}}text(fill: muted)[Ritenuta d'acconto], [-{{fattura.ritenuta}}],{{/if}}
+      {{#if fattura.iva_scissione}}text(fill: muted)[IVA versata dal cliente (scissione dei pagamenti)], [-{{fattura.iva_scissione}}],{{/if}}
+      {{#if fattura.mostra_netto}}text(size: 10pt, weight: "semibold")[Netto a pagare], text(size: 10pt, weight: "semibold")[{{fattura.netto}}],{{/if}}
+    )
+  ]
+]
+
+#v(1fr)
+// The declarations at the foot, under a rule only when there is at least one: a proforma
+// of the ordinary regime has none.
+#let foot = (
+  {{#if fattura.dichiarazione_regime}}[{{fattura.dichiarazione_regime}}],{{/if}}
+  {{#if fattura.dichiarazione_bollo}}[{{fattura.dichiarazione_bollo}}],{{/if}}
+  {{#if fattura.dichiarazione_copia}}[{{fattura.dichiarazione_copia}}],{{/if}}
+)
+#if foot.len() > 0 {
+  line(length: 100%, stroke: 0.5pt + hairline)
+  v(4pt)
+  set text(size: 7.5pt, fill: muted)
+  stack(spacing: 4pt, ..foot)
+}
 ```

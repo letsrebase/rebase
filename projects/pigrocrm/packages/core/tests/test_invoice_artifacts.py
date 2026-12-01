@@ -9,6 +9,7 @@ read the frozen, `issue`-only view (`_for_export`), which a proforma never popul
 """
 
 import hashlib
+import re
 import subprocess
 from collections.abc import Callable
 from decimal import Decimal
@@ -321,7 +322,7 @@ def test_the_pdf_prints_the_accrual_period_when_the_document_has_one(
     invoice_id = service.issue(draft.id, InvoiceIssue(), ADMIN).id
     pdf, _xml = service.produce_artifacts(invoice_id, ADMIN)
     text = extract_pdf_text(storage, db_session, pdf.document_id)
-    assert "Periodo di competenza: dal 01-08-2026 al 31-08-2026" in text
+    assert "Periodo di competenza: dal 01/08/2026 al 31/08/2026" in text
 
 
 def test_a_document_without_a_period_prints_no_period_line(
@@ -362,9 +363,10 @@ def test_the_pdf_prints_the_order_reference_with_its_markup_characters_literally
     invoice_id = service.issue(draft.id, InvoiceIssue(), ADMIN).id
     pdf, _xml = service.produce_artifacts(invoice_id, ADMIN)
     text = extract_pdf_text(storage, db_session, pdf.document_id)
-    assert (
-        "Riferimento ordine: n. ODA#14* del 09-10-2026, CIG Z0A1B2C3D4, CUP J41E22000110005" in text
-    )
+    # The details column wraps a reference this long, so its parts are read one by one.
+    assert "Riferimento ordine: n. ODA#14* del 09/10/2026," in text
+    assert "Z0A1B2C3D4" in text
+    assert "CUP J41E22000110005" in text
 
 
 def test_a_proforma_prints_its_order_and_a_document_without_one_prints_no_order_line(
@@ -418,8 +420,9 @@ def test_the_proforma_pdf_prints_its_own_date_and_its_period_not_the_render_day(
     )
     (pdf,) = service.produce_artifacts(proforma.id, ADMIN)
     text = extract_pdf_text(storage, db_session, pdf.document_id)
-    assert "Data: 31-12-2025" in text
-    assert "Periodo di competenza: dal 01-12-2025 al 31-12-2025" in text
+    # The band reads the amount to pay, then the document's date.
+    assert re.search(r"€\s+31/12/2025", text)
+    assert "Periodo di competenza: dal 01/12/2025 al 31/12/2025" in text
 
     # A proforma's PDF has no expected hash (it is not a fiscal identity), so the
     # re-render lands as version 2 of the same document; `download` serves the current
@@ -432,8 +435,8 @@ def test_the_proforma_pdf_prints_its_own_date_and_its_period_not_the_render_day(
     text = subprocess.run(
         ["pdftotext", "-layout", "-", "-"], input=data, capture_output=True, check=True
     ).stdout.decode("utf-8", errors="replace")
-    assert "Data: 02-01-2026" in text
-    assert "Data: 31-12-2025" not in text
+    assert re.search(r"€\s+02/01/2026", text)
+    assert not re.search(r"€\s+31/12/2025", text)
 
 
 # --- ORB-55: the address line follows the customer's country --------------------------

@@ -78,8 +78,12 @@ BLANK_PNG = (
 # ```{=typst} a raw block rather than a code listing, and without it the whole
 # two-context escaping design has only one context.
 PANDOC_FROM = "markdown+link_attributes+pipe_tables+raw_attribute"
-# Typst 0.14 embeds Libertinus Serif, so no font package is needed in the image.
+# Typst 0.14 embeds Libertinus Serif, the body face of every document but the invoice.
 MAIN_FONT = "Libertinus Serif"
+# The faces Typst does not embed, shipped with the package (REB-1186): Inter for the
+# invoice and the proforma, with its OFL licence beside the files. Handed to every compile,
+# so the image needs no font package and a render reads the same files on every machine.
+FONTS_DIR = ASSETS_DIR / "fonts"
 
 # Typst stamps the PDF's `/CreationDate` with the wall clock unless told otherwise, which
 # gives byte-identical input two different hashes (`DocumentVersion.hash_sha256`) and
@@ -335,6 +339,8 @@ def render_pdf(
                     str(workdir),
                     "--creation-timestamp",
                     PDF_CREATION_TIMESTAMP,
+                    "--font-path",
+                    str(FONTS_DIR),
                     str(intermediate),
                     str(output),
                 ],

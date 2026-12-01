@@ -9,13 +9,11 @@ never handed to the template as `Decimal` for the template to format, and never
 re-parsed from text: the previous system applied a percentage to a total it had read
 back out of a formatted string, and that is the class of defect this separation removes.
 
-The layout is the one of the register this product inherited (ORB-102). Ivan's issued
-invoices are the previous system's own PDFs, kept through `import_issued`, and a
-document rendered here sits next to them in the same list: a full emitter block top
-right, a `TD01 fattura | Numero | Data` line, the customer on two bar-separated lines,
-a three-column detail table with the VAT nature where there is no rate, the payment code
-with its words, a rule, a «Thank you!» with the contacts, `1.760,00 €` and `dd-mm-yyyy`.
-Where this file departs from that layout it says so at the value that departs.
+The layout is the one approved on 2026-12-01 (REB-1186, `docs/design/DECISIONS.md`), which
+replaced the inherited register's (ORB-102): the emitter block top left, the document's
+kind and number top right, a band with the amount to pay, the dates and the IBAN, the
+customer and the payment details side by side, a five-column detail table, the totals,
+and the declarations at the foot. `1.760,00 €` and `dd/mm/yyyy` throughout.
 """
 
 from collections.abc import Mapping
@@ -25,7 +23,7 @@ from typing import Any
 
 from pigrocrm.core.config import Settings
 from pigrocrm.core.invoices.naming import number_complete
-from pigrocrm.core.invoices.schemas import InvoiceForExport
+from pigrocrm.core.invoices.schemas import InvoiceForExport, InvoiceLineRead
 from pigrocrm.core.legal_entities.assets import logo_file_in
 from pigrocrm.core.money import round_money
 from pigrocrm.core.render.pdf import ASSETS_DIR, logo_flags, render_pdf
@@ -36,23 +34,30 @@ from pigrocrm.core.templates.scope import CUSTOMER_KEYS, LEGAL_ENTITY_KEYS, TAX_
 # condition: two files that were meant to stay identical drifted once (ORB-102), and a
 # condition cannot drift.
 INVOICE_TEMPLATE = ASSETS_DIR / "template-invoice.md"
-# The invoice's own page header, not `render/pdf.py`'s `build_header`: offers and time
-# reports keep the shared two-line header and the contacts footer, an invoice prints
-# the emitter's whole fiscal identity top right and a page number below and nothing
-# else, the way the inherited register does.
+# The invoice's own page and emitter block, not `render/pdf.py`'s `build_header`: offers
+# and time reports keep the shared two-line header and the contacts footer, an invoice
+# prints the emitter's whole fiscal identity at the top of its first page.
 INVOICE_HEADER_TEMPLATE = ASSETS_DIR / "header-invoice.typ.template"
 
 # In the body of the document, not a watermark: a watermark is a thing a print can
 # lose, and this is one of four independent mechanisms keeping a proforma from being
-# paid as an invoice. Asserted verbatim by the tests, so it is a constant rather than
-# a string typed twice.
-PROFORMA_DECLARATION = "FATTURA PROFORMA - NON COSTITUISCE FATTURA"
+# paid as an invoice. It sits beside the number, under «Fattura proforma». Asserted
+# verbatim by the tests, so it is a constant rather than a string typed twice.
+PROFORMA_DECLARATION = "NON COSTITUISCE FATTURA"
+
+# The line at the foot of a fiscal document's PDF: the PDF is a copy, the XML through the
+# SdI is the invoice. No rule asks for these words on a sale to a VAT payer; they keep a
+# customer from booking the PDF as the original (Lorenzo's call, 2026-12-01, REB-1186).
+COURTESY_COPY_DECLARATION = (
+    "Copia di cortesia. Il documento fiscalmente valido è la fattura elettronica "
+    "trasmessa tramite il Sistema di Interscambio."
+)
 
 CODE_RECIPIENT_FALLBACK = "0000000"
 _EMPTY = ""
 
-# The words for FPR12's `RegimeFiscaleType`, as the header prints them after the code
-# (`Regime fiscale: RF19 Regime forfettario`). A code this table does not know prints
+# The words for FPR12's `RegimeFiscaleType`, as the emitter block prints them after the
+# code (`Regime fiscale RF19 Regime forfettario`). A code this table does not know prints
 # alone rather than failing the render: the profile validates the code, not this file.
 Regimes: dict[str, str] = {
     "RF01": "Regime ordinario",
@@ -75,13 +80,13 @@ Regimes: dict[str, str] = {
     "RF19": "Regime forfettario",
 }
 
-# The word after the `TipoDocumento` code on the first line (`TD01 fattura`). The
+# The word after the `TipoDocumento` code above the number (`TD01 fattura`). The
 # product issues `TD01` and nothing else today (`invoices/models.py`); a code this table
 # does not know prints alone rather than as "fattura" by default.
 SDI_DOCUMENT_TYPE_LABELS: dict[str, str] = {"TD01": "fattura"}
 
-# The words for FPR12's `ModalitaPagamentoType`, for the DETTAGLI column
-# (`MP05` in the first column, `Bonifico IBAN IT…` in the second). Same fallback rule.
+# The words for FPR12's `ModalitaPagamentoType`, printed with the code in the details
+# block (`Bonifico (MP05)`). Same fallback rule.
 PAYMENT_METHOD: dict[str, str] = {
     "MP01": "Contanti",
     "MP02": "Assegno",
@@ -129,9 +134,24 @@ def stamp_duty_declaration_virtual(stamp_duty: Decimal) -> str | None:
 
 
 def format_data(value: date) -> str:
-    """`dd-mm-yyyy`, the inherited register's own spelling, on every date the document
-    prints: emission, deadline, and the accrual period."""
-    return f"{value:%d-%m-%Y}"
+    """`dd/mm/yyyy` on every date the document prints: emission, deadline, the accrual
+    period and the order's date."""
+    return f"{value:%d/%m/%Y}"
+
+
+def format_quantity(quantity: Decimal, unit_of_measure: str | None) -> str:
+    """`16 gg`, `1`, `2,5 ore`: the stored quantity without its trailing zeros, a decimal
+    comma, and the line's unit after it when it has one."""
+    number = f"{quantity.normalize():f}".replace(".", ",")
+    unit = (unit_of_measure or "").strip()
+    return f"{number} {unit}" if unit else number
+
+
+def format_iban(iban: str) -> str:
+    """`IT60 X054 2811 1010 0000 0123 456`: the IBAN in groups of four, the way a bank
+    prints it, so the reader can copy it by eye."""
+    compact = "".join(iban.split()).upper()
+    return " ".join(compact[index : index + 4] for index in range(0, len(compact), 4))
 
 
 def format_vat(rate: Decimal, vat_nature: str | None) -> str:
@@ -193,19 +213,29 @@ def identifier_vat(party: dict[str, Any]) -> str:
     return f"{(party.get('country') or 'IT').strip().upper()}{vat_number}"
 
 
-def _bars(*segments: str) -> str:
-    """Segments joined with ` | `, the empty ones dropped: a customer with no PEC loses
-    the segment, never keeps a `PEC:` in front of nothing."""
-    return " | ".join(segment for segment in segments if segment)
+def _dots(*segments: str) -> str:
+    """Segments joined with ` · `, the empty ones dropped: a customer with no PEC loses
+    the segment, never keeps a `PEC` in front of nothing."""
+    return " · ".join(segment for segment in segments if segment)
 
 
-def _bars_space(*segments: str) -> str:
-    """Like `_bars`, with a space: `RF19 Regime forfettario`, `Bonifico IBAN IT…`."""
+def _spaced(*segments: str) -> str:
+    """Segments joined with a space, the empty ones dropped: `RF19 Regime forfettario`."""
     return " ".join(segment for segment in segments if segment)
 
 
 def _labelled(label: str, value: str) -> str:
-    return f"{label}: {value}" if value else _EMPTY
+    return f"{label} {value}" if value else _EMPTY
+
+
+def _discount(line: InvoiceLineRead) -> str:
+    """`Sconto 10%` or `Sconto 50,00 €` under a discounted line, so its price times its
+    quantity reading more than its amount has a reason on the page; `""` otherwise."""
+    if line.discount_percentage:
+        return f"Sconto {f'{line.discount_percentage.normalize():f}'.replace('.', ',')}%"
+    if line.discount_amount:
+        return f"Sconto {format_euro(line.discount_amount)}"
+    return _EMPTY
 
 
 def build_scope(export: InvoiceForExport, *, reference: str | None) -> dict[str, Any]:
@@ -229,38 +259,55 @@ def build_scope(export: InvoiceForExport, *, reference: str | None) -> dict[str,
     regime_code = (tax.get("regime_code") or "").strip()
     code_payment = (tax.get("payment_method") or "").strip()
     iban = (tax.get("iban") or "").strip()
+    regime_display = _spaced(regime_code, Regimes.get(regime_code, _EMPTY))
+    payment_words = PAYMENT_METHOD.get(code_payment, _EMPTY)
     return {
         "emittente": {
             **italian_keys(legal_entity, LEGAL_ENTITY_KEYS),
             "identificativo_iva": identifier_vat(legal_entity),
             "indirizzo_display": address_display(legal_entity),
+            # The emitter block's lines under the name: the fiscal identity, the regime
+            # with the code the emitter receives on, the contacts.
+            "riga_fiscale": _dots(
+                _labelled("P.IVA", identifier_vat(legal_entity)),
+                _labelled("CF", (legal_entity.get("tax_code") or "").strip()),
+            ),
+            "riga_sdi": _dots(
+                _labelled("Regime fiscale", regime_display),
+                _labelled("Codice destinatario", (legal_entity.get("sdi_code") or "").strip()),
+            ),
+            "riga_contatti": _dots(
+                _labelled("PEC", (legal_entity.get("certified_email") or "").strip()),
+                (legal_entity.get("email") or "").strip(),
+                (legal_entity.get("phone") or "").strip(),
+                (legal_entity.get("website") or "").strip(),
+            ),
         },
         "cliente": {
             **italian_keys(customer, CUSTOMER_KEYS),
             "codice_destinatario": code_recipient,
             "indirizzo_display": customer_address,
-            # Two lines, bar-separated, as the register prints its Committente block.
-            "riga_identita": _bars(
-                customer.get("legal_name") or _EMPTY,
-                _labelled("IVA", identifier_vat(customer)),
+            # The customer block's lines under the name, each dropped when empty.
+            "riga_fiscale": _dots(
+                _labelled("P.IVA", identifier_vat(customer)),
                 _labelled("CF", (customer.get("tax_code") or "").strip()),
             ),
-            "riga_recapiti": _bars(
-                customer_address,
-                _labelled("PEC", (customer.get("certified_email") or "").strip()),
+            "riga_recapiti": _dots(
                 _labelled("Codice destinatario", code_recipient),
+                _labelled("PEC", (customer.get("certified_email") or "").strip()),
             ),
         },
         "fiscale": {
             **italian_keys(tax, TAX_KEYS),
-            "regime_display": _bars_space(regime_code, Regimes.get(regime_code, _EMPTY)),
+            "regime_display": regime_display,
         },
         "pagamento": {
-            "codice": code_payment,
-            "dettagli": _bars_space(
-                PAYMENT_METHOD.get(code_payment, _EMPTY),
-                f"IBAN {iban}" if iban else _EMPTY,
-            ),
+            # `Bonifico (MP05)` in the details block; the code alone for one this file
+            # has no words for.
+            "descrizione": (f"{payment_words} ({code_payment})" if payment_words else code_payment),
+            # The band's last cell: the IBAN when there is one, otherwise the method.
+            "titolo_banda": "IBAN" if iban else "Pagamento",
+            "valore_banda": format_iban(iban) if iban else (payment_words or code_payment),
         },
         "fattura": {
             # `TD01 fattura` for a fiscal document. A proforma is not one, so it names
@@ -268,7 +315,7 @@ def build_scope(export: InvoiceForExport, *, reference: str | None) -> dict[str,
             "etichetta": (
                 "Fattura proforma"
                 if proforma
-                else _bars_space(
+                else _spaced(
                     export.sdi_document_type,
                     SDI_DOCUMENT_TYPE_LABELS.get(export.sdi_document_type, _EMPTY),
                 )
@@ -287,14 +334,14 @@ def build_scope(export: InvoiceForExport, *, reference: str | None) -> dict[str,
             "imponibile": format_euro(export.taxable_amount),
             "imposta": format_euro(export.vat_amount),
             "totale": format_euro(export.total),
-            # The register printed no totals block: the payment table carries the
-            # amount. It comes back only when there is something the payment row does
-            # not say, VAT to show, so a flat-rate regime invoice matches the register and an
-            # ordinary one still shows its tax. The stamp is never a row here: the total
-            # does not include it (`totals.py`) and the emitter bears it, so a `2,00 €`
-            # line under Imposta would read as charged to the customer; the declaration
-            # under the rule is where it is stated. `mostra_totali` and `mostra_netto` are `bool`s,
-            # the only non-strings in this scope, because only `{{#if}}` reads them.
+            # The taxable amount and VAT rows print only when there is something the total
+            # does not say, VAT or a withholding, so a flat-rate regime invoice shows its
+            # total alone and an ordinary one still shows its tax. The stamp is never a row
+            # here: the total does not include it (`totals.py`) and the emitter bears it,
+            # so a `2,00 €` line under the VAT row would read as charged to the customer;
+            # the declaration at the foot is where it is stated. `mostra_totali` and
+            # `mostra_netto` are `bool`s, the only non-strings in this scope, because only
+            # `{{#if}}` reads them.
             "mostra_totali": (
                 export.vat_amount > Decimal("0.00") or export.withholding_amount > Decimal("0.00")
             ),
@@ -311,11 +358,15 @@ def build_scope(export: InvoiceForExport, *, reference: str | None) -> dict[str,
             "dichiarazione_bollo": stamp_duty_declaration,
             "dichiarazione_regime": _declaration_regime(export),
             "dichiarazione_proforma": PROFORMA_DECLARATION if proforma else _EMPTY,
+            "dichiarazione_copia": _EMPTY if proforma else COURTESY_COPY_DECLARATION,
         },
         "righe": [
             {
                 "numero_linea": str(line.line_number),
                 "descrizione": line.description,
+                "quantita": format_quantity(line.quantity, line.unit_of_measure),
+                "prezzo_unitario": format_euro(line.unit_price),
+                "sconto": _discount(line),
                 "iva": format_vat(line.vat_rate, line.vat_nature),
                 "prezzo_totale": format_euro(line.total_price),
             }
@@ -325,17 +376,16 @@ def build_scope(export: InvoiceForExport, *, reference: str | None) -> dict[str,
 
 
 def _period_accrual(export: InvoiceForExport) -> str:
-    """`dal dd-mm-yyyy al dd-mm-yyyy`, or `""` when the document has no period
+    """`dal dd/mm/yyyy al dd/mm/yyyy`, or `""` when the document has no period
     (ORB-61). Both ends or neither is the row's own CHECK, so a half period cannot
-    reach this function. Words rather than a dash between the two dates, now that the
-    dates themselves carry dashes."""
+    reach this function."""
     if export.accrual_from is None or export.accrual_to is None:
         return _EMPTY
     return f"dal {format_data(export.accrual_from)} al {format_data(export.accrual_to)}"
 
 
 def _reference_order(export: InvoiceForExport) -> str:
-    """`n. <numero> del dd-mm-yyyy, CIG <cig>, CUP <cup>`, each part only when the
+    """`n. <numero> del dd/mm/yyyy, CIG <cig>, CUP <cup>`, each part only when the
     order has it, or `""` without an order number (REB-693). The date goes through
     `format_data` like every other date the document prints."""
     if not export.purchase_order_number:
@@ -375,13 +425,13 @@ def _declaration_regime(export: InvoiceForExport) -> str:
 
 
 def build_invoice_header(scope: dict[str, Any], *, logo: str | None = None) -> str:
-    """The invoice's page header, from the same scope the body reads, through the same
-    engine and therefore the same escaping (`@` in an email is a Typst reference; see
-    `render/pdf.py::build_header`, whose reasoning this shares and whose template it
-    does not). `logo` is the media file the job carries, or `None` for the name in type."""
+    """The invoice's page and emitter block, from the same scope the body reads, through
+    the same engine and therefore the same escaping (`@` in an email is a Typst reference;
+    see `render/pdf.py::build_header`, whose reasoning this shares and whose template it
+    does not). `logo` is the media file the job carries, drawn above the name, or `None`."""
     return render_template(
         INVOICE_HEADER_TEMPLATE.read_text(encoding="utf-8"),
-        {"emittente": scope["emittente"], "fiscale": scope["fiscale"], "logo": logo_flags(logo)},
+        {"emittente": scope["emittente"], "logo": logo_flags(logo)},
     )
 
 

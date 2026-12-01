@@ -1,23 +1,27 @@
-"""The invoice PDF follows the layout of the register it inherited (ORB-102).
+"""The invoice PDF follows the layout approved on 2026-12-01 (REB-1186).
 
-Ivan's issued invoices are the previous system's own PDFs, kept through `import_issued`;
-a proforma rendered here sat next to them looking like another product. These tests pin
-the scope `build_scope` hands the template -- every value a string already formatted the
-way that layout prints it -- and, where Pandoc and Typst are installed, the words the
-rendered document actually carries.
+These tests pin the scope `build_scope` hands the template -- every value a string
+already formatted the way the document prints it -- and, where Pandoc and Typst are
+installed, the words the rendered document actually carries.
 """
 
 import shutil
 import subprocess
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
 
 from pigrocrm.core.config import Settings
 from pigrocrm.core.fiscal.schemas import FiscalSnapshot
-from pigrocrm.core.invoices.pdf import PROFORMA_DECLARATION, build_scope, render_invoice_pdf
+from pigrocrm.core.invoices.pdf import (
+    COURTESY_COPY_DECLARATION,
+    PROFORMA_DECLARATION,
+    build_scope,
+    render_invoice_pdf,
+)
 from pigrocrm.core.invoices.schemas import (
     InvoiceForExport,
     InvoiceLineRead,
@@ -132,7 +136,7 @@ def _export(
     )
 
 
-# --- the scope: every value already formatted the way the inherited layout prints it ---
+# --- the scope: every value already formatted the way the document prints it ---
 
 
 def test_amounts_read_the_italian_way_with_the_currency() -> None:
@@ -141,42 +145,41 @@ def test_amounts_read_the_italian_way_with_the_currency() -> None:
     assert scope["righe"][0]["prezzo_totale"] == "1.760,00 €"
 
 
-def test_dates_read_dd_mm_yyyy_throughout_the_document() -> None:
+def test_dates_read_dd_mm_yyyy_with_slashes_throughout_the_document() -> None:
     scope = build_scope(_export(accrual=(date(2026, 8, 1), date(2026, 8, 31))), reference=None)
-    assert scope["fattura"]["data"] == "11-08-2026"
-    assert scope["fattura"]["data_scadenza"] == "30-09-2026"
-    assert scope["fattura"]["periodo_competenza"] == "dal 01-08-2026 al 31-08-2026"
+    assert scope["fattura"]["data"] == "11/08/2026"
+    assert scope["fattura"]["data_scadenza"] == "30/09/2026"
+    assert scope["fattura"]["periodo_competenza"] == "dal 01/08/2026 al 31/08/2026"
 
 
 def test_the_first_line_names_the_fiscal_document_type_and_a_proforma_names_none() -> None:
-    """`TD01 fattura` is what the inherited layout prints; a proforma is not a fiscal
-    document, so it gets no TD code, and it is the only one that carries the
-    declaration the template wraps in a condition."""
+    """A proforma is not a fiscal document, so it gets no TD code, and it is the only
+    one that carries the declaration the template wraps in a condition; the courtesy
+    copy line is the fiscal document's alone."""
     invoice = build_scope(_export(), reference=None)["fattura"]
     assert invoice["etichetta"] == "TD01 fattura"
     assert invoice["numero"] == "2026/7"
     assert invoice["dichiarazione_proforma"] == ""
+    assert invoice["dichiarazione_copia"] == COURTESY_COPY_DECLARATION
 
     proforma = build_scope(_export(), reference="PROV-2026-0001")["fattura"]
     assert proforma["etichetta"] == "Fattura proforma"
     assert proforma["numero"] == "PROV-2026-0001"
     assert proforma["dichiarazione_proforma"] == PROFORMA_DECLARATION
+    assert proforma["dichiarazione_copia"] == ""
 
 
-def test_the_customer_reads_on_two_lines_separated_by_bars() -> None:
+def test_the_customer_block_reads_its_fiscal_identity_and_where_it_receives() -> None:
     customer = build_scope(_export(), reference=None)["cliente"]
-    assert customer["riga_identita"] == "Acme S.r.l. | IVA: IT12345678901 | CF: 12345678901"
-    assert (
-        customer["riga_recapiti"]
-        == "Corso Italia 5, 00100 Roma (RM) IT | PEC: acme@pec.it | Codice destinatario: ABCDEFG"
-    )
+    assert customer["indirizzo_display"] == "Corso Italia 5, 00100 Roma (RM) IT"
+    assert customer["riga_fiscale"] == "P.IVA IT12345678901 · CF 12345678901"
+    assert customer["riga_recapiti"] == "Codice destinatario ABCDEFG · PEC acme@pec.it"
 
 
 def test_a_customer_missing_a_field_loses_the_segment_not_the_label() -> None:
     """A private customer has no VAT id and a foreign one has no SDI code: the segment
-    goes, and no `IVA:` is left standing in front of nothing. The VAT id prefix is the
-    party's own country, the way `IdPaese` precedes `IdCodice` in the XML, where the
-    previous system printed `IT` for a London customer."""
+    goes, and no `P.IVA` is left standing in front of nothing. The VAT id prefix is the
+    party's own country, the way `IdPaese` precedes `IdCodice` in the XML."""
     foreign = CUSTOMER.model_copy(
         update={
             "vat_number": "123456789",
@@ -191,11 +194,12 @@ def test_a_customer_missing_a_field_loses_the_segment_not_the_label() -> None:
         }
     )
     customer = build_scope(_export(customer=foreign), reference=None)["cliente"]
-    assert customer["riga_identita"] == "Acme S.r.l. | IVA: GB123456789"
-    assert customer["riga_recapiti"] == "1 Old Street, EC1V 9HL London GB"
+    assert customer["riga_fiscale"] == "P.IVA GB123456789"
+    assert customer["riga_recapiti"] == ""
+    assert customer["indirizzo_display"] == "1 Old Street, EC1V 9HL London GB"
 
 
-def test_the_legal_entity_block_carries_what_the_inherited_header_printed() -> None:
+def test_the_legal_entity_block_carries_its_whole_fiscal_identity() -> None:
     scope = build_scope(_export(), reference=None)
     assert scope["emittente"]["identificativo_iva"] == "IT01234567890"
     # An emitter row with no country yet reads `IT`, the same fallback the XML applies.
@@ -210,6 +214,13 @@ def test_the_legal_entity_block_carries_what_the_inherited_header_printed() -> N
     assert build_scope(export, reference=None)["emittente"]["identificativo_iva"] == "IT01234567890"
     assert scope["emittente"]["indirizzo_display"] == "Via Roma 1, 20053 Milano (MI) IT"
     assert scope["fiscale"]["regime_display"] == "RF19 Regime forfettario"
+    assert scope["emittente"]["riga_fiscale"] == "P.IVA IT01234567890 · CF RSSMRA80A01H501U"
+    assert scope["emittente"]["riga_sdi"] == (
+        "Regime fiscale RF19 Regime forfettario · Codice destinatario 1234567"
+    )
+    assert scope["emittente"]["riga_contatti"] == (
+        "PEC studiorossi@pec.it · mario@example.com · +39 02 1234567 · www.example.com"
+    )
 
 
 def test_the_vat_column_shows_the_vat_nature_when_there_is_no_rate_and_the_rate_otherwise() -> None:
@@ -221,19 +232,46 @@ def test_the_vat_column_shows_the_vat_nature_when_there_is_no_rate_and_the_rate_
     assert [r["iva"] for r in scope["righe"]] == ["N2.2", "22%"]
 
 
-def test_the_payment_row_carries_the_code_and_its_words() -> None:
+def test_the_payment_reads_its_words_and_code_and_the_band_its_iban() -> None:
     payment = build_scope(_export(), reference=None)["pagamento"]
-    assert payment["codice"] == "MP05"
-    assert payment["dettagli"] == "Bonifico IBAN IT60X0542811101000000123456"
+    assert payment["descrizione"] == "Bonifico (MP05)"
+    assert payment["titolo_banda"] == "IBAN"
+    assert payment["valore_banda"] == "IT60 X054 2811 1010 0000 0123 456"
+    cash = FLAT_RATE.model_copy(update={"payment_method": "MP01", "iban": None})
+    payment = build_scope(_export(tax=cash), reference=None)["pagamento"]
+    assert (payment["titolo_banda"], payment["valore_banda"]) == ("Pagamento", "Contanti")
+
+
+def test_a_line_reads_its_quantity_with_the_unit_its_price_and_its_discount() -> None:
+    days = _line("Supporto", "6400.00").model_copy(
+        update={
+            "quantity": Decimal("16.000000"),
+            "unit_of_measure": "gg",
+            "unit_price": Decimal("400.00"),
+        }
+    )
+    discounted = _line("Licenza", "450.00", number=2).model_copy(
+        update={
+            "quantity": Decimal("1.500000"),
+            "unit_price": Decimal("333.33"),
+            "discount_percentage": Decimal("10.00"),
+        }
+    )
+    rows = build_scope(_export(lines=(days, discounted)), reference=None)["righe"]
+    assert (rows[0]["quantita"], rows[0]["prezzo_unitario"], rows[0]["sconto"]) == (
+        "16 gg",
+        "400,00 €",
+        "",
+    )
+    assert (rows[1]["quantita"], rows[1]["sconto"]) == ("1,5", "Sconto 10%")
 
 
 def test_the_totals_block_appears_only_when_there_is_vat() -> None:
-    """A flat-rate-regime invoice has no VAT, and the inherited layout printed no totals
-    block at all: the payment table already carries the amount. An ordinary-regime invoice
-    must still show its VAT. The stamp never brings the block back: nearly every
-    flat-rate invoice above 77,47 EUR carries one, its declaration under the rule
-    already states it, and a `2,00 €` row under the VAT row would read as charged to the
-    customer when the total does not include it."""
+    """A flat-rate-regime invoice has no VAT, so it shows its total alone; an
+    ordinary-regime invoice must still show its VAT. The stamp never brings the block
+    back: nearly every flat-rate invoice above 77,47 EUR carries one, its declaration at
+    the foot already states it, and a `2,00 €` row under the VAT row would read as charged
+    to the customer when the total does not include it."""
     assert build_scope(_export(), reference=None)["fattura"]["mostra_totali"] is False
     assert (
         build_scope(_export(stamp_duty="2.00"), reference=None)["fattura"]["mostra_totali"] is False
@@ -257,39 +295,66 @@ def _text(pdf: bytes) -> str:
 
 
 @needs_toolchain
-def test_the_invoice_pdf_reads_like_the_inherited_register() -> None:
-    # With the stamp a real forfettario invoice above 77,47 EUR carries: the register
-    # printed no totals block on those either, and the stamp is stated under the rule.
+def test_the_invoice_pdf_reads_section_by_section() -> None:
+    # With the stamp a real forfettario invoice above 77,47 EUR carries: no VAT rows, and
+    # the stamp is stated at the foot.
     _, pdf = render_invoice_pdf(_export(stamp_duty="2.00"), reference=None, settings=SETTINGS)
     text = _text(pdf)
-    # The header the invoice owns, not the one offers and time reports share.
-    assert "Identificativo fiscale ai fini IVA: IT01234567890" in text
-    assert "Codice fiscale: RSSMRA80A01H501U" in text
-    assert "Regime fiscale: RF19 Regime forfettario" in text
-    assert "Codice destinatario: 1234567" in text
-    assert "contatti:" not in text
-    # The body, section by section.
-    assert "TD01 fattura | Numero: 2026/7 | Data: 11-08-2026" in text
-    assert "Acme S.r.l. | IVA: IT12345678901 | CF: 12345678901" in text
-    assert "Consulenza Remote Console N2.2 1.760,00 €" in text
-    assert "MP05 Bonifico IBAN IT60X0542811101000000123456 30-09-2026 1.760,00 €" in text
-    assert "Thank you!" in text
+    # The emitter block.
+    assert "P.IVA IT01234567890 · CF RSSMRA80A01H501U" in text
+    assert "Regime fiscale RF19 Regime forfettario · Codice destinatario 1234567" in text
     assert "mario@example.com" in text
+    # The kind and the number, then the band.
+    assert "TD01 fattura" in text
+    assert "2026/7" in text
+    assert "TOTALE DA PAGARE DATA SCADENZA IBAN" in text
+    assert "1.760,00 € 11/08/2026 30/09/2026 IT60 X054 2811 1010 0000 0123 456" in text
+    # The customer, the details, the lines and the total.
+    assert "P.IVA IT12345678901 · CF 12345678901" in text
+    assert "Pagamento: Bonifico (MP05)" in text
+    assert "Consulenza Remote Console 1 1.760,00 € N2.2 1.760,00 €" in text
+    assert "Totale documento 1.760,00 €" in text
     assert "Imponibile" not in text
     assert PROFORMA_DECLARATION not in text
-    # The declarations the law wants on a forfettario invoice stay, small, under the rule.
+    # The declarations the law wants on a forfettario invoice stay, small, at the foot.
     assert "art. 1 c. 54-89 L. 190/2014" in text
     assert "Imposta di bollo di 2,00 € assolta in modo virtuale" in text
+    assert COURTESY_COPY_DECLARATION in text
+
+
+@needs_toolchain
+@pytest.mark.skipif(shutil.which("pdffonts") is None, reason="pdffonts ships with pdftotext")
+def test_the_invoice_pdf_is_set_in_the_inter_the_package_ships(tmp_path: Path) -> None:
+    """The image has no font package: a face missing from `render/assets/fonts` would
+    make Typst fall back to Libertinus without failing the render. The shipped files are
+    TrueType, so a system Inter (OpenType CFF on most machines) cannot pass for them."""
+    _, pdf = render_invoice_pdf(_export(), reference=None, settings=SETTINGS)
+    path = tmp_path / "invoice.pdf"
+    path.write_bytes(pdf)
+    fonts = subprocess.run(["pdffonts", str(path)], capture_output=True, check=True, text=True)
+    faces = [line for line in fonts.stdout.splitlines() if "+Inter-" in line]
+    for weight in ("Inter-Regular", "Inter-Medium", "Inter-SemiBold"):
+        assert any(weight in line and "CID TrueType" in line for line in faces), weight
+    assert "Libertinus" not in fonts.stdout
 
 
 @needs_toolchain
 def test_the_proforma_pdf_is_the_same_document_with_its_declaration() -> None:
-    _, pdf = render_invoice_pdf(_export(), reference="PROV-2026-0001", settings=SETTINGS)
+    # The ordinary regime with VAT: no declaration at all at the foot of a proforma.
+    ordinary = FLAT_RATE.model_copy(update={"regime_code": "RF01", "legal_reference": None})
+    lines = (_line("Licenza", "200.00", rate="22.00", vat_nature=None),)
+    _, pdf = render_invoice_pdf(
+        _export(lines=lines, vat_amount="44.00", tax=ordinary),
+        reference="PROV-2026-0001",
+        settings=SETTINGS,
+    )
     text = _text(pdf)
+    assert "Fattura proforma" in text
+    assert "PROV-2026-0001" in text
     assert PROFORMA_DECLARATION in text
-    assert "Fattura proforma | Numero: PROV-2026-0001 | Data: 11-08-2026" in text
     assert "TD01" not in text
-    assert "Thank you!" in text
+    assert "Copia di cortesia" not in text
+    assert "Totale documento 244,00 €" in text
 
 
 @needs_toolchain
@@ -305,11 +370,11 @@ def test_an_ordinary_invoice_still_shows_its_vat() -> None:
         settings=SETTINGS,
     )
     text = _text(pdf)
-    assert "Licenza 22% 200,00 €" in text
+    assert "Licenza 1 200,00 € 22% 200,00 €" in text
     assert "Imponibile 200,00 €" in text
     assert "Imposta 44,00 €" in text
     assert "Totale documento 244,00 €" in text
-    assert "Regime fiscale: RF01 Regime ordinario" in text
+    assert "Regime fiscale RF01 Regime ordinario" in text
 
 
 def test_the_order_reference_reads_as_one_line_with_the_parts_it_has() -> None:
@@ -328,7 +393,7 @@ def test_the_order_reference_reads_as_one_line_with_the_parts_it_has() -> None:
         reference=None,
     )
     assert whole["fattura"]["riferimento_ordine"] == (
-        "n. ODA-14 del 09-10-2026, CIG Z0A1B2C3D4, CUP J41E22000110005"
+        "n. ODA-14 del 09/10/2026, CIG Z0A1B2C3D4, CUP J41E22000110005"
     )
     number = build_scope(_export(order={"purchase_order_number": "8"}), reference=None)
     assert number["fattura"]["riferimento_ordine"] == "n. 8"
