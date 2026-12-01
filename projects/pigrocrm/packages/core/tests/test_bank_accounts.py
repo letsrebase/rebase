@@ -467,7 +467,10 @@ def test_the_account_flags_a_balance_below_zero_and_an_unknown_one_is_not(
     assert service.get_bank_account(zero, ADMIN).below_zero is False
 
 
-def test_the_coverage_read_lists_twelve_months(db_session: Session) -> None:
+def test_the_coverage_read_lists_twelve_months(
+    db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    freeze_today(monkeypatch, TODAY)
     account_id = _create(db_session)
     coverage = BankAccountService(db_session).get_coverage(account_id, ADMIN)
     assert coverage.grace_days == STATEMENT_GRACE_DAYS
