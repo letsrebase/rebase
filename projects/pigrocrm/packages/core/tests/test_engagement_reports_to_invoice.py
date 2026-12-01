@@ -244,29 +244,65 @@ def test_an_hourly_letter_is_unpriced_even_with_a_daily_rate(
     assert _read(world) == ReportsToInvoice(count=1, amount=None, unpriced=1)
 
 
-def test_a_fee_line_on_the_contract_takes_a_contract_only_month_out(world: World) -> None:
-    """A space with no work days bills the client with the contract's own cards: an invoice line
-    on one of them, over the month, is the invoice the month is billed on."""
-    contract = _contract(world, daily="600.00")
-    _report(world, _contract_engagement(world, contract))
-    assert _read(world).count == 1
+def _fee_card(world: World, contract: Contract) -> RateCard:
+    card = RateCard(
+        contract_id=contract.id,
+        valid_from=world.period_start - dt.timedelta(days=62),
+        type="fixed_recurring",
+        amount=Decimal("1000.00"),
+        unit="month",
+        delivery_period="monthly",
+    )
+    world.session.add(card)
+    world.session.flush()
+    return card
+
+
+def _billed_on(world: World, card: RateCard) -> None:
+    """An issued client invoice over the billing month, with no deal, whose one line is priced
+    on `card`."""
     invoice = world.client_invoice(period_covered=True)
     invoice.deal_id = None
-    card = world.session.scalars(select(RateCard).where(RateCard.contract_id == contract.id)).one()
     world.session.add(
         InvoiceLine(
             invoice_id=invoice.id,
             line_number=1,
             description="Consulenza",
             quantity=Decimal("1"),
-            unit_price=Decimal("600.00"),
-            total_price=Decimal("600.00"),
+            unit_price=card.amount,
+            total_price=card.amount,
             vat_rate=Decimal("22.00"),
             rate_card_id=card.id,
             period_start=world.period_start,
         )
     )
     world.session.flush()
+
+
+def test_a_daily_rate_line_on_the_contract_takes_a_contract_only_month_out(world: World) -> None:
+    """A space with no work days bills the client with the contract's own cards: an invoice line
+    on its daily rate, over the month, is the invoice the month is billed on."""
+    contract = _contract(world, daily="600.00")
+    _report(world, _contract_engagement(world, contract))
+    assert _read(world).count == 1
+    card = world.session.scalars(select(RateCard).where(RateCard.contract_id == contract.id)).one()
+    _billed_on(world, card)
+    assert _read(world).count == 0
+
+
+def test_a_fee_invoice_leaves_the_days_of_a_contract_priced_by_the_day(world: World) -> None:
+    """The client pays the month's days on the daily rate and a fee on top: the fee's invoice
+    does not bill the days."""
+    contract = _contract(world, daily="600.00")
+    _report(world, _contract_engagement(world, contract))
+    _billed_on(world, _fee_card(world, contract))
+    assert _read(world).count == 1
+
+
+def test_a_fee_invoice_bills_the_month_of_a_contract_priced_by_fees_alone(world: World) -> None:
+    contract = _contract(world, daily=None)
+    _report(world, _contract_engagement(world, contract))
+    _billed_on(world, _fee_card(world, contract))
     assert _read(world).count == 0
 
 

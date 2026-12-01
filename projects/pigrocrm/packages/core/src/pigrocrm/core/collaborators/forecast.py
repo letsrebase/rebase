@@ -25,12 +25,12 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from sqlalchemy import and_, exists, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 from sqlalchemy.sql import ColumnElement
 
 from pigrocrm.core.collaborators import payments
 from pigrocrm.core.collaborators.models import PAYMENT_DAYS_LIMIT, Engagement
-from pigrocrm.core.contracts.models import Contract, RateCard
+from pigrocrm.core.contracts.models import RATE_CARD_DAY_HOUR_TYPES, Contract, RateCard
 from pigrocrm.core.db import today_local
 from pigrocrm.core.db.clock import month_bounds
 from pigrocrm.core.due_items.models import DueItem
@@ -298,10 +298,13 @@ def period_invoice_conditions(
     period, it was issued in the month after the period ends). The one pairing rule, read by the
     forecasts above and by `invoicing.reports_to_invoice`.
 
-    `contract_rate_lines` also takes a line priced on one of the contract's rate cards (a fee
-    billed with «Fattura il canone») as billing the contract: what a space that bills the client
-    with no work days has, which the Home's reports to invoice must see (REB-1181). The payment
-    forecasts keep the days alone, the rule they were measured on."""
+    `contract_rate_lines` also takes a line priced on one of the contract's rate cards as billing
+    the contract: what a space that bills the client with no work days has, which the Home's
+    reports to invoice must see (REB-1181). When a daily or hourly card is in force over the
+    period, the client pays that period by the day or the hour, so only a line on such a card
+    bills it and a fee invoice of the same month («Fattura il canone») leaves the days to invoice;
+    a contract priced by fees alone is billed by its fee line. The payment forecasts keep the
+    days alone, the rule they were measured on."""
     served = []
     if engagement.deal_id is not None:
         served.append(Invoice.deal_id == engagement.deal_id)
@@ -319,11 +322,19 @@ def period_invoice_conditions(
             )
         )
         if contract_rate_lines:
+            priced_by_time = exists().where(
+                RateCard.contract_id == engagement.contract_id,
+                RateCard.type.in_(RATE_CARD_DAY_HOUR_TYPES),
+                RateCard.valid_from <= period_end,
+                or_(RateCard.valid_to.is_(None), RateCard.valid_to >= period_start),
+            )
+            billed_card = aliased(RateCard)
             served.append(
                 exists().where(
-                    RateCard.contract_id == engagement.contract_id,
-                    InvoiceLine.rate_card_id == RateCard.id,
+                    billed_card.contract_id == engagement.contract_id,
+                    InvoiceLine.rate_card_id == billed_card.id,
                     own_line,
+                    or_(billed_card.type.in_(RATE_CARD_DAY_HOUR_TYPES), ~priced_by_time),
                 )
             )
     # An invoice with no accrual period belongs to the period that ended last before it was
