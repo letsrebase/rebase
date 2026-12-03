@@ -1,9 +1,11 @@
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { Receipt } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { EntityDetailLayout } from '@/components/EntityDetailLayout'
 import { EntityTask } from '@/features/tasks/EntityTask'
 import { QueryErrorBanner } from '@/components/QueryErrorBanner'
 import { StatusPill } from '@/components/StatusPill'
+import { LoadingState } from '@/components/LoadingState'
 import { Loader } from '@rebase/ui/loader'
 import { ConsumedProformaNotice } from '@/features/invoices/ConsumedProformaNotice'
 import { InvoiceActions } from '@/features/invoices/InvoiceActions'
@@ -12,6 +14,7 @@ import { InvoiceLinesEditor } from '@/features/invoices/InvoiceLinesEditor'
 import { PurchaseOrderEditor } from '@/features/invoices/PurchaseOrderEditor'
 import { InvoicePdfPreview } from '@/features/invoices/InvoicePdfPreview'
 import { InvoiceStateBadge } from '@/features/invoices/InvoiceStateBadge'
+import { isEditableDocument, type UnsavedPart } from '@/features/invoices/editable'
 import {
   formatDate,
   formatInvoiceHeading,
@@ -24,6 +27,7 @@ import {
   PAYMENT_STATE_TONE,
   useInvoice,
   useInvoiceLines,
+  type InvoicePreviewBody,
   type PaymentStatus,
 } from '@/features/invoices/queries'
 import { isZero } from '@/features/cash/schedule/labels'
@@ -42,6 +46,30 @@ export function InvoiceDetail() {
   const lines = useInvoiceLines(invoiceId)
   const legal_entity = useLegalEntity()
   const issuedFrom = legal_entity.several ? legal_entity.byId(invoice.data?.legal_entity_id)?.name : undefined
+  // What the three editors hold and have not saved (REB-1188): the live preview renders
+  // it, and «Emetti» waits for it to be saved. Each editor reports its own share, tagged
+  // with the invoice it belongs to, so a share left by the previous invoice is ignored.
+  const [unsavedParts, setUnsavedParts] = useState<Record<'header' | 'order' | 'lines', UnsavedPart | undefined>>({
+    header: undefined,
+    order: undefined,
+    lines: undefined,
+  })
+  // Stable callbacks: each editor reports from an effect that depends on its callback.
+  const report = useMemo(
+    () => ({
+      header: (part: UnsavedPart) => setUnsavedParts((parts) => ({ ...parts, header: part })),
+      order: (part: UnsavedPart) => setUnsavedParts((parts) => ({ ...parts, order: part })),
+      lines: (part: UnsavedPart) => setUnsavedParts((parts) => ({ ...parts, lines: part })),
+    }),
+    [],
+  )
+  const unsaved = useMemo(() => {
+    const body: InvoicePreviewBody = {}
+    for (const part of Object.values(unsavedParts)) {
+      if (part?.invoiceId === invoiceId) Object.assign(body, part.body)
+    }
+    return body
+  }, [unsavedParts, invoiceId])
   if (invoice.isLoading) {
     return (
       <p className="flex items-center gap-2 p-8">
@@ -65,9 +93,7 @@ export function InvoiceDetail() {
   // be saved. A proforma stays editable until it is consumed. The role is the other
   // half (REB-294): a readonly person sees the same stated rows an issued invoice
   // already renders.
-  const readOnly =
-    !canEditInvoice ||
-    !(row.status === 'draft' || (row.type === 'proforma' && row.status !== 'consumed'))
+  const readOnly = !canEditInvoice || !isEditableDocument(row)
   // Only a fattura has money to collect: a proforma reads as a dash in the list for the
   // same reason (`columns.tsx`), and a second pill here would claim a state it has not.
   const payment = row.type === 'invoice' ? (row.payment_status as PaymentStatus) : null
@@ -104,6 +130,7 @@ export function InvoiceDetail() {
                 invalidated. */}
             <InvoiceActions
               invoice={row}
+              unsaved={!readOnly && Object.keys(unsaved).length > 0}
               onDeleted={() => void navigate({ to: '/app/invoices' })}
               // From a proforma the numbered row is a new one and this page has just
               // become a consumed proforma with nothing to do on it, so go where the
@@ -123,8 +150,12 @@ export function InvoiceDetail() {
             {/* key on all three editors (REB-694): each seeds its draft once, and the
                 route component stays mounted when only `invoiceId` changes, so without
                 it (the two siblings get distinct keys, React refuses a shared one) the next invoice would show, and could save, this one's draft. */}
-            {readOnly ? null : <InvoiceHeaderEditor key={`header-${row.id}`} invoice={row} />}
-            {readOnly ? null : <PurchaseOrderEditor key={`order-${row.id}`} invoice={row} />}
+            {readOnly ? null : (
+              <InvoiceHeaderEditor key={`header-${row.id}`} invoice={row} onUnsavedChange={report.header} />
+            )}
+            {readOnly ? null : (
+              <PurchaseOrderEditor key={`order-${row.id}`} invoice={row} onUnsavedChange={report.order} />
+            )}
 
             <dl className="grid max-w-lg grid-cols-2 gap-2 text-sm">
               {readOnly ? (
@@ -194,14 +225,26 @@ export function InvoiceDetail() {
               <h2 className="text-sm font-medium">Righe</h2>
               {lines.isError ? (
                 <QueryErrorBanner error={lines.error} />
+              ) : lines.data === undefined ? (
+                // The editor seeds its rows once, on mount: mounted before the lines arrive
+                // it starts empty, and «Salva righe» would then replace them with nothing.
+                <LoadingState label="Caricamento delle righe…" />
               ) : (
-                <InvoiceLinesEditor key={row.id} invoice={row} lines={lines.data ?? []} readOnly={readOnly} />
+                <InvoiceLinesEditor
+                  key={row.id}
+                  invoice={row}
+                  lines={lines.data}
+                  readOnly={readOnly}
+                  onUnsavedChange={report.lines}
+                />
               )}
             </section>
 
             <EntityTask link={{ kind: 'invoice', id: invoiceId }} />
           </div>
-          <InvoicePdfPreview invoice={row} />
+          {/* Keyed like the editors (REB-694): the pane keeps its last render while the next
+              one is made, and that render must never be another invoice's document. */}
+          <InvoicePdfPreview key={row.id} invoice={row} unsaved={readOnly ? undefined : unsaved} />
         </div>
       }
     />

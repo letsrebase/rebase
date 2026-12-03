@@ -110,7 +110,19 @@ PERSON_FIELDS: tuple[ScoredField, ...] = (
     ScoredField("first_name", Person.first_name, WEIGHT_IDENTIFYING),
     *contact_fields(Person, ContactPoint.person_id),
 )
-DEAL_FIELDS: tuple[ScoredField, ...] = (ScoredField("name", Deal.name, WEIGHT_IDENTIFYING),)
+# The customer's name finds its deals (REB-1187), below the deal's own name so a deal named
+# with the term ranks above one found only by its customer.
+DEAL_FIELDS: tuple[ScoredField, ...] = (
+    ScoredField("name", Deal.name, WEIGHT_IDENTIFYING),
+    ScoredField(
+        "customer",
+        select(Organization.legal_name)
+        .where(Organization.id == Deal.customer_id)
+        .correlate_except(Organization)
+        .scalar_subquery(),
+        WEIGHT_EMAIL,
+    ),
+)
 DOCUMENT_FIELDS: tuple[ScoredField, ...] = (
     ScoredField("title", Document.title, WEIGHT_IDENTIFYING),
 )

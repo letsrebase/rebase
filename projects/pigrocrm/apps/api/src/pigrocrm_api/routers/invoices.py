@@ -28,6 +28,7 @@ from pigrocrm.core.invoices.schemas import (
     InvoiceLineRead,
     InvoiceListQuery,
     InvoicePage,
+    InvoicePreview,
     InvoiceRead,
     InvoiceStatus,
     InvoiceTransmitted,
@@ -465,6 +466,25 @@ def artifacts(
     artefact is returned rather than rewritten, a lost file is repaired with an
     identical version, and a divergence is a 409."""
     return _service(session, storage, settings).produce_artifacts(invoice_id, actor)
+
+
+@router.post(
+    "/{invoice_id}/preview",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}}},
+)
+def preview_pdf(
+    invoice_id: UUID,
+    data: InvoicePreview,
+    session: SessionDep,
+    storage: StorageDep,
+    settings: SettingsDep,
+    actor: ActorDep,
+) -> Response:
+    """The PDF of a draft or a proforma as the page has it, saved or not: a render, never a
+    write. Refused (409) once the document is issued or consumed, since it has its own PDF."""
+    pdf = _service(session, storage, settings).preview_pdf(invoice_id, data, actor)
+    return attachment_response(pdf, "application/pdf", "anteprima.pdf", disposition="inline")
 
 
 def _download(

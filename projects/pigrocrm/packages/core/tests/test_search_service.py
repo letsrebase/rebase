@@ -305,6 +305,37 @@ def test_a_deal_hit_carries_its_customer_as_the_subtitle(db_session: Session) ->
     assert group.hits[0].subtitle == customer.legal_name
 
 
+def test_a_customer_name_finds_its_deals_below_a_deal_named_with_the_term(
+    db_session: Session,
+) -> None:
+    """REB-1187: the customer is not part of the deal's name, so its name must find the deal.
+    A deal whose own name carries the term outranks one found only by its customer."""
+    ids = build_corpus(db_session, SMALL)
+    customer = Organization(legal_name="Zyxwvut Quokka Srl")
+    db_session.add(customer)
+    db_session.flush()
+    for name, owner in (
+        ("Sito vetrina", customer.id),
+        ("Zyxwvut Quokka restyling", ids.customer_ids[0]),
+    ):
+        db_session.add(
+            Deal(
+                name=name,
+                customer_id=owner,
+                pipeline_stage_id=ids.stage_open_id,
+                probability=50,
+                custom_fields={},
+            )
+        )
+    db_session.flush()
+
+    hits = _search(db_session, "zyxwvut quokka")["deal"].hits
+    assert [(h.label, h.field) for h in hits] == [
+        ("Zyxwvut Quokka restyling", "name"),
+        ("Sito vetrina", "customer"),
+    ]
+
+
 def test_a_document_hit_carries_its_type_as_the_subtitle(db_session: Session) -> None:
     ids = build_corpus(db_session, SMALL)
     db_session.add(

@@ -54,6 +54,7 @@ from pigrocrm.core.invoices.schemas import (
     InvoiceLineRead,
     InvoiceListQuery,
     InvoicePage,
+    InvoicePreview,
     InvoiceRead,
     InvoiceTransmitted,
     InvoiceUpdate,
@@ -249,6 +250,9 @@ class InvoiceService:
 
     def produce_artifacts(self, invoice_id: UUID, actor: Actor) -> list[InvoiceArtifact]:
         return self.artifacts.produce_artifacts(invoice_id, actor)
+
+    def preview_pdf(self, invoice_id: UUID, data: InvoicePreview, actor: Actor) -> bytes:
+        return self.artifacts.preview_pdf(invoice_id, data, actor)
 
     def download(
         self, invoice_id: UUID, kind: ArtifactKind, actor: Actor

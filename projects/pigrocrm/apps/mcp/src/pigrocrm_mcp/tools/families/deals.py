@@ -106,8 +106,8 @@ def register(mcp: MCPServer, context: McpContext, guard: Callable[..., Any]) -> 
         # `str`, not a Literal -- see `search_organizations`.
         dir: str = "asc",
     ) -> dict[str, Any]:
-        """Search deals by name (`name`), customer or pipeline stage. `sort`: `created_at`,
-        `updated_at`, `name`. `legal_entity_id` filters by company.
+        """Search deals by name or customer name (`search`), customer or pipeline stage.
+        `sort`: `created_at`, `updated_at`, `name`. `legal_entity_id` filters by company.
         """
         return deals.search(
             context,

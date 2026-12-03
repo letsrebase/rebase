@@ -45,6 +45,12 @@ INVOICE_HEADER_TEMPLATE = ASSETS_DIR / "header-invoice.typ.template"
 # verbatim by the tests, so it is a constant rather than a string typed twice.
 PROFORMA_DECLARATION = "NON COSTITUISCE FATTURA"
 
+# A draft fattura's live preview (REB-1188): it has no number until `issue` consumes one,
+# so the number slot names the state, and the box beside it says the page is not a
+# document anyone may book. Never stored: only `preview_pdf` renders a draft.
+DRAFT_NUMBER = "Bozza"
+DRAFT_DECLARATION = "NON ANCORA EMESSA"
+
 # The line at the foot of a fiscal document's PDF: the PDF is a copy, the XML through the
 # SdI is the invoice. No rule asks for these words on a sale to a VAT payer; they keep a
 # customer from booking the PDF as the original (Lorenzo's call, 2026-12-01, REB-1186).
@@ -238,13 +244,18 @@ def _discount(line: InvoiceLineRead) -> str:
     return _EMPTY
 
 
-def build_scope(export: InvoiceForExport, *, reference: str | None) -> dict[str, Any]:
+def build_scope(
+    export: InvoiceForExport, *, reference: str | None, draft: bool = False
+) -> dict[str, Any]:
     """What the template can read.
 
     Built entirely from the snapshot and the stored totals. The live `legal_entities`
     and `fiscal_profile` are not consulted, which is what makes a re-render a year
     later produce the same bytes (criterion 6) rather than a document that quietly
     reflects whatever the configuration says today.
+
+    `draft` is a fattura not issued yet, rendered as a preview: no number, the draft
+    declaration in its place, and no courtesy-copy line, since nothing was transmitted.
     """
     snapshot = export.snapshot
     legal_entity = snapshot.legal_entity.model_dump(mode="json")
@@ -321,7 +332,11 @@ def build_scope(export: InvoiceForExport, *, reference: str | None) -> dict[str,
                 )
             ),
             "numero": (
-                reference if reference is not None else number_complete(export.year, export.number)
+                DRAFT_NUMBER
+                if draft
+                else reference
+                if reference is not None
+                else number_complete(export.year, export.number)
             ),
             "data": format_data(export.issue_date),
             "data_scadenza": (format_data(export.due_date) if export.due_date else _EMPTY),
@@ -357,8 +372,11 @@ def build_scope(export: InvoiceForExport, *, reference: str | None) -> dict[str,
             "mostra_netto": export.net_receivable != export.total,
             "dichiarazione_bollo": stamp_duty_declaration,
             "dichiarazione_regime": _declaration_regime(export),
-            "dichiarazione_proforma": PROFORMA_DECLARATION if proforma else _EMPTY,
-            "dichiarazione_copia": _EMPTY if proforma else COURTESY_COPY_DECLARATION,
+            # The box beside the number: what the page is not.
+            "dichiarazione_documento": (
+                PROFORMA_DECLARATION if proforma else DRAFT_DECLARATION if draft else _EMPTY
+            ),
+            "dichiarazione_copia": _EMPTY if proforma or draft else COURTESY_COPY_DECLARATION,
         },
         "righe": [
             {
@@ -441,15 +459,17 @@ def render_invoice_pdf(
     reference: str | None,
     settings: Settings,
     media: Mapping[str, bytes] | None = None,
+    draft: bool = False,
 ) -> tuple[str, bytes]:
     """`(compiled_markdown, pdf_bytes)`.
 
-    `riferimento is None` renders a fiscal document; a reference string renders a
+    `reference is None` renders a fiscal document; a reference string renders a
     proforma, which is the same template with `PROFORMA_DECLARATION` in its body and no
-    TD code on its first line. The choice is made from the row's own data, never from a
-    caller's flag.
+    TD code on its first line. `draft` renders an invoice not issued yet, for the preview
+    alone (`DRAFT_DECLARATION`, no number). Callers pass both from the row's own type and
+    state, never from a choice of the person asking.
     """
-    scope = build_scope(export, reference=reference)
+    scope = build_scope(export, reference=reference, draft=draft)
     markdown = render_template(INVOICE_TEMPLATE.read_text(encoding="utf-8"), scope)
     # The identity in the header is the frozen snapshot's; the logo is the legal entity's
     # live one (REB-627, spec §1.8), the way `regenerate` re-reads a live profile: a logo

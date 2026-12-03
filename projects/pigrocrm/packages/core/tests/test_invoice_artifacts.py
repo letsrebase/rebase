@@ -605,3 +605,116 @@ def test_the_pdfs_own_bytes_stored_under_another_type_are_repaired_not_reused(
     repaired = service.produce_artifacts(invoice_id, ADMIN)[0]
     assert repaired.version_number == pdf.version_number + 2
     assert service.download(invoice_id, "pdf", ADMIN)[:2] == (rendered, "application/pdf")
+
+
+# --- the live preview of an editable document (REB-1188) --------------------------------
+
+
+def _pdf_words(data: bytes) -> str:
+    return _one_line(
+        subprocess.run(
+            ["pdftotext", "-layout", "-", "-"], input=data, capture_output=True, check=True
+        ).stdout.decode("utf-8", errors="replace")
+    )
+
+
+def test_a_draft_previews_its_unsaved_lines_and_stores_nothing(
+    service: InvoiceService, customer_id: UUID, db_session: Session
+) -> None:
+    from pigrocrm.core.invoices.pdf import DRAFT_DECLARATION, DRAFT_NUMBER
+    from pigrocrm.core.invoices.schemas import InvoicePreview
+
+    draft = service.create(
+        InvoiceCreate(
+            customer_id=customer_id,
+            memo="Consulenza",
+            lines=[InvoiceLineIn(description="Consulenza", unit_price=Decimal("1000.00"))],
+        ),
+        ADMIN,
+    )
+    documents = db_session.scalar(text("SELECT count(*) FROM documents"))
+    data = service.preview_pdf(
+        draft.id,
+        InvoicePreview(
+            lines=[
+                InvoiceLineIn(
+                    description="Revisione del codice",
+                    quantity=Decimal("2"),
+                    unit_price=Decimal("750.00"),
+                )
+            ]
+        ),
+        ADMIN,
+    )
+    words = _pdf_words(data)
+    assert "Revisione del codice" in words
+    assert "1.500,00 €" in words
+    assert DRAFT_NUMBER in words
+    assert DRAFT_DECLARATION in words
+
+    stored = service.get(draft.id, ADMIN)
+    assert stored.status == "draft"
+    assert stored.total == Decimal("1000.00")
+    assert stored.pdf_document_id is None
+    assert [line.description for line in service.lines(draft.id, ADMIN)] == ["Consulenza"]
+    assert db_session.scalar(text("SELECT count(*) FROM documents")) == documents
+
+
+def test_a_proforma_previews_the_date_it_was_moved_to_before_it_is_saved(
+    service: InvoiceService, customer_id: UUID
+) -> None:
+    from datetime import date
+
+    from pigrocrm.core.invoices.pdf import PROFORMA_DECLARATION
+    from pigrocrm.core.invoices.schemas import InvoicePreview
+
+    proforma = service.create(
+        InvoiceCreate(
+            customer_id=customer_id,
+            type="proforma",
+            issue_date=date(2025, 12, 31),
+            lines=[InvoiceLineIn(description="Consulenza", unit_price=Decimal("500.00"))],
+        ),
+        ADMIN,
+    )
+    words = _pdf_words(
+        service.preview_pdf(proforma.id, InvoicePreview(issue_date=date(2026, 1, 2)), ADMIN)
+    )
+    assert proforma.reference is not None and proforma.reference in words
+    assert PROFORMA_DECLARATION in words
+    assert re.search(r"€ 02/01/2026", words)
+    assert service.get(proforma.id, ADMIN).issue_date == date(2025, 12, 31)
+
+
+def test_the_preview_refuses_what_the_save_would_refuse(
+    service: InvoiceService, customer_id: UUID
+) -> None:
+    """The header goes through `update`'s own checks: a fattura's date is the emission's,
+    and a period has both ends."""
+    from datetime import date
+
+    from pigrocrm.core.invoices.schemas import InvoicePreview
+
+    draft = service.create(
+        InvoiceCreate(
+            customer_id=customer_id,
+            lines=[InvoiceLineIn(description="Consulenza", unit_price=Decimal("100.00"))],
+        ),
+        ADMIN,
+    )
+    with pytest.raises(ValidationFailed) as dated:
+        service.preview_pdf(draft.id, InvoicePreview(issue_date=date(2026, 1, 2)), ADMIN)
+    assert dated.value.details["field"] == "issue_date"
+    with pytest.raises(ValidationFailed) as half:
+        service.preview_pdf(draft.id, InvoicePreview(accrual_from=date(2026, 1, 1)), ADMIN)
+    assert half.value.details["field"] == "accrual_to"
+
+
+def test_an_issued_invoice_has_no_preview_only_its_stored_pdf(
+    service: InvoiceService, customer_id: UUID
+) -> None:
+    from pigrocrm.core.invoices.schemas import InvoicePreview
+
+    invoice_id = _issue(service, customer_id)
+    with pytest.raises(Conflict):
+        service.preview_pdf(invoice_id, InvoicePreview(), ADMIN)

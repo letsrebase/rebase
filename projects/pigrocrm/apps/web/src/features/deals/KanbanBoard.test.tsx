@@ -30,6 +30,15 @@ describe('KanbanBoard', () => {
     }
   })
 
+  it("shows the deal's customer under its name, only when it has one", () => {
+    const deals = [
+      { ...DEALS[0], customer_legal_name: 'ACME Srl' },
+      { ...DEALS[1], customer_legal_name: null },
+    ] as unknown as Deal[]
+    render(<KanbanBoard stages={STAGES} deals={deals} onMove={vi.fn()} onOpen={vi.fn()} />)
+    expect(screen.getAllByText('ACME Srl')).toHaveLength(1)
+  })
+
   it('places each deal in its own stage', () => {
     render(<KanbanBoard stages={STAGES} deals={DEALS} onMove={vi.fn()} onOpen={vi.fn()} />)
     expect(screen.getByText('Progetto A')).toBeInTheDocument()

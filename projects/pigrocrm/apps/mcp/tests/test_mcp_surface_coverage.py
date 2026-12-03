@@ -1015,6 +1015,9 @@ _BYTE: dict[Method, str] = {
     ("AccountantExportService", "download_part"): "l'MCP restituisce URL, mai byte",
     ("DocumentService", "download"): "l'MCP restituisce URL, mai byte",
     ("InvoiceService", "download"): "l'MCP restituisce URL, mai byte",
+    # REB-1188: the live preview is PDF bytes for the page's pane, of edits not saved yet;
+    # an agent writes a proforma and renders it with `render_proforma_pdf`.
+    ("InvoiceService", "preview_pdf"): "MCP returns URLs, never bytes",
     ("ContractRegisterService", "build_csv"): "l'MCP restituisce URL, mai byte",
     ("ContractRegisterService", "render_pdf"): "l'MCP restituisce URL, mai byte",
     ("TimeReportService", "build_xlsx"): "l'MCP restituisce URL, mai byte",

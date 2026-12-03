@@ -148,6 +148,11 @@ export const queryKeys = {
   // invalidating the prefix `invoicePdfs(id)` instead (`useInvoiceInvalidation`).
   invoicePdfs: (id: string) => ['invoice-pdf', id] as const,
   invoicePdf: (id: string, documentId: string) => ['invoice-pdf', id, documentId] as const,
+  // The live preview of an editable document (REB-1188), keyed by what the page sends: the
+  // prefix is invalidated with the invoice, since an empty body means "as stored" and the
+  // stored document is what a save just changed.
+  invoicePreviews: (id: string) => ['invoice-preview', id] as const,
+  invoicePreview: (id: string, body: unknown) => ['invoice-preview', id, body] as const,
   // Keyed by azienda since REB-615: a fiscal profile belongs to one.
   fiscalProfile: (legalEntityId: string) => ['fiscal-profile', legalEntityId] as const,
   // The space's own settings (`GET /api/settings/space`): the panel in Impostazioni reads

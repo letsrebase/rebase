@@ -1,18 +1,34 @@
 import { FileText } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { QueryErrorBanner } from '@/components/QueryErrorBanner'
+import { useDebounced } from '@/hooks/useDebounced'
 import { isMissingFile, toProblem } from '@/lib/api'
 import { useCan } from '@/lib/auth'
 import { LoadingState } from '@/components/LoadingState'
-import { useInvoicePdf, type Invoice } from './queries'
+import { isEditableDocument } from './editable'
+import {
+  useInvoicePdf,
+  useInvoicePreviewPdf,
+  type Invoice,
+  type InvoicePreviewBody,
+} from './queries'
+
+/** How long the typing has to pause before the pane renders again (REB-1188). */
+const LIVE_DELAY_MS = 500
+const NOTHING_UNSAVED: InvoicePreviewBody = {}
 
 /**
  * The document itself, beside its numbers (ORB-30).
  *
- * The bytes come through `useInvoicePdf`, the same authenticated path the «PDF» button
+ * While the document can still change (a draft, a proforma until it is consumed) the pane
+ * is live (REB-1188): it renders the PDF from what the page has on screen, saved or not,
+ * through `POST .../preview`, which stores nothing. Once it is issued or consumed the
+ * pane shows the stored PDF, the document of record.
+ *
+ * The bytes come through `fetchWithRefresh`, the same authenticated path the «PDF» button
  * downloads from: the API is the only place authorisation exists on either storage
  * backend (slice 2 §5), so an `<iframe src="/api/...">` would be wrong twice -- it could
- * not carry the tenant prefix and the refresh, and the route answers
+ * not carry the tenant prefix and the refresh, and the stored PDF's route answers
  * `Content-Disposition: attachment`, which a frame would turn into a download.
  *
  * The object URL is made here from the cached Blob and revoked when the frame leaves:
@@ -29,15 +45,26 @@ import { useInvoicePdf, type Invoice } from './queries'
  * version and answers 404 for one written before, so this check is the second line: a
  * Blob that is not `application/pdf` still gets no object URL, and the pane says so.
  */
-export function InvoicePdfPreview({ invoice }: { invoice: Invoice }) {
-  const pdf = useInvoicePdf(invoice)
-  const blob = pdf.data
+export function InvoicePdfPreview({
+  invoice,
+  unsaved,
+}: {
+  invoice: Invoice
+  /** What the editors hold and have not saved; absent or empty is the document as stored. */
+  unsaved?: InvoicePreviewBody
+}) {
+  return isEditableDocument(invoice) ? (
+    <LivePane invoice={invoice} unsaved={unsaved ?? NOTHING_UNSAVED} />
+  ) : (
+    <StoredPane invoice={invoice} />
+  )
+}
 
-  const empty = invoice.pdf_document_id === null
+function Pane({ busy, children }: { busy: boolean; children: ReactNode }) {
   return (
     <aside
       aria-label="Anteprima PDF"
-      aria-busy={!empty && pdf.isPending}
+      aria-busy={busy}
       // Sticky in its grid column from `xl`, as tall as the viewport minus the page
       // header (PageHeader, its tabs: 10.25rem today). The panel's own 12px top margin
       // went with REB-328, and the scrollport is the whole window now, so the offset
@@ -45,6 +72,61 @@ export function InvoicePdfPreview({ invoice }: { invoice: Invoice }) {
       // keeps a sticky item from being stretched to the row.
       className="bg-muted/40 flex min-h-[32rem] flex-col overflow-hidden border xl:sticky xl:top-6 xl:h-[calc(100vh-10.25rem)] xl:self-start"
     >
+      {children}
+    </aside>
+  )
+}
+
+/**
+ * The live pane. The previous render stays in the frame while the next one is made, and
+ * a body the server refuses (a half period, a price that is not a number) keeps it too,
+ * with the reason above it: the pane never goes blank because of a keystroke.
+ */
+function LivePane({ invoice, unsaved }: { invoice: Invoice; unsaved: InvoicePreviewBody }) {
+  const body = useDebounced(unsaved, LIVE_DELAY_MS)
+  const preview = useInvoicePreviewPdf(invoice.id, body)
+  // `keepPreviousData` covers a render in flight, not a refused one: an errored query has
+  // no data. The last render that came back is kept here, updated during render (React's
+  // own pattern for state derived from a changing input), so the frame outlives a refusal.
+  const [lastRender, setLastRender] = useState<Blob | undefined>(undefined)
+  if (preview.data !== undefined && preview.data !== lastRender) setLastRender(preview.data)
+  const blob = preview.data ?? lastRender
+  const proforma = invoice.type === 'proforma'
+  return (
+    <Pane busy={preview.isFetching}>
+      <div className="text-muted-foreground flex items-start justify-between gap-3 border-b px-3 py-2 text-xs">
+        <p>
+          {proforma
+            ? 'Anteprima della proforma: segue quello che scrivi, anche prima di salvare. Il PDF da inviare si genera con «Genera PDF proforma».'
+            : 'Anteprima della bozza: segue quello che scrivi, anche prima di salvare. Il numero e il PDF definitivo arrivano con «Emetti».'}
+        </p>
+        {preview.isFetching ? (
+          <span role="status" className="shrink-0">
+            Aggiornamento…
+          </span>
+        ) : null}
+      </div>
+      {preview.isError ? (
+        <p role="alert" className="text-destructive border-b px-3 py-2 text-xs">
+          Anteprima non aggiornata: {toProblem(preview.error).detail}
+        </p>
+      ) : null}
+      {blob && isPdf(blob) ? (
+        <PdfFrame blob={blob} title={`Anteprima PDF ${proforma ? 'proforma' : 'bozza'}`} />
+      ) : preview.isError ? null : (
+        <LoadingState label="Preparazione dell’anteprima…" className="m-4" />
+      )}
+    </Pane>
+  )
+}
+
+function StoredPane({ invoice }: { invoice: Invoice }) {
+  const pdf = useInvoicePdf(invoice)
+  const blob = pdf.data
+
+  const empty = invoice.pdf_document_id === null
+  return (
+    <Pane busy={!empty && pdf.isPending}>
       {empty ? (
         <Empty invoice={invoice} />
       ) : pdf.isError ? (
@@ -62,7 +144,7 @@ export function InvoicePdfPreview({ invoice }: { invoice: Invoice }) {
       ) : (
         <PdfFrame blob={blob} title={`Anteprima PDF ${invoice.type === 'proforma' ? 'proforma' : 'fattura'}`} />
       )}
-    </aside>
+    </Pane>
   )
 }
 
@@ -86,27 +168,23 @@ function PdfFrame({ blob, title }: { blob: Blob; title: string }) {
 }
 
 /**
- * No PDF is not an error, and each case names the button that changes it -- only when
- * such a button exists. A draft gets its PDF at emission; a proforma from «Genera PDF
- * proforma»; an imported invoice has no rendering of ours and never will (the system
- * that issued it holds the original); anything else from «Rigenera documenti». Both
- * buttons are `produce_invoice_artifacts` on the bar, so a role without it is told the
- * button exists and is not theirs, as `InvoiceActions` says it.
+ * No stored PDF on a document that can no longer change. A draft and a live proforma never
+ * get here: their pane is the live one. A consumed proforma whose PDF was never generated
+ * has nothing to show and no button left; an imported invoice has no rendering of ours and
+ * never will (the system that issued it holds the original); an issued one of ours gets it
+ * from «Rigenera documenti», which is `produce_invoice_artifacts` on the bar, so a role
+ * without it is told the button exists and is not theirs, as `InvoiceActions` says it.
  */
 function Empty({ invoice }: { invoice: Invoice }) {
   const mayProduce = useCan('produce_invoice_artifacts')
   const text =
     invoice.type === 'proforma'
-      ? mayProduce
-        ? 'Il PDF della proforma non è ancora stato generato: «Genera PDF proforma» lo produce.'
-        : 'Il PDF della proforma non è ancora stato generato: si produce con «Genera PDF proforma», che il tuo ruolo non può usare.'
-      : invoice.status === 'draft'
-        ? 'Il PDF si genera all’emissione. Fino ad allora la bozza è solo numeri.'
-        : invoice.imported_from != null
-          ? 'Fattura importata: il PDF originale non è archiviato qui.'
-          : mayProduce
-            ? 'Nessun PDF archiviato per questo documento. «Rigenera documenti» lo produce.'
-            : 'Nessun PDF archiviato per questo documento. Si produce con «Rigenera documenti», che il tuo ruolo non può usare.'
+      ? 'Nessun PDF archiviato per questa proforma.'
+      : invoice.imported_from != null
+        ? 'Fattura importata: il PDF originale non è archiviato qui.'
+        : mayProduce
+          ? 'Nessun PDF archiviato per questo documento. «Rigenera documenti» lo produce.'
+          : 'Nessun PDF archiviato per questo documento. Si produce con «Rigenera documenti», che il tuo ruolo non può usare.'
   return <Notice text={text} />
 }
 
@@ -117,9 +195,8 @@ function Empty({ invoice }: { invoice: Invoice }) {
  * it in Italian instead (REB-168), in the same voice as `Empty`, and names «Rigenera
  * documents» only where it is on the page: an issued invoice of ours, since that button
  * repairs a lost file with identical bytes, and only to a role that has it (REB-294
- * hides it from a readonly one, and `InvoiceActions` words it the same way). A
- * proforma's «Genera PDF proforma» is not shown while the row carries an id, and an
- * imported invoice has no rendering of ours.
+ * hides it from a readonly one, and `InvoiceActions` words it the same way). A consumed
+ * proforma has no button left, and an imported invoice has no rendering of ours.
  */
 function Missing({ invoice }: { invoice: Invoice }) {
   const regenerate = useRegenerateHint(invoice)
@@ -158,7 +235,7 @@ function NotPdf({ invoice }: { invoice: Invoice }) {
 /**
  * Whether «Rigenera documenti» is the way out of a missing or wrong file: `press` when
  * it is on this person's bar, `role` when it would be but their role hides it, `null`
- * when it is on nobody's bar (a proforma, a draft, an imported fattura).
+ * when it is on nobody's bar (a proforma, an imported fattura).
  */
 function useRegenerateHint(invoice: Invoice): 'press' | 'role' | null {
   const mayProduce = useCan('produce_invoice_artifacts')

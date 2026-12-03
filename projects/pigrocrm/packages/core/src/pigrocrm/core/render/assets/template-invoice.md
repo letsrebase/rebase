@@ -14,9 +14,9 @@
       #text(size: 9pt, fill: muted)[{{fattura.etichetta}}]
       #v(1pt)
       #text(size: 18pt, weight: "semibold")[{{fattura.numero}}]
-      {{#if fattura.dichiarazione_proforma}}
+      {{#if fattura.dichiarazione_documento}}
       #v(4pt)
-      #box(stroke: 0.75pt + ink, inset: (x: 5pt, y: 3pt), radius: 2pt)[#text(size: 7pt, weight: "semibold", tracking: 0.04em)[{{fattura.dichiarazione_proforma}}]]
+      #box(stroke: 0.75pt + ink, inset: (x: 5pt, y: 3pt), radius: 2pt)[#text(size: 7pt, weight: "semibold", tracking: 0.04em)[{{fattura.dichiarazione_documento}}]]
       {{/if}}
     ]
   ],

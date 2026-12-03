@@ -21,8 +21,24 @@ vi.mock('@/components/EntityDetailLayout', () => ({
   EntityDetailLayout: ({ overview }: { overview: React.ReactNode }) => <div>{overview}</div>,
 }))
 vi.mock('@/features/tasks/EntityTask', () => ({ EntityTask: () => null }))
-vi.mock('@/features/invoices/InvoiceActions', () => ({ InvoiceActions: () => null }))
-vi.mock('@/features/invoices/InvoicePdfPreview', () => ({ InvoicePdfPreview: () => null }))
+// The props the page hands the bar and the pane: what the live preview renders and what
+// holds «Emetti» back (REB-1188). Recorded, not drawn.
+const seen = vi.hoisted(() => ({
+  unsaved: [] as unknown[],
+  blocked: [] as unknown[],
+}))
+vi.mock('@/features/invoices/InvoiceActions', () => ({
+  InvoiceActions: ({ unsaved }: { unsaved?: boolean }) => {
+    seen.blocked.push(unsaved)
+    return null
+  },
+}))
+vi.mock('@/features/invoices/InvoicePdfPreview', () => ({
+  InvoicePdfPreview: ({ unsaved }: { unsaved?: unknown }) => {
+    seen.unsaved.push(unsaved)
+    return null
+  },
+}))
 vi.mock('@/features/invoices/InvoiceStateBadge', () => ({ InvoiceStateBadge: () => null }))
 vi.mock('@/features/invoices/PurchaseOrderEditor', () => ({ PurchaseOrderEditor: () => null }))
 
@@ -66,6 +82,8 @@ const INVOICES: Record<string, Invoice> = {
   'inv-1': draftInvoice('inv-1', '2026-11-01'),
   'inv-2': draftInvoice('inv-2', '2026-12-15'),
   'inv-3': { ...draftInvoice('inv-3', '2026-12-15'), stamp_duty: '2.00' } as Invoice,
+  // Its lines have not arrived yet: no entry in LINES below.
+  'inv-4': draftInvoice('inv-4', '2026-12-15'),
 }
 const LINES: Record<string, InvoiceLine[]> = {
   'inv-1': [line('l-1', 'Consulenza ottobre')],
@@ -120,6 +138,60 @@ describe('InvoiceDetail', () => {
     current = 'inv-3'
     view.rerender(tree())
     expect(screen.getByText('Bollo')).toBeInTheDocument()
+    current = 'inv-1'
+  })
+
+  it('hands the pane what is typed and not saved, and holds the bar back until it is', () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const tree = () => (
+      <QueryClientProvider client={client}>
+        <InvoiceDetail />
+      </QueryClientProvider>
+    )
+    current = 'inv-1'
+    const view = render(tree())
+    expect(seen.unsaved.at(-1)).toEqual({})
+    expect(seen.blocked.at(-1)).toBe(false)
+
+    fireEvent.change(screen.getByLabelText('Descrizione'), { target: { value: 'Revisione' } })
+    fireEvent.change(screen.getByLabelText('Scadenza'), { target: { value: '2027-01-01' } })
+    expect(seen.unsaved.at(-1)).toEqual({
+      due_date: '2027-01-01',
+      lines: [
+        {
+          description: 'Revisione',
+          quantity: '1.000000',
+          unit_of_measure: null,
+          unit_price: '100.000000',
+          discount_percentage: null,
+          discount_amount: null,
+        },
+      ],
+    })
+    expect(seen.blocked.at(-1)).toBe(true)
+
+    // An edit undone by hand is no edit: the description goes back to what is stored.
+    fireEvent.change(screen.getByLabelText('Descrizione'), { target: { value: 'Consulenza ottobre' } })
+    expect(seen.unsaved.at(-1)).toEqual({ due_date: '2027-01-01' })
+
+    // The next invoice starts from what it has stored, not from the last one's edits.
+    current = 'inv-2'
+    view.rerender(tree())
+    expect(seen.unsaved.at(-1)).toEqual({})
+    expect(seen.blocked.at(-1)).toBe(false)
+    current = 'inv-1'
+  })
+
+  it('waits for the lines before drawing their editor, so it never starts empty', () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    current = 'inv-4'
+    render(
+      <QueryClientProvider client={client}>
+        <InvoiceDetail />
+      </QueryClientProvider>,
+    )
+    expect(screen.getByText('Caricamento delle righe…')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Salva righe' })).toBeNull()
     current = 'inv-1'
   })
 })

@@ -7,10 +7,12 @@ two operations cannot disagree on what "today" is.
 
 from datetime import date
 from decimal import Decimal
+from typing import Any
 
 from pigrocrm.core.errors import Conflict, ImmutableField, ValidationFailed
 from pigrocrm.core.invoices.constants import ENTITY, ZERO
 from pigrocrm.core.invoices.models import Invoice
+from pigrocrm.core.invoices.purchase_order import ORDER_FIELDS, checked_order
 from pigrocrm.core.invoices.schemas import YEAR_MAX, YEAR_MIN, InvoiceImport
 from pigrocrm.core.labels import INVOICE_STATUS, label
 from pigrocrm.core.money import round_money
@@ -234,3 +236,46 @@ def check_declared_totals(data: InvoiceImport) -> None:
             f"la ritenuta dichiarata ({data.withholding_amount}) non e' tra zero e il totale",
             expected="una ritenuta tra zero e il totale",
         )
+
+
+def checked_header(invoice: Invoice, changes: dict[str, Any]) -> dict[str, Any]:
+    """The header changes of an editable document as they will be written, checked on the
+    merged row: what `update` stores and what a preview renders (REB-1188), so the two can
+    never disagree on which document is valid.
+
+    `issue_date` moves only on a proforma, and only to another date: a fattura's date is
+    the register's and `issue` assigns it (spec 6.2), and a proforma without a date would
+    put the render day back on its PDF (ORB-63). The period and the purchase order are
+    read with their stored halves, since completing one is a one-field change, and a
+    number cleared while the CIG stays is refused before anything is written (REB-693).
+    Returns `changes`, the order's fields replaced by the values that will be stored.
+    """
+    if "issue_date" in changes:
+        if invoice.type != "proforma":
+            raise ValidationFailed(
+                ENTITY,
+                "issue_date",
+                "la data di una fattura la assegna l'emissione, non una modifica",
+                expected="nessuna data su una bozza di fattura",
+            )
+        if changes["issue_date"] is None:
+            raise ValidationFailed(
+                ENTITY,
+                "issue_date",
+                "una proforma porta sempre una data: si sposta, non si toglie",
+                expected="una data",
+            )
+    if "accrual_from" in changes or "accrual_to" in changes:
+        check_accrual(
+            changes.get("accrual_from", invoice.accrual_from),
+            changes.get("accrual_to", invoice.accrual_to),
+        )
+    if any(key in changes for key in ORDER_FIELDS):
+        order = checked_order(
+            changes.get("purchase_order_number", invoice.purchase_order_number),
+            changes.get("purchase_order_date", invoice.purchase_order_date),
+            changes.get("purchase_order_tender_code", invoice.purchase_order_tender_code),
+            changes.get("purchase_order_project_code", invoice.purchase_order_project_code),
+        )
+        changes.update({key: value for key, value in order.columns().items() if key in changes})
+    return changes

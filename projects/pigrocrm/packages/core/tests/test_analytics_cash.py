@@ -7,7 +7,7 @@ from uuid import UUID
 
 import pytest
 from fakes.customer_fixtures import make_customer
-from frozen_clock import TODAY_IN_ITALY, freeze
+from frozen_clock import TODAY_IN_ITALY, freeze, freeze_today
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from tax_period import TODAY
@@ -165,8 +165,18 @@ def test_the_overview_keeps_the_estimate_from_everyone_but_an_admin_with_a_profi
     assert without.tax is None and without.actual_net is None
 
 
+@pytest.fixture
+def mid_june(monkeypatch: pytest.MonkeyPatch) -> date:
+    """The product's day pinned to 15 June of this year, before the invoice is issued: the
+    collection reading projects an invoice on its due date, and one issued in December falls
+    due in January, out of the year (REB-1189)."""
+    day = date(TODAY.year, 6, 15)
+    freeze_today(monkeypatch, day)
+    return day
+
+
 def test_the_estimate_follows_collected_and_projected_revenue(
-    db_session: Session, issued_invoice_line_id: UUID
+    db_session: Session, mid_june: date, issued_invoice_line_id: UUID
 ) -> None:
     from pigrocrm.core.fiscal.schemas import FiscalProfileUpsert
     from pigrocrm.core.fiscal.service import FiscalProfileService

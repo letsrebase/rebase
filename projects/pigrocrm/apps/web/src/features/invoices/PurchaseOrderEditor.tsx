@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from '@rebase/ui/sonner'
 import { QueryErrorBanner } from '@/components/QueryErrorBanner'
 import { Button } from '@rebase/ui/button'
@@ -11,7 +11,8 @@ import {
   validatePurchaseOrder,
   type PurchaseOrderDraft,
 } from './purchaseOrder'
-import { useUpdateInvoice, type Invoice } from './queries'
+import type { UnsavedPart } from './editable'
+import { useUpdateInvoice, type Invoice, type InvoicePreviewBody } from './queries'
 
 /**
  * The customer's purchase order on a document that is still editable (REB-693): the
@@ -24,7 +25,15 @@ import { useUpdateInvoice, type Invoice } from './queries'
  * (MCP, another tab) is shown and never erased by saving another field. The freeze is the server's: an issued invoice or a consumed proforma answers 409,
  * and the banner shows it as it comes.
  */
-export function PurchaseOrderEditor({ invoice }: { invoice: Invoice }) {
+export function PurchaseOrderEditor({
+  invoice,
+  onUnsavedChange,
+}: {
+  invoice: Invoice
+  /** The fields typed and not saved, as the save would send them, for the live preview
+   *  (REB-1188). */
+  onUnsavedChange?: (part: UnsavedPart) => void
+}) {
   const update = useUpdateInvoice(invoice.id)
   const [draft, setDraft] = useState<PurchaseOrderDraft>(() => purchaseOrderDraft(invoice))
   const [touched, setTouched] = useState<ReadonlySet<keyof PurchaseOrderDraft>>(new Set())
@@ -34,7 +43,6 @@ export function PurchaseOrderEditor({ invoice }: { invoice: Invoice }) {
   }, [touched])
   const [error, setError] = useState<string | undefined>(undefined)
   const [problem, setProblem] = useState<ProblemDetail | null>(null)
-
   // The stored order moved (a refetch after a change made elsewhere): every field the
   // person has not edited follows it, the ones they typed in keep their text.
   const { purchase_order_number, purchase_order_date, purchase_order_tender_code, purchase_order_project_code } = invoice
@@ -48,6 +56,27 @@ export function PurchaseOrderEditor({ invoice }: { invoice: Invoice }) {
       return next
     })
   }, [purchase_order_number, purchase_order_date, purchase_order_tender_code, purchase_order_project_code])
+
+  // The fields the save would send, as it sends them, where they differ from the stored
+  // order: an edit undone by hand is no edit, and a save brings the stored order level.
+  const unsaved = useMemo(() => {
+    const stored: Record<string, string | null> = {
+      purchase_order_number: purchase_order_number ?? null,
+      purchase_order_date: purchase_order_date ?? null,
+      purchase_order_tender_code: purchase_order_tender_code ?? null,
+      purchase_order_project_code: purchase_order_project_code ?? null,
+    }
+    return Object.fromEntries(
+      Object.entries(purchaseOrderChanges(draft, touched)).filter(
+        ([field, value]) => value !== (stored[field] ?? null),
+      ),
+    ) as InvoicePreviewBody
+  }, [draft, touched, purchase_order_number, purchase_order_date, purchase_order_tender_code, purchase_order_project_code])
+  useEffect(() => {
+    onUnsavedChange?.({ invoiceId: invoice.id, body: unsaved })
+    // Gone from the page (another invoice, an emission): nothing of it is unsaved any more.
+    return () => onUnsavedChange?.({ invoiceId: invoice.id, body: {} })
+  }, [onUnsavedChange, invoice.id, unsaved])
 
   function set(field: keyof PurchaseOrderDraft, value: string) {
     setDraft((current) => ({ ...current, [field]: value }))

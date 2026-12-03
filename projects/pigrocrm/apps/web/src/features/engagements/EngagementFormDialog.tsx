@@ -1,4 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
+import { dealLabel } from '@/features/deals/label'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { QueryErrorBanner } from '@/components/QueryErrorBanner'
 import { Button } from '@rebase/ui/button'
@@ -324,7 +325,7 @@ function DealSelect({
         <SelectItem value={NONE}>Nessun deal</SelectItem>
         {deals.data?.items.map((deal) => (
           <SelectItem key={deal.id} value={deal.id}>
-            {deal.name}
+            {dealLabel(deal)}
           </SelectItem>
         ))}
       </SelectContent>
