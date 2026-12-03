@@ -19,9 +19,10 @@ import { loginAsAdmin, rowAction, seedDealWithRate } from './helpers'
 
 // The exact strings `features/time/week.ts` builds its `aria-label`s from -- same
 // formatter, same options -- so a cell is addressed by the label it actually carries
-// ("Progetto E2E 1756..., lunedì 24 agosto") rather than by a loose substring. The
-// brief matched `/Progetto E2E, lun/i` with `.first()`; with the timestamped names this
-// suite gives its fixtures (`crm.spec.ts`'s own `ACME ${Date.now()}` convention), an
+// ("Progetto E2E 1756... · Progetto E2E 1756... SRL, lunedì 24 agosto") rather than by a
+// loose substring. The brief matched `/Progetto E2E, lun/i` with `.first()`; with the
+// timestamped names this suite gives its fixtures (`crm.spec.ts`'s own
+// `ACME ${Date.now()}` convention), an
 // exact label is both available and unambiguous, and `.first()` -- which silently picks
 // a row when the locator matches several -- is not needed at all.
 const DAY_LONG = new Intl.DateTimeFormat('it-IT', {
@@ -89,6 +90,9 @@ test.describe('time tracking', () => {
     // own docstring: the fixture's cookie jar is a separate one and every call here
     // would come back 401.
     const { dealId } = await seedDealWithRate(page.request, { name, rate: '80.000000' })
+    // How the grid and the rates name the deal: with its customer, which `seedDealWithRate`
+    // calls `${name} SRL` (REB-1187).
+    const label = `${name} · ${name} SRL`
 
     // Both days this test writes into have to be real, writable days, and in the *same*
     // calendar month. Writable: the API refuses a day after today (`422 data futura`),
@@ -140,7 +144,7 @@ test.describe('time tracking', () => {
     }
 
     const cellOf = (day: Date) =>
-      page.getByLabel(`${name}, ${DAY_LONG.format(day)}`, { exact: true })
+      page.getByLabel(`${label}, ${DAY_LONG.format(day)}`, { exact: true })
 
     // 1. The weekly grid writes an hour, in the shape an Italian keyboard produces.
     await openTheWeek()
@@ -181,7 +185,7 @@ test.describe('time tracking', () => {
     // 3. Raising the deal rate must not move the hour already written (criterion 2,
     //    first half): the rate is copied onto the row when the row is created.
     await page.goto('/app/settings/rates')
-    const fieldRate = page.getByLabel(`Tariffa oraria del deal ${name}`)
+    const fieldRate = page.getByLabel(`Tariffa oraria del deal ${label}`)
     const lineRate = page.getByRole('row').filter({ has: fieldRate })
     await fieldRate.fill('150')
     // Scoped to the row: this screen renders one «Salva» per person and one per deal,
