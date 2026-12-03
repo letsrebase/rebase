@@ -257,6 +257,21 @@ def test_name_over_the_column_width_is_rejected_on_update() -> None:
 # --- Carried-over item 2: escape_like on search ---------------------------------
 
 
+def test_search_finds_a_deal_by_its_customers_legal_name(
+    db_session: Session, customer_id, stages
+) -> None:
+    """REB-1187: the customer is not part of the deal's name, so its name finds the deal."""
+    other = (
+        OrganizationService(db_session).create(OrganizationCreate(legal_name="Beta Snc"), ADMIN).id
+    )
+    service = DealService(db_session)
+    service.create(DealCreate(name="Sito vetrina", customer_id=customer_id), ADMIN)
+    service.create(DealCreate(name="App interna", customer_id=other), ADMIN)
+
+    result = service.list(DealListQuery(search="acme"), ADMIN)
+    assert [d.name for d in result.items] == ["Sito vetrina"]
+
+
 def test_search_treats_underscore_as_a_literal_character_not_a_wildcard(
     db_session: Session, customer_id, stages
 ) -> None:

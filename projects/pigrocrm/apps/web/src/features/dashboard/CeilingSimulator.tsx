@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { dealLabel } from '@/features/deals/label'
 import { RadioGroup } from 'radix-ui'
 import { QueryErrorBanner } from '@/components/QueryErrorBanner'
 import { useDeals, useStages, type Deal } from '@/features/deals/queries'
@@ -85,8 +86,7 @@ function DealPicker({
         <SelectContent>
           {candidates.map((deal) => (
             <SelectItem key={deal.id} value={deal.id} disabled={!hasEstimate(deal)}>
-              {deal.name}
-              {deal.customer_legal_name ? ` · ${deal.customer_legal_name}` : ''}
+              {dealLabel(deal)}
               {hasEstimate(deal) ? '' : ' (senza valore)'}
             </SelectItem>
           ))}

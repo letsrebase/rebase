@@ -1,4 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
+import { dealLabel } from '@/features/deals/label'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from '@rebase/ui/sonner'
@@ -203,7 +204,7 @@ function DealPicker({
           <SelectItem value={NO_DEAL}>Nessun deal</SelectItem>
           {deals.data?.items.map((deal) => (
             <SelectItem key={deal.id} value={deal.id}>
-              {deal.name}
+              {dealLabel(deal)}
             </SelectItem>
           ))}
         </SelectContent>

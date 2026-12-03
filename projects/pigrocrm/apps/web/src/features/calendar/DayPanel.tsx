@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { dealLabel } from '@/features/deals/label'
 import { toast } from '@rebase/ui/sonner'
 import { Link } from '@tanstack/react-router'
 import { Button } from '@rebase/ui/button'
@@ -215,7 +216,7 @@ function LogHours({
             <SelectContent>
               {(deals.data?.items ?? []).map((deal) => (
                 <SelectItem key={deal.id} value={deal.id}>
-                  {deal.name}
+                  {dealLabel(deal)}
                 </SelectItem>
               ))}
             </SelectContent>

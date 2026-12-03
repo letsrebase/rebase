@@ -224,7 +224,7 @@ describe('NewProformaButton', () => {
     // full list in the browser: `DealListQuery` has `customer_id`, and the repository
     // is the only thing that can see a deal this page never fetched.
     await userEvent.click(screen.getByLabelText(/^Deal/))
-    await userEvent.click(await screen.findByRole('option', { name: 'App interna' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'App interna · ACME Srl' }))
     expect(api.GET).toHaveBeenCalledWith(
       '/api/deals',
       expect.objectContaining({
@@ -398,7 +398,7 @@ describe('NewProformaButton, opened from a record that already answers the quest
     // The combination the customer's Fatture tab ships: the customer is settled, the
     // deal is not, and the list is still the server-filtered one.
     await userEvent.click(await screen.findByLabelText(/^Deal/))
-    await userEvent.click(await screen.findByRole('option', { name: 'App interna' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'App interna · ACME Srl' }))
     expect(api.GET).toHaveBeenCalledWith(
       '/api/deals',
       expect.objectContaining({
@@ -513,7 +513,7 @@ describe('«Emessa da» (REB-626)', () => {
     expect(await screen.findByText('humancraft')).toBeInTheDocument()
 
     await userEvent.click(screen.getByLabelText(/^Deal/))
-    await userEvent.click(await screen.findByRole('option', { name: 'Sito vetrina' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Sito vetrina · ACME Srl' }))
     expect(await screen.findByText('rebase')).toBeInTheDocument()
   })
 

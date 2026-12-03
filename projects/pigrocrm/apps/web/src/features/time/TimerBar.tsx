@@ -1,4 +1,5 @@
 import { BadgeEuro, Pencil, Play, Square, Timer, X } from 'lucide-react'
+import { dealLabel } from '@/features/deals/label'
 import { useEffect, useState } from 'react'
 import { toast } from '@rebase/ui/sonner'
 import { Button } from '@rebase/ui/button'
@@ -220,7 +221,7 @@ export function TimerBar({
           <SelectItem value={NO_DEAL}>Nessun deal (scegli dopo)</SelectItem>
           {deals.map((deal) => (
             <SelectItem key={deal.id} value={deal.id}>
-              {deal.name}
+              {dealLabel(deal)}
             </SelectItem>
           ))}
         </SelectContent>

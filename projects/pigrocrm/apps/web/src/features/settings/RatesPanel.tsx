@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { dealLabel } from '@/features/deals/label'
 import { useMediaQuery } from '@rebase/ui/use-media-query'
 import { toast } from '@rebase/ui/sonner'
 import { QueryErrorBanner } from '@/components/QueryErrorBanner'
@@ -265,7 +266,7 @@ function DealRateRow({
   return (
     <RateRow
       phone={phone}
-      name={deal.name}
+      name={dealLabel(deal)}
       fields={[
         {
           label: 'Tariffa oraria (€/h)',
@@ -274,7 +275,7 @@ function DealRateRow({
               <Input
                 type="number"
                 step="0.000001"
-                aria-label={`Tariffa oraria del deal ${deal.name}`}
+                aria-label={`Tariffa oraria del deal ${dealLabel(deal)}`}
                 aria-invalid={fieldError?.field === 'hourly_rate'}
                 value={rate}
                 onChange={(event) => setRate(event.target.value)}
@@ -385,7 +386,7 @@ export function RatesPanel() {
               <SelectContent>
                 {withoutRate.map((deal) => (
                   <SelectItem key={deal.id} value={deal.id}>
-                    {deal.name}
+                    {dealLabel(deal)}
                   </SelectItem>
                 ))}
               </SelectContent>

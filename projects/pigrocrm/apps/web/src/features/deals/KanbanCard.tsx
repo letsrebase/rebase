@@ -49,6 +49,9 @@ export function KanbanCard({ deal, onOpen, canDrag, ownerName }: Props) {
     >
       <CardContent className="space-y-1 p-3">
         <p className="text-sm font-medium">{deal.name}</p>
+        {deal.customer_legal_name ? (
+          <p className="truncate text-xs text-muted-foreground">{deal.customer_legal_name}</p>
+        ) : null}
         <div className="flex justify-between text-xs text-muted-foreground">
           <span>{formatDealValue(deal)}</span>
           <span>{deal.probability}%</span>

@@ -3,7 +3,7 @@ from datetime import date
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Numeric, and_, case, delete, func, literal, select, true
+from sqlalchemy import ColumnElement, Numeric, and_, case, delete, func, literal, or_, select, true
 from sqlalchemy.orm import Session
 
 from pigrocrm.core.contracts.models import Contract
@@ -448,7 +448,19 @@ class DealRepository:
             # on ILIKE's default. Mirrors OrganizationRepository.list/PersonRepository.list
             # exactly.
             like = f"%{escape_like(query.search.lower())}%"
-            stmt = stmt.where(Deal.name.ilike(like, escape="\\"))
+            # The deal's own name or its customer's (REB-1187: the customer is not part of
+            # the name). `IN (subquery)`, not a join, so no row is duplicated and the
+            # sort/keyset below are untouched.
+            stmt = stmt.where(
+                or_(
+                    Deal.name.ilike(like, escape="\\"),
+                    Deal.customer_id.in_(
+                        select(Organization.id).where(
+                            Organization.legal_name.ilike(like, escape="\\")
+                        )
+                    ),
+                )
+            )
         if query.customer_id:
             stmt = stmt.where(Deal.customer_id == query.customer_id)
         if query.legal_entity_id:

@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight, Clock } from 'lucide-react'
+import { dealLabel } from '@/features/deals/label'
 import { useMemo, useState } from 'react'
 import { PageHeader } from '@/components/PageHeader'
 import { QueryErrorBanner } from '@/components/QueryErrorBanner'
@@ -47,7 +48,7 @@ export function TimePage() {
   )
   const deals = useDeals()
   const dealNames = useMemo(
-    () => new Map((deals.data?.items ?? []).map((deal) => [deal.id, deal.name])),
+    () => new Map((deals.data?.items ?? []).map((deal) => [deal.id, dealLabel(deal)])),
     [deals.data],
   )
 
