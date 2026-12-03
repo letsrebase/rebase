@@ -23,6 +23,7 @@ from pigrocrm.core.fields.validator import validate_custom_fields
 from pigrocrm.core.invoices.checks import (
     MUTABLE_AFTER_ISSUE,
     check_accrual,
+    checked_header,
     is_editable,
     require_editable,
 )
@@ -31,7 +32,7 @@ from pigrocrm.core.invoices.context import InvoiceContext
 from pigrocrm.core.invoices.lines import apply_totals, compute_lines, persist_lines
 from pigrocrm.core.invoices.models import Invoice
 from pigrocrm.core.invoices.naming import proforma_reference
-from pigrocrm.core.invoices.purchase_order import ORDER_FIELDS, checked_order
+from pigrocrm.core.invoices.purchase_order import checked_order
 from pigrocrm.core.invoices.schemas import (
     CURRENCY,
     SDI_DOCUMENT_TYPE,
@@ -45,7 +46,6 @@ from pigrocrm.core.labels import INVOICE_STATUS, label
 from pigrocrm.core.schemas import reject_cleared_columns, supplied_changes
 from pigrocrm.core.work_units.release import (
     DELETED_DRAFT_REASON,
-    count_days_billed_on,
     release_days_of_invoice,
 )
 
@@ -175,40 +175,7 @@ class InvoiceDrafting:
                 f"campo congelato su un documento in stato "
                 f"'{label(INVOICE_STATUS, invoice.status)}'",
             )
-        if "issue_date" in changes:
-            # Editable only on a proforma, and only ever to another date: a fattura's date
-            # is the register's and `issue` assigns it (spec 6.2), and a proforma without
-            # a date would put the render day back on its PDF (ORB-63).
-            if invoice.type != "proforma":
-                raise ValidationFailed(
-                    ENTITY,
-                    "issue_date",
-                    "la data di una fattura la assegna l'emissione, non una modifica",
-                    expected="nessuna data su una bozza di fattura",
-                )
-            if changes["issue_date"] is None:
-                raise ValidationFailed(
-                    ENTITY,
-                    "issue_date",
-                    "una proforma porta sempre una data: si sposta, non si toglie",
-                    expected="una data",
-                )
-        if "accrual_from" in changes or "accrual_to" in changes:
-            check_accrual(
-                changes.get("accrual_from", invoice.accrual_from),
-                changes.get("accrual_to", invoice.accrual_to),
-            )
-        if any(key in changes for key in ORDER_FIELDS):
-            # On the merged row, like the period: a CIG added to a document whose number is
-            # stored is one field, and a number cleared while the CIG stays is refused
-            # before anything is written (REB-693).
-            order = checked_order(
-                changes.get("purchase_order_number", invoice.purchase_order_number),
-                changes.get("purchase_order_date", invoice.purchase_order_date),
-                changes.get("purchase_order_tender_code", invoice.purchase_order_tender_code),
-                changes.get("purchase_order_project_code", invoice.purchase_order_project_code),
-            )
-            changes.update({key: value for key, value in order.columns().items() if key in changes})
+        checked_header(invoice, changes)
         if data.custom_fields is not None:
             changes["custom_fields"] = merge_custom(
                 ENTITY,
@@ -236,16 +203,8 @@ class InvoiceDrafting:
         ctx = self.ctx
         invoice = ctx.require_locked(invoice_id)
         require_editable(invoice, "lines")
-        billed = count_days_billed_on(ctx.session, invoice.id)
-        if billed:
-            raise Conflict(
-                ENTITY,
-                f"questa bozza porta {billed} giornate fatturate: per cambiare le righe "
-                "elimina la bozza e rifai la fattura dal contratto",
-                work_units=billed,
-            )
+        ctx.check_lines_replaceable(invoice.id, lines, invoice.customer_id)
         customer = ctx.check_owner(invoice.customer_id, None)
-        ctx.check_billed_cards(lines, invoice.customer_id)
         strategy, profile = ctx.regime(invoice.legal_entity_id)
         computed = compute_lines(
             lines,

@@ -771,3 +771,23 @@ def test_the_order_of_an_issued_invoice_cannot_change(
     )
     assert response.status_code == 409, response.text
     assert response.json()["code"] == "immutable_field"
+
+
+def test_the_preview_answers_the_draft_pdf_inline_and_stores_no_document(
+    logged_in: TestClient,
+    customer: dict[str, Any],
+    fiscal_profile: dict[str, Any],
+    legal_entity: dict[str, Any],
+) -> None:
+    """REB-1188: the pane draws it, so `inline` and not a download, and the draft keeps no
+    PDF of its own."""
+    draft = _draft(logged_in, customer["id"])
+    response = logged_in.post(
+        f"/api/invoices/{draft['id']}/preview",
+        json={"lines": [{"description": "Consulenza", "unit_price": "1200.00"}]},
+    )
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.headers["content-disposition"].startswith("inline")
+    assert response.content.startswith(b"%PDF-")
+    assert logged_in.get(f"/api/invoices/{draft['id']}").json()["pdf_document_id"] is None

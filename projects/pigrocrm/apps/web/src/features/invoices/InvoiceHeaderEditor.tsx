@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { toast } from '@rebase/ui/sonner'
 import { QueryErrorBanner } from '@/components/QueryErrorBanner'
 import { Button } from '@rebase/ui/button'
@@ -8,7 +8,8 @@ import { toProblem, type ProblemDetail } from '@/lib/api'
 import { formatIsoDateItalian } from '@/lib/dates'
 import { AccrualPeriodFields } from './AccrualPeriodFields'
 import { accrualPeriodBody, validateAccrualPeriod, type AccrualPeriodDraft } from './accrualPeriod'
-import { useUpdateInvoice, type Invoice } from './queries'
+import type { UnsavedPart } from './editable'
+import { useUpdateInvoice, type Invoice, type InvoicePreviewBody } from './queries'
 
 interface Errors {
   data?: string
@@ -28,7 +29,15 @@ interface Errors {
  * already travel on. The freeze is the server's, not a prop: a consumed proforma or an
  * issued invoice answers 409, and the banner shows it as it comes.
  */
-export function InvoiceHeaderEditor({ invoice }: { invoice: Invoice }) {
+export function InvoiceHeaderEditor({
+  invoice,
+  onUnsavedChange,
+}: {
+  invoice: Invoice
+  /** The dates as typed where they differ from the saved ones, for the live preview
+   *  (REB-1188). */
+  onUnsavedChange?: (part: UnsavedPart) => void
+}) {
   const update = useUpdateInvoice(invoice.id)
   // `?? ''`: a `null` from the API, and also an absent key from an API that predates
   // the two columns, both read as "not set" rather than as the string "undefined".
@@ -45,6 +54,26 @@ export function InvoiceHeaderEditor({ invoice }: { invoice: Invoice }) {
   const [problem, setProblem] = useState<ProblemDetail | null>(null)
 
   const isProforma = invoice.type === 'proforma'
+
+  // Compared with the stored row rather than tracked by a flag: a save brings the row up
+  // to the inputs and the difference goes to nothing by itself. An emptied proforma date
+  // is not sent, since the server refuses it: the preview keeps the stored one.
+  const { issue_date, due_date, accrual_from, accrual_to } = invoice
+  const unsaved = useMemo(() => {
+    const body: InvoicePreviewBody = {}
+    if (isProforma && issueDate !== '' && issueDate !== (issue_date ?? '')) body.issue_date = issueDate
+    if (dueDate !== (due_date ?? '')) body.due_date = dueDate === '' ? null : dueDate
+    const period = accrualPeriodBody(accrual)
+    if (period.accrual_from !== (accrual_from ?? null) || period.accrual_to !== (accrual_to ?? null)) {
+      Object.assign(body, period)
+    }
+    return body
+  }, [isProforma, issueDate, dueDate, accrual, issue_date, due_date, accrual_from, accrual_to])
+  useEffect(() => {
+    onUnsavedChange?.({ invoiceId: invoice.id, body: unsaved })
+    // Gone from the page (another invoice, an emission): nothing of it is unsaved any more.
+    return () => onUnsavedChange?.({ invoiceId: invoice.id, body: {} })
+  }, [onUnsavedChange, invoice.id, unsaved])
 
   function submit() {
     const found: Errors = {}

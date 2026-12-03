@@ -31,10 +31,15 @@ import {
 
 export function InvoiceActions({
   invoice,
+  unsaved = false,
   onDeleted,
   onIssued,
 }: {
   invoice: Invoice
+  /** The page holds edits not saved yet (REB-1188). The preview shows them, but «Conferma»,
+   *  «Emetti» and the proforma's PDF act on the stored row, so they wait for the save
+   *  rather than make a document that differs from what is on screen. */
+  unsaved?: boolean
   /** Called once the server has accepted the delete: the page this bar sits on no
    *  longer exists, so the caller decides where to go (the list, in practice). */
   onDeleted?: () => void
@@ -239,14 +244,14 @@ export function InvoiceActions({
 
       <div className="flex flex-wrap gap-2">
         {isDraftProforma && mayConfirm ? (
-          <Button onClick={onConfirm} disabled={confirm.isPending}>
+          <Button onClick={onConfirm} disabled={unsaved || confirm.isPending}>
             <FileCheck2 className="mr-2 size-4" />
             Conferma
           </Button>
         ) : null}
 
         {canIssue && mayIssue ? (
-          <Button onClick={onIssue} disabled={issue.isPending}>
+          <Button onClick={onIssue} disabled={unsaved || issue.isPending}>
             <FileCheck2 className="mr-2 size-4" />
             Emetti
           </Button>
@@ -321,13 +326,13 @@ export function InvoiceActions({
         ) : null}
 
         {invoice.type === 'proforma' && invoice.status !== 'consumed' ? (
-          invoice.pdf_document_id === null ? (
-            /* Until now the web never produced a proforma's PDF: the download button
-               asked for a file that did not exist and got a 404 (ORB-30). The same
-               endpoint emission uses renders it; the preview beside shows it at once.
-               Rendering it is `produce_invoice_artifacts` on the server, so the button
-               follows that role too. */
-            mayProduce ? (
+          <>
+            {/* The definitive PDF, the one that is sent: the pane beside is a preview that
+                stores nothing (REB-1188). Rendering it is `produce_invoice_artifacts` on the
+                server, so the button follows that role too. Pressed again after an edit it
+                stores the new render as the document's next version; unchanged, the server
+                keeps the version it has. */}
+            {mayProduce ? (
               <Button
                 variant="outline"
                 onClick={() =>
@@ -336,18 +341,19 @@ export function InvoiceActions({
                     onError: (error) => toast.error(toProblem(error).detail),
                   })
                 }
-                disabled={artifacts.isPending}
+                disabled={unsaved || artifacts.isPending}
               >
                 <FileText className="mr-2 size-4" />
-                Genera PDF proforma
+                {invoice.pdf_document_id === null ? 'Genera PDF proforma' : 'Rigenera PDF proforma'}
               </Button>
-            ) : null
-          ) : (
-            <Button variant="outline" onClick={() => void onDownload('pdf')}>
-              <Download className="mr-2 size-4" />
-              PDF proforma
-            </Button>
-          )
+            ) : null}
+            {invoice.pdf_document_id === null ? null : (
+              <Button variant="outline" onClick={() => void onDownload('pdf')}>
+                <Download className="mr-2 size-4" />
+                PDF proforma
+              </Button>
+            )}
+          </>
         ) : null}
 
         {canDelete && mayDelete ? (
@@ -357,6 +363,13 @@ export function InvoiceActions({
           </Button>
         ) : null}
       </div>
+
+      {unsaved ? (
+        <p role="note" className="text-muted-foreground text-sm">
+          Ci sono modifiche non salvate: l’anteprima le mostra, il documento no. Salvale prima di
+          confermare, emettere o generare il PDF.
+        </p>
+      ) : null}
 
       {missingFiles ? (
         <p className="text-muted-foreground text-sm" data-testid="missing-invoice-files">

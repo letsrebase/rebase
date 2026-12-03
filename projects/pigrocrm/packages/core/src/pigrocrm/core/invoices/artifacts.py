@@ -1,17 +1,20 @@
 """The PDF and the FatturaPA file of an invoice: producing, verifying, serving."""
 
 import hashlib
+from dataclasses import asdict
 from datetime import date
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pigrocrm.core.actor import Actor
-from pigrocrm.core.db.clock import local_date
+from pigrocrm.core.db.clock import local_date, today_local
 from pigrocrm.core.documents.models import Document, DocumentVersion
 from pigrocrm.core.documents.schemas import DocumentCreate
 from pigrocrm.core.errors import Conflict, NotFound, ValidationFailed
 from pigrocrm.core.fiscal.pack import PACK_NON_IT
 from pigrocrm.core.invoices import pdf as invoice_pdf
+from pigrocrm.core.invoices.charges import compute_charges
+from pigrocrm.core.invoices.checks import checked_header, is_editable
 from pigrocrm.core.invoices.constants import ENTITY
 from pigrocrm.core.invoices.context import InvoiceContext
 from pigrocrm.core.invoices.fatturapa.checks import (
@@ -21,6 +24,7 @@ from pigrocrm.core.invoices.fatturapa.checks import (
 )
 from pigrocrm.core.invoices.fatturapa.exporter import InvoicePaExporter
 from pigrocrm.core.invoices.fatturapa.normalise import normalise_fiscal_id
+from pigrocrm.core.invoices.lines import check_storable, compute_lines, computed_from_stored
 from pigrocrm.core.invoices.models import Invoice
 from pigrocrm.core.invoices.naming import (
     invoice_storage_prefix,
@@ -33,6 +37,7 @@ from pigrocrm.core.invoices.schemas import (
     InvoiceArtifact,
     InvoiceForExport,
     InvoiceLineRead,
+    InvoicePreview,
     InvoiceSnapshot,
 )
 from pigrocrm.core.invoices.snapshot import build_snapshot
@@ -111,6 +116,128 @@ class InvoiceArtifacts:
             issue_date=invoice.issue_date or local_date(invoice.created_at),
             due_date=None,
         )
+
+    def preview_pdf(self, invoice_id: UUID, data: InvoicePreview, actor: Actor) -> bytes:
+        """The PDF of an editable document as the page has it, saved or not (REB-1188).
+
+        Nothing is written: no document, no version, no activity, and the session is rolled
+        back before the render. The header goes through `checked_header`, the lines through
+        `compute_lines` and the figures through `compute_charges` with the customer as it is
+        now, which is what `update` and `replace_lines` would store; the snapshot is the live
+        one `for_export_proforma` builds. So a proforma's preview is the PDF «Genera PDF
+        proforma» writes after a save, and a draft invoice's is the one `issue` would print
+        today, with `DRAFT_DECLARATION` where its number will be.
+
+        A document that is no longer editable has its own PDF, frozen or consumed, and is
+        refused rather than previewed: a preview of an issued invoice from today's customer
+        would contradict the document of record.
+        """
+        ctx = self.ctx
+        invoice = ctx.require(invoice_id)
+        if not is_editable(invoice):
+            raise Conflict(
+                ENTITY,
+                "il documento non e' piu' modificabile: il suo PDF e' quello archiviato",
+                status=invoice.status,
+            )
+        header = checked_header(invoice, data.model_dump(exclude_unset=True, exclude={"lines"}))
+        strategy, profile = ctx.regime(invoice.legal_entity_id)
+        customer = ctx.check_owner(invoice.customer_id, None)
+        proforma = invoice.type == "proforma"
+        if data.lines is not None:
+            ctx.check_lines_replaceable(invoice.id, data.lines, invoice.customer_id)
+            computed = compute_lines(
+                data.lines,
+                profile,
+                strategy,
+                country_customer=customer.country,
+                customer_kind=customer.customer_kind,
+            )
+        else:
+            computed = computed_from_stored(ctx.repo.lines(invoice.id))
+        figures: dict[str, Any]
+        if data.lines is None and proforma:
+            # «Genera PDF proforma» prints the figures stored at the last save.
+            figures = {
+                key: getattr(invoice, key)
+                for key in (
+                    "taxable_amount",
+                    "vat_amount",
+                    "stamp_duty",
+                    "total",
+                    "withholding_amount",
+                    "withholding_rate",
+                    "split_payment",
+                    "net_receivable",
+                )
+            }
+        else:
+            # What `replace_lines` would store, and what `issue` computes again from the
+            # customer as it is.
+            charges = compute_charges(computed, tax=profile, customer=customer)
+            stamp_duty = strategy.stamp_duty(charges.recap, profile)
+            check_storable(charges, stamp_duty)
+            figures = {
+                "taxable_amount": charges.taxable_amount,
+                "vat_amount": charges.vat_amount,
+                "stamp_duty": stamp_duty,
+                "total": charges.total,
+                "withholding_amount": charges.withholding_amount,
+                "withholding_rate": charges.withholding_rate,
+                "split_payment": charges.split_payment,
+                "net_receivable": charges.net_receivable,
+            }
+        snapshot = build_snapshot(ctx, invoice.customer_id, profile, actor, invoice.legal_entity_id)
+        if proforma:
+            # As `for_export_proforma` dates it, and with no due date, as it prints one.
+            issue_date = header.get("issue_date", invoice.issue_date) or local_date(
+                invoice.created_at
+            )
+            due_date = None
+        else:
+            # What `issue` would print if pressed today.
+            issue_date = today_local()
+            due_date = header.get("due_date", invoice.due_date) or ctx.due_date_from_terms(
+                issue_date, invoice.customer_id, profile.due_days
+            )
+
+        def field(key: str) -> object:
+            return header.get(key, getattr(invoice, key))
+
+        export = InvoiceForExport.model_validate(
+            {
+                # Placeholders: a proforma prints its reference and a draft `DRAFT_NUMBER`.
+                "year": issue_date.year,
+                "number": 1,
+                "issue_date": issue_date,
+                "due_date": due_date,
+                "sdi_document_type": invoice.sdi_document_type,
+                "currency": invoice.currency,
+                **figures,
+                "memo": invoice.memo,
+                "accrual_from": field("accrual_from"),
+                "accrual_to": field("accrual_to"),
+                "purchase_order_number": field("purchase_order_number"),
+                "purchase_order_date": field("purchase_order_date"),
+                "purchase_order_tender_code": field("purchase_order_tender_code"),
+                "purchase_order_project_code": field("purchase_order_project_code"),
+                "snapshot": snapshot,
+                # A line that is not stored has no id of its own; nothing prints it.
+                "lines": tuple(
+                    InvoiceLineRead(id=invoice.id, invoice_id=invoice.id, **asdict(line))
+                    for line in computed
+                ),
+            }
+        )
+        reference = invoice.reference if proforma else None
+        media = LegalEntityAssets(ctx.session, ctx.storage).media_for(invoice.legal_entity_id)
+        # Nothing to keep, and the compile may wait for a render slot: end the read
+        # transaction so it does not pin a pooled connection meanwhile.
+        ctx.session.rollback()
+        _, pdf = invoice_pdf.render_invoice_pdf(
+            export, reference=reference, settings=ctx.settings, media=media, draft=not proforma
+        )
+        return pdf
 
     def _export_view(
         self,

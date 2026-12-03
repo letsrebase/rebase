@@ -18,6 +18,8 @@ from pigrocrm.core.config import Settings
 from pigrocrm.core.fiscal.schemas import FiscalSnapshot
 from pigrocrm.core.invoices.pdf import (
     COURTESY_COPY_DECLARATION,
+    DRAFT_DECLARATION,
+    DRAFT_NUMBER,
     PROFORMA_DECLARATION,
     build_scope,
     render_invoice_pdf,
@@ -159,14 +161,24 @@ def test_the_first_line_names_the_fiscal_document_type_and_a_proforma_names_none
     invoice = build_scope(_export(), reference=None)["fattura"]
     assert invoice["etichetta"] == "TD01 fattura"
     assert invoice["numero"] == "2026/7"
-    assert invoice["dichiarazione_proforma"] == ""
+    assert invoice["dichiarazione_documento"] == ""
     assert invoice["dichiarazione_copia"] == COURTESY_COPY_DECLARATION
 
     proforma = build_scope(_export(), reference="PROV-2026-0001")["fattura"]
     assert proforma["etichetta"] == "Fattura proforma"
     assert proforma["numero"] == "PROV-2026-0001"
-    assert proforma["dichiarazione_proforma"] == PROFORMA_DECLARATION
+    assert proforma["dichiarazione_documento"] == PROFORMA_DECLARATION
     assert proforma["dichiarazione_copia"] == ""
+
+
+def test_a_draft_preview_has_no_number_and_says_it_is_not_issued() -> None:
+    """REB-1188: the live preview of a fattura not issued yet. Its number does not exist
+    until `issue` consumes one, and nothing was transmitted, so no courtesy-copy line."""
+    draft = build_scope(_export(), reference=None, draft=True)["fattura"]
+    assert draft["etichetta"] == "TD01 fattura"
+    assert draft["numero"] == DRAFT_NUMBER
+    assert draft["dichiarazione_documento"] == DRAFT_DECLARATION
+    assert draft["dichiarazione_copia"] == ""
 
 
 def test_the_customer_block_reads_its_fiscal_identity_and_where_it_receives() -> None:

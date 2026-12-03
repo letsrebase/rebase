@@ -39,6 +39,7 @@ from pigrocrm.core.legal_entities.service import LegalEntityService
 from pigrocrm.core.organizations.models import Organization
 from pigrocrm.core.organizations.service import OrganizationService
 from pigrocrm.core.storage.base import DocumentStorage
+from pigrocrm.core.work_units.release import count_days_billed_on
 
 
 class InvoiceContext:
@@ -143,6 +144,23 @@ class InvoiceContext:
                     "la scheda tariffa indicata non e' di un contratto di questo cliente",
                     expected="una scheda tariffa di un contratto del cliente del documento",
                 )
+
+    def check_lines_replaceable(
+        self, invoice_id: UUID, lines: Sequence[InvoiceLineIn], customer_id: UUID
+    ) -> None:
+        """What `replace_lines` refuses before it computes anything, and the live preview
+        with it (REB-1188), so the pane never shows lines the save would turn down: a draft
+        that carries billed days keeps the lines its days are bound to, and a line names only
+        a rate card of the document's own customer."""
+        billed = count_days_billed_on(self.session, invoice_id)
+        if billed:
+            raise Conflict(
+                ENTITY,
+                f"questa bozza porta {billed} giornate fatturate: per cambiare le righe "
+                "elimina la bozza e rifai la fattura dal contratto",
+                work_units=billed,
+            )
+        self.check_billed_cards(lines, customer_id)
 
     # ---- fiscal and legal entity ---------------------------------------------------
 

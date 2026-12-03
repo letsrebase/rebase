@@ -760,6 +760,9 @@ ROWS: list[Row] = [
     Row("POST", "/api/invoices/{invoice_id}/confirm"),
     Row("PUT", "/api/invoices/{invoice_id}/lines", body={"lines": []}),
     Row("PATCH", "/api/invoices/{invoice_id}/payment", body={"payment_status": "unpaid"}),
+    # The live preview renders and stores nothing (REB-1188): a read, like the stored PDF's
+    # download, so no role is refused it.
+    Row("POST", "/api/invoices/{invoice_id}/preview", expect="open", body={}),
     # --- due items (REB-967): a payment recorded or undone is `require_write` before the
     # item is looked up; what money going out and a fiscal source add comes after it ------
     Row(
@@ -1437,6 +1440,7 @@ AGENT_REACHABLE: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/api/invoices"),
         ("POST", "/api/invoices/{invoice_id}/artifacts"),
         ("POST", "/api/invoices/{invoice_id}/confirm"),
+        ("POST", "/api/invoices/{invoice_id}/preview"),
         ("POST", "/api/inbox/items/{item_id}/discard"),
         ("POST", "/api/inbox/items/{item_id}/duplicate"),
         ("POST", "/api/inbox/items/{item_id}/kind"),

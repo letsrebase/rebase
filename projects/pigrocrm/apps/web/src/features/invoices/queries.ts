@@ -1,4 +1,10 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { useLegalEntityScope } from '@/lib/legalEntity'
 import { api, fetchWithRefresh, toProblem, unwrap } from '@/lib/api'
@@ -14,6 +20,8 @@ export type InvoicePage = components['schemas']['InvoicePage']
 export type InvoiceArtifact = components['schemas']['InvoiceArtifact']
 export type FiscalProfile = components['schemas']['FiscalProfileRead']
 export type Activity = components['schemas']['ActivityRead']
+/** What the detail page has on screen and has not saved, for the live preview (REB-1188). */
+export type InvoicePreviewBody = components['schemas']['InvoicePreview']
 
 export type InvoiceType = 'invoice' | 'proforma'
 export type InvoiceStatus = 'draft' | 'issued' | 'cancelled' | 'confirmed' | 'consumed'
@@ -272,6 +280,7 @@ export function useInvoiceInvalidation() {
       // Prefix match: «Rigenera documenti» and emission store a new version under the
       // same `pdf_document_id`, so the preview's key does not change on its own.
       void queryClient.invalidateQueries({ queryKey: queryKeys.invoicePdfs(invoiceId) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.invoicePreviews(invoiceId) })
     }
   }
 }
@@ -290,6 +299,43 @@ export function useInvoicePdf(invoice: Invoice) {
     enabled: documentId !== null,
     queryFn: async (): Promise<Blob> => {
       const response = await fetchWithRefresh(`/api/invoices/${invoice.id}/pdf`)
+      if (!response.ok) {
+        const payload: unknown = await response.json().catch(() => null)
+        throw toProblem(payload, response.status)
+      }
+      return response.blob()
+    },
+  })
+}
+
+/**
+ * The PDF of an editable document rendered from what the page has on screen, saved or not
+ * (REB-1188): `POST /api/invoices/{id}/preview`, which stores nothing. `body` carries only
+ * what differs from the stored row, so an empty one is the document as saved.
+ *
+ * The previous Blob stays on screen while the next renders (`keepPreviousData`): the
+ * pane follows the typing without going blank between two keystrokes. The caller
+ * debounces `body`, so one pause is one render, not one per character.
+ */
+export function useInvoicePreviewPdf(invoiceId: string, body: InvoicePreviewBody) {
+  return useQuery({
+    queryKey: queryKeys.invoicePreview(invoiceId, body),
+    placeholderData: keepPreviousData,
+    // A refused body (a half period, a price that is not a number) is answered the same
+    // way every time: asking again would only flash the error.
+    retry: false,
+    // The render also reads the customer, the legal entity and its profile, which other
+    // pages change without touching this key: never served stale, and a pause in the
+    // typing does not keep its PDF around for long.
+    staleTime: 0,
+    gcTime: 30_000,
+    queryFn: async ({ signal }): Promise<Blob> => {
+      const response = await fetchWithRefresh(`/api/invoices/${invoiceId}/preview`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal,
+      })
       if (!response.ok) {
         const payload: unknown = await response.json().catch(() => null)
         throw toProblem(payload, response.status)

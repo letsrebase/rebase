@@ -1888,6 +1888,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/invoices/{invoice_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Pdf
+         * @description The PDF of a draft or a proforma as the page has it, saved or not: a render, never a
+         *     write. Refused (409) once the document is issued or consumed, since it has its own PDF.
+         */
+        post: operations["preview_pdf_api_invoices__invoice_id__preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invoices/{invoice_id}/pdf": {
         parameters: {
             query?: never;
@@ -15000,6 +15021,37 @@ export interface components {
             items: components["schemas"]["InvoiceRead"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /**
+         * InvoicePreview
+         * @description What the page has on screen for a document that is still editable, saved or not
+         *     (REB-1188): the PDF is rendered from it and nothing is stored.
+         *
+         *     The fields the detail page edits. The header reads like `InvoiceUpdate`'s, with
+         *     `exclude_unset`: an omitted key is the stored value, an explicit `null` a cleared one.
+         *     `lines` omitted is the stored lines, a list (an empty one included) is the list the
+         *     editor holds. The header goes through the checks `update` makes and the lines through
+         *     the computation `replace_lines` stores, so the figures are the ones a save would keep.
+         */
+        InvoicePreview: {
+            /** Issue Date */
+            issue_date?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Accrual From */
+            accrual_from?: string | null;
+            /** Accrual To */
+            accrual_to?: string | null;
+            /** Purchase Order Number */
+            purchase_order_number?: string | null;
+            /** Purchase Order Date */
+            purchase_order_date?: string | null;
+            /** Purchase Order Tender Code */
+            purchase_order_tender_code?: string | null;
+            /** Purchase Order Project Code */
+            purchase_order_project_code?: string | null;
+            /** Lines */
+            lines?: components["schemas"]["InvoiceLineIn"][] | null;
         };
         /** InvoiceRead */
         InvoiceRead: {
@@ -37640,6 +37692,129 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoiceArtifact"][];
+                };
+            };
+            /** @description Permission denied: the actor does not have the required role. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** Type */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail: string;
+                        /** Code */
+                        code: string;
+                        /** Instance */
+                        instance: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description The requested resource does not exist or was removed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** Type */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail: string;
+                        /** Code */
+                        code: string;
+                        /** Instance */
+                        instance: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description The request conflicts with the current state of the resource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** Type */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail: string;
+                        /** Code */
+                        code: string;
+                        /** Instance */
+                        instance: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description A domain rule was not met (application/problem+json), or the request's body, parameters or path did not have the expected shape and never reached the endpoint (application/json). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** Type */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail: string;
+                        /** Code */
+                        code: string;
+                        /** Instance */
+                        instance: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_pdf_api_invoices__invoice_id__preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoicePreview"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
                 };
             };
             /** @description Permission denied: the actor does not have the required role. */

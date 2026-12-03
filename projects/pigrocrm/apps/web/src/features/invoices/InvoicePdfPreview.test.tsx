@@ -22,6 +22,8 @@ const ISSUED = {
 } as unknown as Invoice
 const DRAFT = { id: 'inv-2', type: 'invoice', status: 'draft', pdf_document_id: null } as unknown as Invoice
 const PROFORMA = { id: 'pf-1', type: 'proforma', status: 'confirmed', pdf_document_id: null } as unknown as Invoice
+// A proforma that became a fattura can no longer change: its pane is the stored PDF.
+const CONSUMED = { ...PROFORMA, status: 'consumed' } as Invoice
 
 function wrap(children: ReactNode, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return render(<QueryClientProvider client={client}>{children}</QueryClientProvider>)
@@ -121,7 +123,7 @@ describe('InvoicePdfPreview', () => {
     vi.mocked(fetchWithRefresh).mockResolvedValue(
       new Response('<note/>', { status: 200, headers: { 'Content-Type': 'application/xml' } }),
     )
-    wrap(<InvoicePdfPreview invoice={{ ...PROFORMA, pdf_document_id: 'doc-3' } as Invoice} />)
+    wrap(<InvoicePdfPreview invoice={{ ...CONSUMED, pdf_document_id: 'doc-3' } as Invoice} />)
     await waitFor(() =>
       expect(
         screen.getByText('Il file archiviato per questa proforma non è un PDF, quindi l’anteprima non lo mostra.'),
@@ -142,25 +144,10 @@ describe('InvoicePdfPreview', () => {
     expect(frame).toHaveAttribute('src', expect.stringMatching(/^blob:pdf-1#/))
   })
 
-  it('asks the server for nothing when there is no PDF yet, and says why', async () => {
-    wrap(<InvoicePdfPreview invoice={DRAFT} />)
-    await waitFor(() => expect(screen.getByText(/si genera all’emissione/)).toBeInTheDocument())
+  it('asks the server for nothing when a consumed proforma has no PDF, and says so', () => {
+    wrap(<InvoicePdfPreview invoice={CONSUMED} />)
+    expect(screen.getByText('Nessun PDF archiviato per questa proforma.')).toBeInTheDocument()
     expect(fetchWithRefresh).not.toHaveBeenCalled()
-  })
-
-  it('tells a proforma which button produces its PDF', () => {
-    wrap(<InvoicePdfPreview invoice={PROFORMA} />)
-    expect(screen.getByText(/«Genera PDF proforma» lo produce/)).toBeInTheDocument()
-  })
-
-  it('tells a readonly role that the PDF buttons exist and are not theirs', () => {
-    mockAuth.may = false
-    wrap(<InvoicePdfPreview invoice={PROFORMA} />)
-    expect(
-      screen.getByText(
-        'Il PDF della proforma non è ancora stato generato: si produce con «Genera PDF proforma», che il tuo ruolo non può usare.',
-      ),
-    ).toBeInTheDocument()
   })
 
   it('does not send an imported invoice to a button it does not have', () => {
@@ -222,15 +209,82 @@ describe('InvoicePdfPreview', () => {
     )
   })
 
-  it('names no button for a lost proforma PDF, since «Genera PDF proforma» is not on its page', async () => {
+  it('names no button for a lost PDF of a consumed proforma, since none is left on its page', async () => {
     vi.mocked(fetchWithRefresh).mockResolvedValue(
       new Response(JSON.stringify({ code: 'not_found', detail: 'document_blob k not found' }), {
         status: 404,
       }),
     )
-    wrap(<InvoicePdfPreview invoice={{ ...PROFORMA, pdf_document_id: 'doc-3' } as Invoice} />)
+    wrap(<InvoicePdfPreview invoice={{ ...CONSUMED, pdf_document_id: 'doc-3' } as Invoice} />)
     await waitFor(() =>
       expect(screen.getByText('Il PDF di questa proforma non è disponibile.')).toBeInTheDocument(),
     )
+  })
+
+  describe('while the document can still change (REB-1188)', () => {
+    function previewCalls() {
+      return vi
+        .mocked(fetchWithRefresh)
+        .mock.calls.filter(([path]) => path === '/api/invoices/inv-2/preview')
+        .map(([, init]) => JSON.parse(String(init?.body)) as unknown)
+    }
+
+    it('renders the draft from what is on screen, saved or not, and says where the real one comes from', async () => {
+      vi.mocked(fetchWithRefresh).mockResolvedValue(pdfResponse())
+      const unsaved = { lines: [{ description: 'Revisione', unit_price: '750' }] }
+      wrap(<InvoicePdfPreview invoice={DRAFT} unsaved={unsaved as never} />)
+      const frame = await screen.findByTitle('Anteprima PDF bozza')
+      expect(frame).toHaveAttribute('src', expect.stringMatching(/^blob:pdf-1#/))
+      expect(previewCalls()).toEqual([unsaved])
+      expect(vi.mocked(fetchWithRefresh).mock.calls[0]?.[1]?.method).toBe('POST')
+      expect(screen.getByText(/arrivano con «Emetti»/)).toBeInTheDocument()
+    })
+
+    it('asks again once the typing pauses, not for every keystroke', async () => {
+      vi.mocked(fetchWithRefresh).mockImplementation(() => Promise.resolve(pdfResponse()))
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      const view = wrap(<InvoicePdfPreview invoice={DRAFT} unsaved={{}} />, client)
+      await screen.findByTitle('Anteprima PDF bozza')
+      for (const price of ['7', '75', '750']) {
+        view.rerender(
+          <QueryClientProvider client={client}>
+            <InvoicePdfPreview invoice={DRAFT} unsaved={{ lines: [{ description: 'R', unit_price: price }] } as never} />
+          </QueryClientProvider>,
+        )
+      }
+      await waitFor(() => expect(previewCalls()).toHaveLength(2))
+      expect(previewCalls()[1]).toEqual({ lines: [{ description: 'R', unit_price: '750' }] })
+    })
+
+    it('keeps the last render on screen and says why a refused body did not update it', async () => {
+      vi.mocked(fetchWithRefresh)
+        .mockResolvedValueOnce(pdfResponse())
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({ code: 'validation_failed', detail: 'invoice.accrual_to: indicali entrambi' }),
+            { status: 422 },
+          ),
+        )
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      const view = wrap(<InvoicePdfPreview invoice={DRAFT} unsaved={{}} />, client)
+      await screen.findByTitle('Anteprima PDF bozza')
+      view.rerender(
+        <QueryClientProvider client={client}>
+          <InvoicePdfPreview invoice={DRAFT} unsaved={{ accrual_from: '2026-01-01', accrual_to: null }} />
+        </QueryClientProvider>,
+      )
+      await waitFor(() =>
+        expect(screen.getByRole('alert')).toHaveTextContent('Anteprima non aggiornata: invoice.accrual_to: indicali entrambi'),
+      )
+      expect(screen.getByTitle('Anteprima PDF bozza')).toBeInTheDocument()
+    })
+
+    it('previews a proforma that is not consumed, pointing at the button that writes its PDF', async () => {
+      vi.mocked(fetchWithRefresh).mockResolvedValue(pdfResponse())
+      wrap(<InvoicePdfPreview invoice={PROFORMA} />)
+      await screen.findByTitle('Anteprima PDF proforma')
+      expect(fetchWithRefresh).toHaveBeenCalledWith('/api/invoices/pf-1/preview', expect.objectContaining({ body: '{}' }))
+      expect(screen.getByText(/si genera con «Genera PDF proforma»/)).toBeInTheDocument()
+    })
   })
 })

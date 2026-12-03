@@ -263,7 +263,7 @@ describe('InvoiceActions', () => {
     expect(screen.getByText(/Il numero resta nel registro/)).toBeInTheDocument()
   })
 
-  it('offers to produce a proforma PDF that does not exist yet, and to download one that does', async () => {
+  it('offers to produce a proforma PDF that does not exist yet, and to regenerate and download one that does', async () => {
     vi.mocked(api.POST).mockResolvedValue(ok([]))
     const { unmount } = wrap(
       <InvoiceActions invoice={{ ...PROFORMA, pdf_document_id: null } as Invoice} />,
@@ -277,9 +277,22 @@ describe('InvoiceActions', () => {
     )
     expect(toast.success).toHaveBeenCalledWith('PDF proforma generato')
     unmount()
+    // The pane beside is a preview that stores nothing (REB-1188): after an edit, the PDF
+    // that is sent is written again from here.
     wrap(<InvoiceActions invoice={{ ...PROFORMA, pdf_document_id: 'doc-1' } as Invoice} />)
     expect(screen.getByRole('button', { name: /^pdf proforma$/i })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /genera pdf proforma/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /rigenera pdf proforma/i })).toBeInTheDocument()
+  })
+
+  it('waits for unsaved edits before confirming, issuing or writing the PDF, and says why', () => {
+    const { unmount } = wrap(<InvoiceActions invoice={DRAFT} unsaved />)
+    expect(screen.getByRole('button', { name: /emetti/i })).toBeDisabled()
+    expect(screen.getByRole('note')).toHaveTextContent(/modifiche non salvate/)
+    expect(screen.getByRole('button', { name: /elimina bozza/i })).toBeEnabled()
+    unmount()
+    wrap(<InvoiceActions invoice={{ ...DRAFT_PROFORMA, pdf_document_id: null } as Invoice} unsaved />)
+    expect(screen.getByRole('button', { name: /conferma/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /genera pdf proforma/i })).toBeDisabled()
   })
 
   // --- deleting what never had a number (slice 3 §4) ---------------------------------------

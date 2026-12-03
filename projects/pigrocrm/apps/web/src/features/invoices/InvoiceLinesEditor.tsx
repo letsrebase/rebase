@@ -1,5 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { toast } from '@rebase/ui/sonner'
 import { Button } from '@rebase/ui/button'
 import { Input } from '@rebase/ui/input'
@@ -7,6 +7,7 @@ import { Label } from '@rebase/ui/label'
 import { QueryErrorBanner } from '@/components/QueryErrorBanner'
 import { ScrollRegion } from '@rebase/ui/table'
 import { toProblem, type ProblemDetail } from '@/lib/api'
+import type { UnsavedPart } from './editable'
 import { emptyLine, type DraftLine } from './lineDraft'
 import { formatMoney, formatQuantity, sumLineTotals } from './format'
 import { useReplaceLines, type Invoice, type InvoiceLine, type InvoiceLineInput } from './queries'
@@ -48,18 +49,63 @@ function toInput(draft: DraftLine): InvoiceLineInput {
   } as InvoiceLineInput
 }
 
+/** A line as the server will hold it, for telling an edit from the stored row: numbers by
+ *  value, since the row comes back as `1.000000` where the person typed `1`. */
+function stored(input: InvoiceLineInput): string {
+  const number = (value: string | null | undefined) =>
+    value === null || value === undefined || Number.isNaN(Number(value)) ? value : Number(value)
+  return JSON.stringify([
+    input.description,
+    number(input.quantity as string | undefined),
+    input.unit_of_measure,
+    number(input.unit_price as string),
+    number(input.discount_percentage as string | null | undefined),
+    number(input.discount_amount as string | null | undefined),
+  ])
+}
+
 export function InvoiceLinesEditor({
   invoice,
   lines,
   readOnly,
+  onUnsavedChange,
 }: {
   invoice: Invoice
   lines: InvoiceLine[]
   readOnly: boolean
+  /** The lines as typed while they differ from the saved ones, for the live preview
+   *  (REB-1188); an empty body once they are saved. */
+  onUnsavedChange?: (part: UnsavedPart) => void
 }) {
   const [draft, setDraft] = useState<DraftLine[]>(() => lines.map(draftFrom))
   const [problem, setProblem] = useState<ProblemDetail | null>(null)
   const replace = useReplaceLines(invoice.id)
+
+  // The lines as typed while they differ from the stored ones: what the preview renders and
+  // what keeps «Emetti» from issuing the stored lines while the screen shows others. Read
+  // against the `lines` prop, so a save counts only once its answer is back, and an edit
+  // undone by hand is no edit. A row just added and not filled in yet stays out of the
+  // preview, which would otherwise answer with the missing price before anything is typed.
+  const unsaved = useMemo(() => {
+    const typed = draft.map(toInput)
+    const same =
+      typed.length === lines.length &&
+      typed.every((input, index) => {
+        const line = lines[index]
+        return line !== undefined && stored(input) === stored(toInput(draftFrom(line)))
+      })
+    if (same) return {}
+    return {
+      lines: draft
+        .filter((row) => row.description.trim() !== '' || row.unit_price.trim() !== '')
+        .map(toInput),
+    }
+  }, [draft, lines])
+  useEffect(() => {
+    onUnsavedChange?.({ invoiceId: invoice.id, body: unsaved })
+    // Gone from the page (another invoice, an emission): nothing of it is unsaved any more.
+    return () => onUnsavedChange?.({ invoiceId: invoice.id, body: {} })
+  }, [onUnsavedChange, invoice.id, unsaved])
 
   function update(index: number, field: keyof DraftLine, value: string) {
     setDraft((previous) =>

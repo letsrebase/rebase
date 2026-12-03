@@ -282,6 +282,30 @@ class InvoiceUpdate(BaseModel):
     custom_fields: dict[str, Any] | None = None
 
 
+class InvoicePreview(BaseModel):
+    """What the page has on screen for a document that is still editable, saved or not
+    (REB-1188): the PDF is rendered from it and nothing is stored.
+
+    The fields the detail page edits. The header reads like `InvoiceUpdate`'s, with
+    `exclude_unset`: an omitted key is the stored value, an explicit `null` a cleared one.
+    `lines` omitted is the stored lines, a list (an empty one included) is the list the
+    editor holds. The header goes through the checks `update` makes and the lines through
+    the computation `replace_lines` stores, so the figures are the ones a save would keep.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    issue_date: dt.date | None = None
+    due_date: dt.date | None = None
+    accrual_from: dt.date | None = None
+    accrual_to: dt.date | None = None
+    purchase_order_number: PurchaseOrderNumberStr | None = None
+    purchase_order_date: dt.date | None = None
+    purchase_order_tender_code: OrderCodeStr | None = None
+    purchase_order_project_code: OrderCodeStr | None = None
+    lines: list[InvoiceLineIn] | None = Field(default=None, max_length=MAX_LINES)
+
+
 class InvoiceIssue(BaseModel):
     """`issue_date` may be back-dated within the current year (spec 6.2); omitted
     means today in the issuer's own calendar, never a UTC projection of an instant."""
