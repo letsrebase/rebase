@@ -215,6 +215,15 @@ describe('CompanyWizard, opened from the team builder (REB-518)', () => {
 })
 
 describe('CompanyWizard, the draft a browser kept before the 2026-11 rename', () => {
+  // The old key is read only until LEGACY_STORAGE_UNTIL (2026-12-03), so the day is one inside that window.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-20T10:00:00Z'))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('picks up a draft left under `rebase.wizard.azienda`, with its Italian answers, and moves it', async () => {
     window.localStorage.setItem(
       'rebase.wizard.azienda',
