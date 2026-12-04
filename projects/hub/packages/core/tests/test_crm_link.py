@@ -195,7 +195,7 @@ def test_a_linked_request_keeps_the_deal_and_sends_the_body_of_the_spec(clean: S
     }
     deal = body["deal"]
     assert set(deal) == {"name", "value_lines", "expected_close_date", "notes"}
-    assert deal["name"] == "Acme S.r.l.: Sviluppatore backend"
+    assert deal["name"] == "Sviluppatore backend"
     # 400 a day, 3 days a week, 12 weeks, 2 people: 72 days in 3 months, 28.800 in the CRM.
     assert deal["value_lines"] == [
         {
@@ -373,7 +373,7 @@ def test_the_draft_is_made_once_and_kept_for_every_retry(clean: Session) -> None
 
     assert second.status == "linked"
     assert len(llm.requests) == 1  # the cap is not spent again
-    assert _body(http, 1)["deal"]["name"] == "Acme S.r.l.: Sviluppatore backend"
+    assert _body(http, 1)["deal"]["name"] == "Sviluppatore backend"
 
 
 @pytest.mark.parametrize(
@@ -391,7 +391,7 @@ def test_without_a_draft_the_filing_goes_ahead(clean: Session, llm: LlmCall | No
     assert _service(clean, http, llm).link(company.id).status == "linked"
 
     deal = _body(http)["deal"]
-    assert deal["name"] == "Acme S.r.l.: Backend developer"
+    assert deal["name"] == "Backend developer"
     assert deal["value_lines"] is None
     assert "Nessuna bozza AI" in deal["notes"]
     assert _row(clean, company.id).crm_draft is None  # asked again at the next attempt
@@ -538,19 +538,6 @@ def test_the_closing_date_is_the_start_only_when_it_is_in_the_future(clean: Sess
 
     assert _body(http, 0)["deal"]["expected_close_date"] == "2026-12-01"
     assert _body(http, 1)["deal"]["expected_close_date"] is None
-
-
-def test_the_deal_name_is_cut_to_the_crms_limit(clean: Session) -> None:
-    """The hub allows 200 characters of company and 160 of role, the CRM 255 for the name
-    that joins them: cut, never a permanent 422."""
-    company = _create(clean, company_name="A" * 200, requested_role="B" * 160)
-    http = RecordedPigro([OK])
-
-    _service(clean, http).link(company.id)
-
-    body = _body(http)
-    assert len(body["company"]) == 200
-    assert body["deal"]["name"] == ("A" * 200 + ": " + "B" * 160)[:255]
 
 
 @pytest.mark.parametrize(

@@ -49,7 +49,7 @@ test.describe('the phone shell', () => {
     await page.getByRole('button', { name: 'Altro' }).click()
     const sheet = page.getByRole('dialog', { name: 'Altro' })
     for (const name of ['Calendario', 'Clienti', 'Persone', 'Fatture', 'Agenti', 'Impostazioni']) {
-      await expect(sheet.getByRole('link', { name })).toBeVisible()
+      await expect(sheet.getByRole('link', { name, exact: true })).toBeVisible()
     }
   })
 
