@@ -93,7 +93,6 @@ LINKEDIN_MAX = 255
 # `ContactPointIn` and `LeadContactPerson.contact_points`: a point's value and note are the
 # hub's own bounds (`UserContactPoint`) and the list is capped at `MAX_CONTACT_POINTS`.
 CONTACT_POINTS_MAX = 30
-DEAL_NAME_MAX = 255
 # A line's price is Numeric(12, 2) and its quantity Numeric(8, 2) in the CRM, and a line's total
 # (and so the deal's) must fit Numeric(12, 2): ten integer digits at most.
 VALUE_LIMIT = Decimal(10) ** 10
@@ -247,7 +246,8 @@ class CrmLeadService:
             raise _NotAsked(CONTACT_PERSON_WITHOUT_NAME)
         role = draft.role if draft is not None else ""
         deal: dict[str, Any] = {
-            "name": (f"{sent.company_name}: {role or sent.requested_role}")[:DEAL_NAME_MAX],
+            # The CRM prints the customer beside every deal name, so the name is the work.
+            "name": role or sent.requested_role,
             "value_lines": self._value_lines(sent, draft),
             "expected_close_date": (
                 sent.period_from.isoformat() if sent.period_from > self.today() else None
