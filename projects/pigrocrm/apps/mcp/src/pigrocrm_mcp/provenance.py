@@ -97,6 +97,7 @@ FREE_TEXT_TOOLS: frozenset[str] = frozenset(
         "review_invoice_import",
         "confirm_invoice_import",
         "import_issued_invoice",
+        "mark_proforma_issued_externally",
         # Due items: the counterparty's name and a payment's note.
         "list_due_items",
         "get_due_item",

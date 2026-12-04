@@ -169,6 +169,7 @@ CORE_TOOLS = frozenset(
         "review_invoice_import",
         "confirm_invoice_import",
         "import_issued_invoice",
+        "mark_proforma_issued_externally",
         "declare_invoice_register_gaps",
         "close_period",
         "reopen_period",

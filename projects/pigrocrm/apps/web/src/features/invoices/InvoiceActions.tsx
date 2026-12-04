@@ -3,6 +3,7 @@ import {
   Ban,
   Download,
   FileCheck2,
+  FileInput,
   FileText,
   RefreshCw,
   Send,
@@ -15,6 +16,7 @@ import { Button } from '@rebase/ui/button'
 import { QueryErrorBanner } from '@/components/QueryErrorBanner'
 import { toProblem, type ProblemDetail } from '@/lib/api'
 import { useCan } from '@/lib/auth'
+import { ExternalIssueDialog } from './ExternalIssueDialog'
 import { AnnulDialog, CollectDialog, TransmitDialog } from './InvoiceActionDialogs'
 import { downloadErrorSentence, missingFilesSentence } from './invoiceActionMessages'
 import { formatInvoiceNumber } from './format'
@@ -53,6 +55,7 @@ export function InvoiceActions({
   const [annulOpen, setAnnulOpen] = useState(false)
   const [collectOpen, setCollectOpen] = useState(false)
   const [transmitOpen, setTransmitOpen] = useState(false)
+  const [externalOpen, setExternalOpen] = useState(false)
   // REB-294: one check per button, each against the action its own service passes to
   // `require_write`/`require_admin`. This bar used to read the role only for
   // «Segna trasmessa», so a readonly person stood in front of «Emetti», «Annulla» and
@@ -67,6 +70,7 @@ export function InvoiceActions({
   const maySetPayment = useCan('set_payment_state')
   const mayProduce = useCan('produce_invoice_artifacts')
   const mayMarkTransmitted = useCan('mark_transmitted_externally')
+  const mayMarkIssuedExternally = useCan('mark_proforma_issued_externally')
 
   const issue = useIssueInvoice(invoice.id)
   const confirm = useConfirmProforma(invoice.id)
@@ -82,6 +86,9 @@ export function InvoiceActions({
   // confirmed one and nothing here confirmed it.
   const isDraftProforma = invoice.type === 'proforma' && invoice.status === 'draft'
   const canIssue = isDraftInvoice || isProformaReady
+  // A proforma another system already issued (REB-1192): draft or confirmed, like what
+  // `mark_proforma_issued_externally` accepts. «Emetti» would consume the CRM's own number.
+  const canMarkIssuedExternally = isDraftProforma || isProformaReady
   const isIssued = invoice.type === 'invoice' && invoice.status === 'issued'
   // What never consumed a number can go (slice 3 §4: a draft is «cancellabile»): a
   // draft fattura, and a proforma until it is consumed by the emission it precedes.
@@ -257,6 +264,13 @@ export function InvoiceActions({
           </Button>
         ) : null}
 
+        {canMarkIssuedExternally && mayMarkIssuedExternally ? (
+          <Button variant="outline" onClick={() => setExternalOpen(true)} disabled={unsaved}>
+            <FileInput className="mr-2 size-4" />
+            Segna come emessa
+          </Button>
+        ) : null}
+
         {isIssued ? (
           <>
             {/* The state of the money comes first among an issued invoice's actions:
@@ -389,6 +403,14 @@ export function InvoiceActions({
         onOpenChange={setTransmitOpen}
         onProblem={setProblem}
       />
+      {canMarkIssuedExternally ? (
+        <ExternalIssueDialog
+          invoice={invoice}
+          open={externalOpen}
+          onOpenChange={setExternalOpen}
+          onIssued={(issued) => onIssued?.(issued)}
+        />
+      ) : null}
       <AnnulDialog
         invoiceId={invoice.id}
         open={annulOpen}

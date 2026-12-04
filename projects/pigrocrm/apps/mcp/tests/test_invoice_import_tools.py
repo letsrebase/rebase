@@ -28,7 +28,11 @@ from pigrocrm.core.organizations.models import Organization
 from pigrocrm.core.storage import LocalFileStorage
 from pigrocrm_mcp.server import build_server
 
-TOOLS = {"import_issued_invoice", "declare_invoice_register_gaps"}
+TOOLS = {
+    "import_issued_invoice",
+    "declare_invoice_register_gaps",
+    "mark_proforma_issued_externally",
+}
 
 
 def _payload(result: Any) -> Any:
@@ -160,6 +164,58 @@ async def test_import_registers_the_invoice_and_names_the_gaps(
         # And the gap really is declared now: nothing left undeclared for the year.
         after = await client.call_tool("import_issued_invoice", {"data": _data(4, "2026-06-06")})
         assert _payload(after)["undeclared_gaps"] == []
+
+
+async def test_a_proforma_issued_elsewhere_takes_the_number_and_names_the_gaps(
+    mcp_session: Session, tmp_path: Path
+) -> None:
+    from decimal import Decimal
+
+    from pigrocrm.core.db.clock import today_local
+    from pigrocrm.core.invoices.schemas import InvoiceCreate, InvoiceLineIn
+    from pigrocrm.core.invoices.service import InvoiceService
+
+    _seed_fiscal_and_legal_entity_profiles(mcp_session)
+    customer = Organization(
+        legal_name="Acme S.r.l.",
+        vat_number="12345678901",
+        sdi_code="ABCDEFG",
+        address="Via Roma 1",
+        postal_code="20154",
+        city="Milano",
+        province="MI",
+        country="IT",
+    )
+    mcp_session.add(customer)
+    mcp_session.flush()
+    admin = Actor(id=None, type="system", role="admin")
+    proforma = InvoiceService(mcp_session, LocalFileStorage(tmp_path)).create(
+        InvoiceCreate(
+            customer_id=customer.id,
+            type="proforma",
+            lines=[InvoiceLineIn(description="Consulenza", unit_price=Decimal("500.00"))],
+        ),
+        admin,
+    )
+    today = today_local().isoformat()
+
+    async with Client(_server(mcp_session, tmp_path, full_access=True)) as client:
+        result = await client.call_tool(
+            "mark_proforma_issued_externally",
+            {"invoice_id": str(proforma.id), "number": 3, "issue_date": today},
+        )
+        payload = _payload(result)
+        assert payload["invoice"]["number"] == 3
+        assert payload["invoice"]["origin_proforma_id"] == str(proforma.id)
+        assert payload["invoice"]["imported_from"] == "external"
+        assert payload["undeclared_gaps"] == [1, 2]
+
+        again = await client.call_tool(
+            "mark_proforma_issued_externally",
+            {"invoice_id": str(proforma.id), "number": 4, "issue_date": today},
+        )
+        assert again.is_error
+        assert "trasformata in fattura" in again.content[0].text
 
 
 async def test_list_invoice_register_gaps_reads_what_was_declared(

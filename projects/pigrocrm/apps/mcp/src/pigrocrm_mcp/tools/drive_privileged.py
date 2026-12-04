@@ -220,7 +220,8 @@ def register(
 
         `title` is the name in the CRM. `type` is one of `offer`, `contract`, `invoice`,
         `document`. For an invoice already issued by the previous system use
-        `import_issued_invoice` with `pdf_source.drive_file_id`.
+        `import_issued_invoice` with `pdf_source.drive_file_id`; for a proforma it issued,
+        `mark_proforma_issued_externally` with the same `pdf_source`.
 
         The CRM stores only PDF, `.docx`, `.xlsx`, text, PNG/JPEG, XML and Google documents;
         other types are refused without downloading them. If you are not sure, read first with

@@ -423,8 +423,9 @@ describe('InvoiceActions', () => {
     wrap(<InvoiceActions invoice={DRAFT} />)
     expect(screen.queryByRole('button', { name: /segna/i })).toBeNull()
 
+    // A proforma has its own «Segna come emessa» (REB-1192); it is never collected or transmitted.
     wrap(<InvoiceActions invoice={PROFORMA} />)
-    expect(screen.queryByRole('button', { name: /segna/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /segna (incassata|da incassare|trasmessa)/i })).toBeNull()
 
     // Imported: collected here, yes -- the money is still owed to the titolare -- but
     // transmitted by the system that issued it, so only the payment button remains.
@@ -562,6 +563,38 @@ describe('InvoiceActions', () => {
     await userEvent.click(screen.getByRole('button', { name: /XML FatturaPA/i }))
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(detail))
+  })
+
+  /**
+   * REB-1192: a proforma another system issued is marked, not issued here, so the button
+   * sits beside «Emetti» on a draft or confirmed proforma and nowhere else; pressing it opens
+   * the dialog that asks for the number and the date, and the new row goes to the caller.
+   */
+  it('offers «Segna come emessa» on a draft or confirmed proforma, and opens its dialog', async () => {
+    wrap(<InvoiceActions invoice={PROFORMA} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Segna come emessa' }))
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByLabelText('Numero')).toBeInTheDocument()
+  })
+
+  it('offers «Segna come emessa» on a draft proforma too, and not on a fattura or a consumed one', () => {
+    const { unmount } = wrap(<InvoiceActions invoice={DRAFT_PROFORMA} />)
+    expect(screen.getByRole('button', { name: 'Segna come emessa' })).toBeInTheDocument()
+    unmount()
+
+    for (const row of [DRAFT, ISSUED, { ...PROFORMA, status: 'consumed' } as Invoice]) {
+      const { unmount: next } = wrap(<InvoiceActions invoice={row} />)
+      expect(screen.queryByRole('button', { name: 'Segna come emessa' })).toBeNull()
+      next()
+    }
+  })
+
+  it('does not offer «Segna come emessa» to a role the service would refuse', () => {
+    mockAuth.may = false
+    wrap(<InvoiceActions invoice={PROFORMA} />)
+    expect(screen.queryByRole('button', { name: 'Segna come emessa' })).toBeNull()
   })
 
   /** REB-294: a readonly actor is offered nothing the service would answer 403 to.

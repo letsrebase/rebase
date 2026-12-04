@@ -676,7 +676,7 @@ id is a uuid5 of the legal entity, the frequency, the year and the number, so th
 `period_start` and `period_end` are stored so a write finds its lock by the day it is dated, whatever the frequency. The
 checks are `assert_writable` calls, in the service that owns each write: `PurchaseService` (an invoice or credit note,
 by its `iva_period`, the old and the new one: create, update, cancel, delete and restore; a receipt or an expense is in
-no register) and `InvoiceEmission.issue` and `annul` and `IssuedInvoiceImporter.import_issued` (by the issue date, which
+no register) and `InvoiceEmission.issue` and `annul` and `IssuedInvoiceImporter.import_issued` and `issue_externally` (a proforma another system issued, REB-1192: the import's own write, fed by the proforma, counter then proforma row; by the issue date, which
 is how the sales register places a sale; the FatturaPA confirmation checks it too and reports the sentence as the invoice's note). The refusal is a 409 whose sentence names the period («il periodo IVA 1°
 trimestre 2026 è chiuso: riaprilo...»), the same over REST and MCP. A payment, `mark_transmitted_externally`, a draft
 or a proforma, a declared register gap (it changes a listing, not a figure) and the settlement itself are not refused, since none changes a register. The routes and tools sit under the `purchases` module while the sales checks do not: a closed period stays closed if the module is switched off, and is reopened by switching it back on. A write holds a shared advisory

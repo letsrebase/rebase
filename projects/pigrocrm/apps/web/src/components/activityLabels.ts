@@ -176,6 +176,8 @@ const KIND_LABELS: Record<string, string> = {
   annulled: 'Annullata',
   payment_state_changed: 'Stato di pagamento cambiato',
   transmitted_externally: 'Trasmessa esternamente',
+  // Recorded on the proforma and on the invoice that replaces it (REB-1192).
+  issued_externally: 'Emessa da un altro sistema',
   time_bound_to_invoice: 'Ore collegate a una fattura',
 }
 

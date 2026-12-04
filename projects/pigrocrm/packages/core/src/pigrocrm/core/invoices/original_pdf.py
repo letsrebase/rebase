@@ -102,8 +102,9 @@ class OriginalPdfResolver:
             actor,
             ctx.settings,
             feature=DRIVE_FEATURE,
-            # The agent ban for this read is `import_issued_invoice`, and `import_issued`
-            # has already applied it under that name before this is reached. Spelled
+            # The agent ban for this read is the action of the write it belongs to
+            # (`import_issued_invoice` or `mark_proforma_issued_externally`), which has already
+            # applied it under its own name before this is reached. Spelled
             # rather than left to a default, so the exemption is visible where it is
             # taken (see `ALREADY_AUTHORIZED`).
             action=ALREADY_AUTHORIZED,

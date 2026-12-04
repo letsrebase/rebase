@@ -91,6 +91,10 @@ _FORBIDDEN: dict[Method, str] = {
         "InvoiceService",
         "import_issued",
     ): "scrive nel registro fiscale un numero deciso altrove (slice 9 §3)",
+    (
+        "InvoiceService",
+        "issue_externally",
+    ): "scrive nel registro fiscale il numero con cui un sistema esterno ha emesso una proforma",
     ("InvoiceService", "declare_gaps"): "dichiara i buchi del registro fiscale (slice 9 §3.2)",
     (
         "InvoiceService",

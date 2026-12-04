@@ -890,6 +890,12 @@ ROWS: list[Row] = [
     Row("POST", "/api/invoices/{invoice_id}/issue", admin_only=True, body={}),
     Row(
         "POST",
+        "/api/invoices/{invoice_id}/external-issue",
+        admin_only=True,
+        body={"number": 9502, "issue_date": "2026-01-02"},
+    ),
+    Row(
+        "POST",
         "/api/invoices/{invoice_id}/transmitted",
         admin_only=True,
         body={"date": "2026-01-02"},

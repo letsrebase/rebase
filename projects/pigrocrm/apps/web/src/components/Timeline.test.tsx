@@ -216,6 +216,7 @@ describe('Timeline', () => {
           entry({ kind: 'issued', payload: { year: 2026, number: 1 } }),
           entry({ kind: 'payment_state_changed', payload: { payment_status: 'paid' } }),
           entry({ kind: 'transmitted_externally', payload: {} }),
+          entry({ kind: 'issued_externally', payload: { year: 2026, number: 4 } }),
         ]),
       )
       renderWithClient(<Timeline entityType="invoice" entityId="i1" />)
@@ -224,7 +225,14 @@ describe('Timeline', () => {
       expect(screen.getByText('Stato di pagamento cambiato')).toBeInTheDocument()
       expect(screen.getByText('Stato pagamento: incassato')).toBeInTheDocument()
       expect(screen.getByText('Trasmessa esternamente')).toBeInTheDocument()
-      for (const english of ['Confirmed', 'Issued', 'Payment state changed', 'Transmitted externally']) {
+      expect(screen.getByText('Emessa da un altro sistema')).toBeInTheDocument()
+      for (const english of [
+        'Confirmed',
+        'Issued',
+        'Payment state changed',
+        'Transmitted externally',
+        'Issued externally',
+      ]) {
         expect(screen.queryByText(english)).not.toBeInTheDocument()
       }
     })

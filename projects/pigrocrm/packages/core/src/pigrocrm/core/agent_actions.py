@@ -261,6 +261,9 @@ FULL_ACCESS_ACTIONS: frozenset[str] = frozenset(
         # the numbers it will never carry, and the review and confirm steps (REB-365/366)
         # that converge on the same write.
         "import_issued_invoice",
+        # A proforma an external invoicing system issued: the same write into the register, so
+        # the same class as the import.
+        "mark_proforma_issued_externally",
         "declare_invoice_register_gaps",
         "review_invoice_import",
         "confirm_invoice_import",

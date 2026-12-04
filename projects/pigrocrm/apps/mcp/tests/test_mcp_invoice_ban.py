@@ -172,6 +172,7 @@ FORBIDDEN = (
     # row straight into the register (slice 9 §3), and declaring the numbers it will
     # never carry (slice 9 §3.2).
     "import_issued_invoice",
+    "mark_proforma_issued_externally",
     "declare_invoice_register_gaps",
     # REB-365: reads a document's own stored bytes back and reports what would happen
     # to it, gated the same way even though it writes nothing itself -- it exposes the
@@ -430,6 +431,7 @@ FORBIDDEN_SERVICE_CALLS = (
     # `documents/service.py::extract_text`.
     "attachment_text",
     "import_issued",
+    "issue_externally",
     "declare_gaps",
     "review_import",
     "confirm_import",
