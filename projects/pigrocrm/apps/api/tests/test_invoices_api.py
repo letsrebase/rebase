@@ -457,6 +457,72 @@ def test_converting_a_confirmed_proforma_creates_a_new_numbered_row(
     assert logged_in.get(f"/api/invoices/{proforma['id']}").json()["status"] == "consumed"
 
 
+def test_a_proforma_issued_by_an_external_system_becomes_that_invoice(
+    logged_in: TestClient,
+    customer: dict[str, Any],
+    fiscal_profile: dict[str, Any],
+    legal_entity: dict[str, Any],
+) -> None:
+    proforma = logged_in.post(
+        "/api/invoices",
+        json={
+            "customer_id": customer["id"],
+            "type": "proforma",
+            "lines": [{"description": "Consulenza", "unit_price": "500.00"}],
+        },
+    ).json()
+    body = {"number": 3, "issue_date": TODAY, "transmitted_externally_at": TODAY}
+
+    collaborator = _second_actor(logged_in, "collaborator")
+    denied = collaborator.post(f"/api/invoices/{proforma['id']}/external-issue", json=body)
+    assert denied.status_code == 403
+    assert denied.json()["code"] == "permission_denied"
+
+    response = logged_in.post(f"/api/invoices/{proforma['id']}/external-issue", json=body)
+    assert response.status_code == 200, response.text
+    issued = response.json()
+    assert (issued["status"], issued["number"], issued["imported_from"]) == (
+        "issued",
+        3,
+        "external",
+    )
+    assert issued["origin_proforma_id"] == proforma["id"]
+    assert issued["total"] == proforma["total"]
+    assert logged_in.get(f"/api/invoices/{proforma['id']}").json()["status"] == "consumed"
+
+    again = logged_in.post(f"/api/invoices/{proforma['id']}/external-issue", json=body)
+    assert again.status_code == 409
+
+
+def test_an_external_issue_is_refused_at_the_edge_or_for_a_proforma_that_does_not_exist(
+    logged_in: TestClient,
+    customer: dict[str, Any],
+    fiscal_profile: dict[str, Any],
+    legal_entity: dict[str, Any],
+) -> None:
+    proforma = logged_in.post(
+        "/api/invoices",
+        json={
+            "customer_id": customer["id"],
+            "type": "proforma",
+            "lines": [{"description": "Consulenza", "unit_price": "500.00"}],
+        },
+    ).json()
+    url = f"/api/invoices/{proforma['id']}/external-issue"
+
+    before_the_register = logged_in.post(url, json={"number": 1, "issue_date": "1999-12-31"})
+    assert before_the_register.status_code == 422
+    beyond_the_register = logged_in.post(url, json={"number": 10000, "issue_date": TODAY})
+    assert beyond_the_register.status_code == 422
+    assert logged_in.get(f"/api/invoices/{proforma['id']}").json()["status"] == "draft"
+
+    missing = logged_in.post(
+        "/api/invoices/00000000-0000-4000-8000-000000000000/external-issue",
+        json={"number": 1, "issue_date": TODAY},
+    )
+    assert missing.status_code == 404
+
+
 def test_a_refusal_names_the_field_in_the_problem_document(
     logged_in: TestClient, fiscal_profile: dict[str, Any], legal_entity: dict[str, Any]
 ) -> None:

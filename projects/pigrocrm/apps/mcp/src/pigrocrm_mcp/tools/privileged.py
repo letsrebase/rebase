@@ -106,6 +106,7 @@ from pigrocrm.core.gmail.tokens import GoogleTokenClient
 from pigrocrm.core.gmail.transport import GmailTransport
 from pigrocrm.core.invoices.schemas import (
     InvoiceAnnul,
+    InvoiceExternalIssue,
     InvoiceImport,
     InvoiceIssue,
     InvoiceTransmitted,
@@ -428,6 +429,60 @@ def register(
         return {
             "invoice": invoice.model_dump(mode="json"),
             "undeclared_gaps": service.undeclared_gaps(payload.year, legal_entity),
+        }
+
+    @mcp.tool(annotations=DESTRUCTIVE)
+    @guard
+    def mark_proforma_issued_externally(
+        invoice_id: str,
+        number: int,
+        issue_date: str,
+        due_date: str | None = None,
+        transmitted_externally_at: str | None = None,
+        pdf_source: dict[str, Any] | None = None,
+        internal_notes: str | None = None,
+    ) -> dict[str, Any]:
+        """Records that a `draft` or `confirmed` proforma was **issued by an external invoicing
+        system**, under the number and date that system gave it. The proforma becomes `consumed`
+        and a new `issued` invoice takes its place with its customer, lines, totals, memo, period
+        and purchase order as they stand; the year's counter is raised to `number` and never
+        lowered, no XML or PDF of ours is produced, and the invoice becomes a receivable.
+
+        `invoice_id` is the proforma. `number` and `issue_date` (`YYYY-MM-DD`, not in the future)
+        are those of the external invoice. The register refuses a number already in it or
+        declared as a gap, one above the first invoice this CRM issued natively that year, and a
+        date out of order against the neighbouring numbers.
+        `due_date` defaults to the proforma's, then to the customer's terms.
+        `transmitted_externally_at` (`YYYY-MM-DD`, not before `issue_date`) is when that system
+        delivered it. `pdf_source` is its PDF: one of `document_id` (a document in the CRM) or
+        `drive_file_id`. `internal_notes` replaces the proforma's when given.
+
+        **The registration cannot be undone**, like `import_issued_invoice`: the proforma stays
+        consumed and the number stays in the register. The invoice itself follows the usual
+        `annul_invoice` rules (none once `transmitted_externally_at` is set). Check
+        the proforma with `get_invoice` and **ask the person to confirm the number and the date
+        first**. Answers the invoice and `undeclared_gaps`, to declare with
+        `declare_invoice_register_gaps` before issuing the next one.
+        """
+        service = InvoiceService(context.session, context.storage)
+        invoice = service.issue_externally(
+            UUID(invoice_id),
+            InvoiceExternalIssue.model_validate(
+                {
+                    "number": number,
+                    "issue_date": _required_day(issue_date),
+                    "due_date": _day(due_date),
+                    "transmitted_externally_at": _day(transmitted_externally_at),
+                    "pdf_source": pdf_source,
+                    "internal_notes": internal_notes,
+                }
+            ),
+            context.actor,
+        )
+        assert invoice.year is not None  # an issued invoice always has its year
+        return {
+            "invoice": invoice.model_dump(mode="json"),
+            "undeclared_gaps": service.undeclared_gaps(invoice.year, invoice.legal_entity_id),
         }
 
     @mcp.tool(annotations=DESTRUCTIVE)

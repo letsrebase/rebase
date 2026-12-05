@@ -18,6 +18,7 @@ export type InvoiceLine = components['schemas']['InvoiceLineRead']
 export type InvoiceLineInput = components['schemas']['InvoiceLineIn']
 export type InvoicePage = components['schemas']['InvoicePage']
 export type InvoiceArtifact = components['schemas']['InvoiceArtifact']
+export type ExternalIssueBody = components['schemas']['InvoiceExternalIssue']
 export type FiscalProfile = components['schemas']['FiscalProfileRead']
 export type Activity = components['schemas']['ActivityRead']
 /** What the detail page has on screen and has not saved, for the live preview (REB-1188). */
@@ -410,6 +411,28 @@ export function useIssueInvoice(invoiceId: string) {
       // becomes `consumed` and the new fattura is a separate row), so both ids are
       // invalidated.
       invalidate(invoiceId)
+      invalidate(issued.id)
+    },
+  })
+}
+
+/**
+ * A proforma another system issued becomes that system's invoice (REB-1192). Like
+ * `useIssueInvoice` the answer is a *different* row from the one the mutation is about, so
+ * both ids are invalidated.
+ */
+export function useMarkIssuedExternally(proformaId: string) {
+  const invalidate = useInvoiceInvalidation()
+  return useMutation({
+    mutationFn: (body: ExternalIssueBody) =>
+      unwrap(
+        api.POST('/api/invoices/{invoice_id}/external-issue', {
+          params: { path: { invoice_id: proformaId } },
+          body,
+        }),
+      ),
+    onSuccess: (issued) => {
+      invalidate(proformaId)
       invalidate(issued.id)
     },
   })

@@ -165,7 +165,10 @@ DEFAULT_BUDGET_BYTES = 110_800
 # `create_cost_category` and `update_cost_category` (a full-access administrator's), measured at
 # 151,651.
 # REB-1181: 152.1 KB, up from 151.7 KB, for `get_home_overview` above, measured at 152,066.
-FULL_ACCESS_BUDGET_BYTES = 152_100
+# REB-1192: 154.25 KB, up from 152.1 KB, for `mark_proforma_issued_externally` (a full-access
+# administrator's: a proforma, the number and date of the external invoice, and what an import
+# also takes) and the register refusals its description lists, measured at 154,217.
+FULL_ACCESS_BUDGET_BYTES = 154_250
 
 # A name starting with one of these reads. The tools that read without such a name are
 # listed, so adding one is a decision somebody wrote down.
@@ -189,6 +192,7 @@ _IRREVERSIBLE = {
     "annul_invoice",
     "mark_invoice_transmitted",
     "import_issued_invoice",
+    "mark_proforma_issued_externally",
     "confirm_invoice_import",
     "declare_invoice_register_gaps",
     "recalculate_rates",

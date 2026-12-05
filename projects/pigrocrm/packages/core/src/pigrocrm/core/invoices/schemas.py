@@ -477,6 +477,31 @@ class InvoiceImport(BaseModel):
     imported_from: Literal["external"] = "external"
 
 
+class InvoiceExternalIssue(BaseModel):
+    """What a person declares when a proforma was issued by an external invoicing system: the
+    register number and the date the invoice carries there, and nothing the proforma already
+    says (customer, lines, totals, memo, period, purchase order).
+
+    `number` and `issue_date` are bound like an import's (`InvoiceImport`): the counter follows
+    the declared number, so a slipped five-digit value is refused at the schema, before any lock.
+    `due_date` defaults to the proforma's own, then to the customer's terms from the issue date,
+    as an emission would; a caller that has no reason to move it leaves it out. `pdf_source` is
+    the issuer's PDF, with the shape and the checks of an import's. `internal_notes` replaces the
+    proforma's when given.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    number: int = Field(ge=1, le=MAX_NUMBER)
+    # Bounded to the register's own years (`InvoiceImport.year`), so a date outside them is a
+    # 422 here and not an error raised later, when the import's declaration is built from it.
+    issue_date: dt.date = Field(ge=dt.date(2000, 1, 1), le=dt.date(2100, 12, 31))
+    due_date: dt.date | None = None
+    transmitted_externally_at: dt.date | None = None
+    pdf_source: PdfSource | None = None
+    internal_notes: SafeStr | None = None
+
+
 class RegisterGapIn(BaseModel):
     """One declared hole in the numbering sequence -- a `number` the previous system
     used but that will never be imported, with the reason a reader needs (spec 9 §3.4)."""

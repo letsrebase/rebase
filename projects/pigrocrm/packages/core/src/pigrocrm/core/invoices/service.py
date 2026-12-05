@@ -7,7 +7,8 @@ working on one `InvoiceContext` (one session, one transaction):
 * `emission.InvoiceEmission`: `issue`, `annul`, `mark_transmitted_externally`;
 * `register.RegisterGaps`: the numbers a register will never carry;
 * `importing.InvoiceImporter` and `issued_import.IssuedInvoiceImporter`: reviewing and
-  confirming FatturaPA files, and registering an invoice another system issued;
+  confirming FatturaPA files, and registering an invoice another system issued (or a
+  proforma such a system issued, `external_issue`);
 * `original_pdf.OriginalPdfResolver`: where an imported invoice's original PDF is;
 * `artifacts.InvoiceArtifacts`: the PDF and the FatturaPA file.
 
@@ -48,6 +49,7 @@ from pigrocrm.core.invoices.schemas import (
     InvoiceAnnul,
     InvoiceArtifact,
     InvoiceCreate,
+    InvoiceExternalIssue,
     InvoiceImport,
     InvoiceIssue,
     InvoiceLineIn,
@@ -207,6 +209,13 @@ class InvoiceService:
             xml_hash_sha256=xml_hash_sha256,
             imported_from=imported_from,
         )
+
+    def issue_externally(
+        self, proforma_id: UUID, data: InvoiceExternalIssue, actor: Actor
+    ) -> InvoiceRead:
+        """A proforma an external invoicing system issued becomes that system's invoice on
+        the register: the proforma is consumed, the counter follows the declared number."""
+        return self.issued_import.issue_externally(proforma_id, data, actor)
 
     def review_import(
         self, document_ids: Sequence[UUID], actor: Actor

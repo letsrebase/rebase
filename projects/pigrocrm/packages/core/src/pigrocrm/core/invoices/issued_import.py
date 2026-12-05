@@ -10,6 +10,7 @@ from pigrocrm.core.actor import Actor
 from pigrocrm.core.collaborators.forecast import EngagementForecastService
 from pigrocrm.core.db.clock import today_local
 from pigrocrm.core.db.transactions import savepoint
+from pigrocrm.core.due_items.forecast import ForecastService
 from pigrocrm.core.due_items.service import DueItemService
 from pigrocrm.core.errors import Conflict, ValidationFailed
 from pigrocrm.core.fiscal.schemas import FiscalSnapshot
@@ -21,6 +22,8 @@ from pigrocrm.core.invoices.checks import (
 )
 from pigrocrm.core.invoices.constants import ENTITY
 from pigrocrm.core.invoices.context import InvoiceContext
+from pigrocrm.core.invoices.external_issue import ProformaRead, ProformaSource
+from pigrocrm.core.invoices.lines import computed_from_stored, persist_lines
 from pigrocrm.core.invoices.models import Invoice, InvoiceLine
 from pigrocrm.core.invoices.naming import number_complete
 from pigrocrm.core.invoices.original_pdf import FetchedPdf, OriginalPdfResolver
@@ -28,6 +31,7 @@ from pigrocrm.core.invoices.schemas import (
     CURRENCY,
     SDI_DOCUMENT_TYPE,
     SNAPSHOT_VERSION,
+    InvoiceExternalIssue,
     InvoiceImport,
     InvoiceRead,
     InvoiceSnapshot,
@@ -37,6 +41,8 @@ from pigrocrm.core.legal_entities.models import LegalEntity
 from pigrocrm.core.money import round_money
 from pigrocrm.core.organizations.models import Organization
 from pigrocrm.core.text import PDF_MIME
+
+EXTERNAL_ISSUE_ACTION = "mark_proforma_issued_externally"
 
 IMPORT_ACTION = "import_issued_invoice"
 
@@ -148,6 +154,68 @@ class IssuedInvoiceImporter:
         unbacked claim, since nothing on that door supplies or checks an XML document.
         """
         actor.require_admin(IMPORT_ACTION)
+        return self._register(
+            data,
+            actor,
+            legal_entity_id=legal_entity_id,
+            xml_document_id=xml_document_id,
+            xml_hash_sha256=xml_hash_sha256,
+            imported_from=imported_from,
+            commit=commit,
+        )
+
+    def issue_externally(
+        self,
+        proforma_id: UUID,
+        data: InvoiceExternalIssue,
+        actor: Actor,
+        *,
+        commit: bool = True,
+    ) -> InvoiceRead:
+        """Record that an external invoicing system issued `proforma_id` (a `draft` or
+        `confirmed` proforma): the proforma becomes `consumed` and a new `issued` invoice,
+        numbered as `data` declares, takes its place.
+
+        It is an import whose declaration is the proforma itself (`ProformaSource`), so it is
+        `import_issued`'s own write: the same register rules (a number already taken, a
+        declared gap, a year PigroCRM has issued in, chronology), the same counter movement,
+        due item and snapshot, the same original PDF handling. What differs is the proforma's
+        half: the invoice carries its purchase order, withholding rate and custom fields, copies
+        its lines as stored (discounts and the contract period they bill included), points at it
+        with `origin_proforma_id`, and the forecasts of the proforma and of the periods its lines
+        bill are synced as `issue` does, so the receivable is counted once.
+
+        **Lock order is `issue`'s: the year's counter, then the proforma's row.** The proforma
+        is read once to refuse the obvious and to build the declaration the import checks, and
+        read again under its lock; if it changed in between (a line edited, the customer
+        moved), the request is refused rather than written from a stale read.
+        """
+        actor.require_admin(EXTERNAL_ISSUE_ACTION)
+        source = ProformaSource(proforma_id, data)
+        read = source.read(self.ctx, locked=False)
+        return self._register(
+            read.declared,
+            actor,
+            legal_entity_id=read.proforma.legal_entity_id,
+            commit=commit,
+            source=source,
+        )
+
+    def _register(
+        self,
+        data: InvoiceImport,
+        actor: Actor,
+        *,
+        legal_entity_id: UUID | None = None,
+        xml_document_id: UUID | None = None,
+        xml_hash_sha256: str | None = None,
+        imported_from: str | None = None,
+        commit: bool = True,
+        source: ProformaSource | None = None,
+    ) -> InvoiceRead:
+        """The write both doors share, after each has applied its own action check; the
+        order and the reasons are `import_issued`'s. With a `source`, the proforma it
+        names is locked right after the counter and consumed in the same SAVEPOINT."""
         ctx = self.ctx
         customer = ctx.check_owner(data.customer_id, data.deal_id)
         self._check_declared(data, today=today_local())
@@ -174,6 +242,7 @@ class IssuedInvoiceImporter:
         _, profile = ctx.regime(legal_entity.id)
         snapshot = build_snapshot(ctx, data.customer_id, profile, actor, legal_entity.id)
         counter = ctx.repo.lock_counter(legal_entity.id, data.year)
+        locked = self._lock_proforma(source, data) if source is not None else None
         self._check_register_rules(legal_entity.id, data)
 
         def concurrent_number(exc: IntegrityError) -> Conflict:
@@ -194,8 +263,9 @@ class IssuedInvoiceImporter:
                 xml_document_id=xml_document_id,
                 xml_hash_sha256=xml_hash_sha256,
                 imported_from=imported_from,
+                proforma=locked.proforma if locked is not None else None,
             )
-            self._add_lines(invoice, data)
+            self._add_lines(invoice, data, locked.lines if locked is not None else None)
             DueItemService(ctx.session).open_for_invoice(
                 invoice,
                 paid_on=data.payment_date if data.payment_status == "paid" else None,
@@ -207,21 +277,63 @@ class IssuedInvoiceImporter:
                     invoice, data, pdf_source, actor
                 )
             counter.last_number = max(counter.last_number, data.number)
-            ctx.activities.record(
-                ENTITY,
-                invoice.id,
-                "imported",
-                actor,
-                {
-                    "year": data.year,
-                    "number": data.number,
-                    "total": str(data.total),
-                    "imported_from": data.imported_from,
-                },
-            )
+            if locked is None:
+                ctx.activities.record(
+                    ENTITY,
+                    invoice.id,
+                    "imported",
+                    actor,
+                    {
+                        "year": data.year,
+                        "number": data.number,
+                        "total": str(data.total),
+                        "imported_from": data.imported_from,
+                    },
+                )
+            else:
+                locked.proforma.status = "consumed"
+                ctx.activities.record(
+                    ENTITY,
+                    invoice.id,
+                    "issued_externally",
+                    actor,
+                    {
+                        "year": data.year,
+                        "number": data.number,
+                        "total": str(data.total),
+                        "imported_from": invoice.imported_from,
+                        "origin_proforma_id": str(locked.proforma.id),
+                    },
+                )
+                ctx.activities.record(
+                    ENTITY,
+                    locked.proforma.id,
+                    "issued_externally",
+                    actor,
+                    {"year": data.year, "number": data.number, "invoice_id": str(invoice.id)},
+                )
+        if locked is not None:
+            # The forecasts the proforma stands for, outside the SAVEPOINT as in `issue`
+            # (REB-997): its own, and the contract periods its lines bill, so the receivable
+            # is the invoice's due item and is not also counted as still to invoice.
+            forecasts = ForecastService(ctx.session)
+            forecasts.sync_invoice(locked.proforma.id)
+            forecasts.sync_invoice(invoice.id)
         if commit:
             ctx.session.commit()
         return ctx.get(invoice.id)
+
+    def _lock_proforma(self, source: ProformaSource, declared: InvoiceImport) -> ProformaRead:
+        """The proforma, locked under the counter and read again: what it says now has to be
+        what the checks above ran on."""
+        locked = source.read(self.ctx, locked=True)
+        if locked.declared != declared:
+            raise Conflict(
+                ENTITY,
+                "la proforma e' cambiata mentre la segnavi come emessa: ricontrolla e riprova",
+                proforma_id=str(source.proforma_id),
+            )
+        return locked
 
     def _check_declared(self, data: InvoiceImport, *, today: date) -> None:
         """The refusals that are facts about the input alone."""
@@ -311,6 +423,7 @@ class IssuedInvoiceImporter:
         xml_document_id: UUID | None,
         xml_hash_sha256: str | None,
         imported_from: str | None,
+        proforma: Invoice | None = None,
     ) -> Invoice:
         ctx = self.ctx
         return ctx.repo.add(
@@ -340,11 +453,16 @@ class IssuedInvoiceImporter:
                 # withheld, never declared itself (REB-994).
                 withholding_amount=data.withholding_amount,
                 split_payment=data.split_payment,
-                net_receivable=round_money(
+                # The proforma's own figure when there is one: the same arithmetic, read and
+                # not repeated.
+                net_receivable=proforma.net_receivable
+                if proforma is not None
+                else round_money(
                     data.total
                     - data.withholding_amount
                     - (data.vat_amount if data.split_payment else Decimal("0.00"))
                 ),
+                withholding_rate=proforma.withholding_rate if proforma is not None else None,
                 # Born unpaid: the due item below settles it, and `DueItemService` is the
                 # only writer of the two columns from here on (§ 1.1).
                 payment_status="unpaid",
@@ -355,11 +473,29 @@ class IssuedInvoiceImporter:
                 xml_hash_sha256=xml_hash_sha256,
                 snapshot=snapshot.model_dump(mode="json"),
                 snapshot_version=SNAPSHOT_VERSION,
-                custom_fields={},
+                custom_fields=dict(proforma.custom_fields) if proforma is not None else {},
+                origin_proforma_id=proforma.id if proforma is not None else None,
+                # The customer's order answers the proforma, and the invoice answers it in turn
+                # (REB-693).
+                purchase_order_number=proforma.purchase_order_number if proforma else None,
+                purchase_order_date=proforma.purchase_order_date if proforma else None,
+                purchase_order_tender_code=(
+                    proforma.purchase_order_tender_code if proforma else None
+                ),
+                purchase_order_project_code=(
+                    proforma.purchase_order_project_code if proforma else None
+                ),
             )
         )
 
-    def _add_lines(self, invoice: Invoice, data: InvoiceImport) -> None:
+    def _add_lines(
+        self, invoice: Invoice, data: InvoiceImport, copied: list[InvoiceLine] | None = None
+    ) -> None:
+        if copied is not None:
+            # A proforma's lines as stored, with the discounts and the contract period they
+            # bill that the declaration has no field for: what `issue` copies, not recomputed.
+            persist_lines(self.ctx.repo, invoice, computed_from_stored(copied))
+            return
         for index, line in enumerate(data.lines, start=1):
             self.ctx.repo.add_line(
                 InvoiceLine(

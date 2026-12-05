@@ -22,6 +22,7 @@ from pigrocrm.core.invoices.schemas import (
     InvoiceAnnul,
     InvoiceArtifact,
     InvoiceCreate,
+    InvoiceExternalIssue,
     InvoiceImport,
     InvoiceIssue,
     InvoiceLineIn,
@@ -416,6 +417,22 @@ def issue(
     of this endpoint never has to make a separate call to see the PDF/XML.
     """
     return _service(session, storage, settings).issue_and_render(invoice_id, data, actor)
+
+
+@router.post("/{invoice_id}/external-issue", response_model=InvoiceRead)
+def external_issue(
+    invoice_id: UUID,
+    data: InvoiceExternalIssue,
+    session: SessionDep,
+    storage: StorageDep,
+    settings: SettingsDep,
+    actor: ActorDep,
+) -> InvoiceRead:
+    """Admin only, enforced by the service. `{invoice_id}` is a `draft` or `confirmed`
+    proforma that an external invoicing system issued: it is consumed and the new `issued`
+    invoice, numbered as `data` declares, is the answer. Irreversible like an import: the
+    year's counter follows the number and no PDF or XML of ours is produced."""
+    return _service(session, storage, settings).issue_externally(invoice_id, data, actor)
 
 
 @router.post("/{invoice_id}/annul", response_model=InvoiceRead)

@@ -1815,6 +1815,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/invoices/{invoice_id}/external-issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * External Issue
+         * @description Admin only, enforced by the service. `{invoice_id}` is a `draft` or `confirmed`
+         *     proforma that an external invoicing system issued: it is consumed and the new `issued`
+         *     invoice, numbered as `data` declares, is the answer. Irreversible like an import: the
+         *     year's counter follows the number and no PDF or XML of ours is produced.
+         */
+        post: operations["external_issue_api_invoices__invoice_id__external_issue_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invoices/{invoice_id}/annul": {
         parameters: {
             query?: never;
@@ -14796,6 +14819,35 @@ export interface components {
             date_from?: string | null;
             /** Date To */
             date_to?: string | null;
+        };
+        /**
+         * InvoiceExternalIssue
+         * @description What a person declares when a proforma was issued by an external invoicing system: the
+         *     register number and the date the invoice carries there, and nothing the proforma already
+         *     says (customer, lines, totals, memo, period, purchase order).
+         *
+         *     `number` and `issue_date` are bound like an import's (`InvoiceImport`): the counter follows
+         *     the declared number, so a slipped five-digit value is refused at the schema, before any lock.
+         *     `due_date` defaults to the proforma's own, then to the customer's terms from the issue date,
+         *     as an emission would; a caller that has no reason to move it leaves it out. `pdf_source` is
+         *     the issuer's PDF, with the shape and the checks of an import's. `internal_notes` replaces the
+         *     proforma's when given.
+         */
+        InvoiceExternalIssue: {
+            /** Number */
+            number: number;
+            /**
+             * Issue Date
+             * Format: date
+             */
+            issue_date: string;
+            /** Due Date */
+            due_date?: string | null;
+            /** Transmitted Externally At */
+            transmitted_externally_at?: string | null;
+            pdf_source?: components["schemas"]["PdfSource"] | null;
+            /** Internal Notes */
+            internal_notes?: string | null;
         };
         /**
          * InvoiceImport
@@ -37194,6 +37246,129 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["InvoiceIssue"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceRead"];
+                };
+            };
+            /** @description Permission denied: the actor does not have the required role. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** Type */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail: string;
+                        /** Code */
+                        code: string;
+                        /** Instance */
+                        instance: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description The requested resource does not exist or was removed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** Type */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail: string;
+                        /** Code */
+                        code: string;
+                        /** Instance */
+                        instance: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description The request conflicts with the current state of the resource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** Type */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail: string;
+                        /** Code */
+                        code: string;
+                        /** Instance */
+                        instance: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description A domain rule was not met (application/problem+json), or the request's body, parameters or path did not have the expected shape and never reached the endpoint (application/json). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** Type */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail: string;
+                        /** Code */
+                        code: string;
+                        /** Instance */
+                        instance: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    external_issue_api_invoices__invoice_id__external_issue_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceExternalIssue"];
             };
         };
         responses: {

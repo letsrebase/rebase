@@ -170,6 +170,9 @@ export const MIN_ROLE = {
   // Registering an invoice issued elsewhere: the start page's invoice door (REB-224) is
   // the admin's, because the import its handoff asks the assistant for is.
   import_issued_invoice: 'admin',
+  // «Segna come emessa» on a proforma: the same register write as the import, admin in the
+  // service.
+  mark_proforma_issued_externally: 'admin',
   // «Importa» on the Fatture page (REB-758): the review reads and the confirmation writes
   // the register, both admin in the service, so the button asks for the write.
   review_invoice_import: 'admin',
