@@ -22,7 +22,7 @@ procedure, the Drive folders and the sharing rules are the `google-docs` skill
 uv run tooling/google-docs/build_reference.py           # after a brand change only
 python3 tooling/google-docs/figure.py flow.html flow.png --size 960x470
 uv run tooling/google-docs/render.py doc.md              # writes doc.docx
-uv run tooling/google-docs/sign.py sign quote.pdf --signature ~/.config/rebase/signatures/<name>.png
+uv run tooling/google-docs/sign.py sign offer.pdf --signature ~/.config/rebase/signatures/<name>.png
 ```
 
 `build_reference.py` and `render.py` declare their one dependency (`python-docx`)
