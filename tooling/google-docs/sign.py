@@ -6,7 +6,7 @@
 
     uv run tooling/google-docs/sign.py prepare signature.pdf ~/.config/rebase/signatures/me.png
     uv run tooling/google-docs/sign.py prepare photo.jpg ~/.config/rebase/signatures/me.png
-    uv run tooling/google-docs/sign.py sign quote.pdf --signature ~/.config/rebase/signatures/me.png
+    uv run tooling/google-docs/sign.py sign offer.pdf --signature ~/.config/rebase/signatures/me.png
 
 `prepare` takes either a PDF whose first page carries only the signature (a blank page
 signed in macOS Preview, «Strumenti > Firma», is the cleanest source) or a photo of a

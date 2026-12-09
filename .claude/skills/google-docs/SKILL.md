@@ -1,7 +1,7 @@
 ---
 name: google-docs
 description: >-
-  Use when writing a Google Doc for rebase: a proposal for a client or a partner, a brief, notes for a meeting, a summary to share, a quote, a contract or any other document Rebase S.r.l. issues, anything that lands in rebase's Drive. The template, the Markdown-to-Doc pipeline, the figures, the Drive folders, the preview before handing it over, the signed copy, and who it may be shared with. Triggers on «Google Doc», «documento», «proposta da mostrare», «prepara un doc», «template», «preventivo», «fattura», «contratto», «firma il PDF», and on a request to turn an analysis or a conversation into something to show.
+  Use when writing a Google Doc for rebase: a proposal for a client or a partner, a brief, notes for a meeting, a summary to share, an offer (the priced proposal to a client), a contract or any other document Rebase S.r.l. issues, anything that lands in rebase's Drive. The template, the Markdown-to-Doc pipeline, the figures, the Drive folders, the preview before handing it over, the signed copy, and who it may be shared with. Triggers on «Google Doc», «documento», «proposta da mostrare», «prepara un doc», «template», «offerta», «preventivo», «fattura», «contratto», «firma il PDF», and on a request to turn an analysis or a conversation into something to show.
 ---
 
 # Google Docs for rebase
@@ -19,7 +19,7 @@ title, the headings, the tables, the logo in the header and the footer all come 
 - **Folders:** `Documenti/` (Drive id `1ycFZNWa9O0YMbsOC-ZokANgeIoziejZx`), shared as
   editors with Lorenzo and Ivan, sorted by kind first and counterpart second (Lorenzo,
   2026-11-27). `Template/` holds only the template Doc («Template documento rebase») and
-  `Interno/` what only the team reads. `Preventivi e contratti/<counterpart>/`,
+  `Interno/` what only the team reads. `Offerte e contratti/<counterpart>/`,
   `Fatture/<counterpart>/` and `Altri documenti/<counterpart>/` (proposals, briefs,
   partnership documents) hold what that counterpart may read. Create a counterpart's
   folder with its first document of that kind.
@@ -89,7 +89,7 @@ it. Test shares go to the team's own addresses only.
 
 ## Rebase S.r.l.'s own documents
 
-A quote, an invoice, a contract or any other document the company issues follows the
+An offer, an invoice, a contract or any other document the company issues follows the
 folders above, on the ciao@ Drive only, and is shared with nobody beyond the folder's
 current access (Lorenzo, 2026-11-27; a folder shared between Lorenzo's and Ivan's own
 company mailboxes replaces it once those exist).
@@ -97,13 +97,21 @@ company mailboxes replaces it once those exist).
 - **Two copies, nothing else.** The editable Google Doc in the counterpart's folder, and
   the signed PDF in its `Firmati/` subfolder. An unsigned PDF export is a working file:
   it goes to the bin once the signed one exists.
-- **Names.** `Preventivo n. <N>-<year> · <counterpart> · <subject>`, the same shape for
+- **An offer, never a quote.** What rebase proposes to a client with a price is an
+  "Offerta", in the title, the file name and every message about it, never a
+  "Preventivo" (Lorenzo, 2026-12-09). A third party's own wording stays theirs: a grant
+  call that asks for a "preventivo" gets one under that name.
+- **Names.** `Offerta n. <N>-<year> · <counterpart> · <subject>`, the same shape for
   `Contratto` and the other kinds, and ` · firmato` before `.pdf` on the signed copy
-  (`sign.py` writes that name). Numbers run per kind and per calendar year; the next one
-  is the highest a Drive search for `Preventivo n.` and the year finds, plus one.
-  `import_to_google_doc` cuts a `file_name` at its last period as if it were an
-  extension («Rossi S.r.l. · ...» became «Rossi S.r.l», observed 2026-11-27): rename the
-  Doc with `update_drive_file` right after the import.
+  (`sign.py` writes that name). Numbers run per kind and per calendar year; the next
+  offer is the highest number among the year's `Offerta n.` documents rebase issued,
+  plus one, read before the `-` or the `/`. The one `Preventivo n.` rebase issued under
+  the old name, MEVIA's `Preventivo n. 1/2026`, counts too, so 2026 stays one series; a
+  quote rebase received from a supplier (`... · ricevuto ...`) does not. `import_to_google_doc`
+  cuts a `file_name` at its last period as if it were an extension («Rossi S.r.l. · ...»
+  became «Rossi S.r.l», observed 2026-11-27): pass the name with `.docx` at the end,
+  which is the period it cuts (observed 2026-12-09), or rename the Doc with
+  `update_drive_file` right after the import.
 - **Who signs.** Each director represents the company alone for ordinary acts; the
   statute in the company's visura lists the extraordinary ones that need both directors,
   among them assigning or exclusively licensing intellectual property. A document that
@@ -114,10 +122,16 @@ company mailboxes replaces it once those exist).
 
 `tooling/google-docs/sign.py` lays a person's signature on the `Firma:` line of a
 rendered PDF, kept under the line of text above it; leave an empty paragraph (`&nbsp;`
-between blank lines) above `Firma:` in the Markdown so it has room. The signature image is personal: it lives only at
+between blank lines) above `Firma:` in the Markdown so it has room. `sign.py` searches
+`Firma:` case-sensitively on the last page that carries it and refuses that page when
+it appears twice, so rebase's line is the only `Firma:` there and the counterpart signs
+on a line labelled with a lowercase f ("Timbro e firma:"; "Timbro e Firma:" would
+collide).
+
+The signature image is personal: it lives only at
 `~/.config/rebase/signatures/<firstname-lastname>.png` on the machine that signs, mode
 600, never in the repository, in Drive or on the board. It is applied only when its owner
-asks for that specific document in the session; a general «firma i preventivi» is not
+asks for that specific document in the session; a general "firma le offerte" is not
 that request, and nobody's signature is applied for somebody else.
 
 ```bash
