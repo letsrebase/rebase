@@ -21,6 +21,7 @@ from pigrocrm.core.invoices.checks import (
     check_issue_date,
     check_positive_total,
     check_transmission_date,
+    refuse_external_issuer,
 )
 from pigrocrm.core.invoices.constants import ENTITY, ZERO
 from pigrocrm.core.invoices.context import InvoiceContext
@@ -117,13 +118,17 @@ class InvoiceEmission:
         ctx = self.ctx
         today = today_local()
         source = ctx.require(invoice_id)
-        ctx.writing_legal_entity(source.legal_entity_id)
+        issuer = ctx.writing_legal_entity(source.legal_entity_id)
         issue_date = data.issue_date or today
         year = issue_date.year
         check_issue_date(issue_date, today)
         ctx.iva_locks.assert_writable(ENTITY, "issue_date", source.legal_entity_id, issue_date)
         from_proforma = source.type == "proforma"
         check_issuable(source, from_proforma=from_proforma)
+        # REB-1195: after the state check, so an issued or consumed document still says what
+        # it is, and before the counter lock, so nothing is taken from a register that
+        # belongs to another system.
+        refuse_external_issuer(issuer, from_proforma=from_proforma)
 
         # Step 2. From here on, every other emission of this legal entity for this year
         # waits; another legal entity's register has a lock of its own (REB-619).

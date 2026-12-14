@@ -168,6 +168,25 @@ def test_replacing_the_lines_recomputes_the_total(
     assert [line["line_number"] for line in lines] == [1]
 
 
+def test_issuing_is_refused_for_a_legal_entity_whose_invoices_another_system_issues(
+    logged_in: TestClient,
+    customer: dict[str, Any],
+    fiscal_profile: dict[str, Any],
+    legal_entity: dict[str, Any],
+) -> None:
+    """REB-1195: a conflict that points at «Segna come emessa», and no number consumed."""
+    from legal_entities_helpers import legal_entity_url
+
+    url = legal_entity_url(logged_in)
+    row = logged_in.get(url.rsplit("/", 1)[0]).json()[0]
+    logged_in.put(url, json={"legal_name": row["legal_name"], "invoice_issuer": "external"})
+    draft = _draft(logged_in, customer["id"])
+    response = logged_in.post(f"/api/invoices/{draft['id']}/issue", json={})
+    assert response.status_code == 409, response.text
+    assert "scrivi una proforma" in response.text
+    assert logged_in.get(f"/api/invoices/{draft['id']}").json()["status"] == "draft"
+
+
 def test_issuing_assigns_a_number_and_produces_both_artefacts(
     logged_in: TestClient,
     customer: dict[str, Any],

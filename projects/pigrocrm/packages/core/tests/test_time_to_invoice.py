@@ -564,3 +564,29 @@ def test_the_same_entry_twice_in_one_selection_is_billed_once(
     assert [(quantity, price) for _, quantity, price, _ in lines] == [
         (Decimal("1.00"), Decimal("80"))
     ]
+
+
+def test_hours_of_a_legal_entity_issued_elsewhere_cannot_become_a_draft(
+    db_session: Session,
+    billable_deal_id: UUID,
+    seeded_user_id: UUID,
+    local_storage: LocalFileStorage,
+) -> None:
+    """REB-1195: refused whole, so the hours stay unbilled and no draft is left behind."""
+    from sqlalchemy import func, select
+
+    from pigrocrm.core.invoices.models import Invoice
+    from pigrocrm.core.legal_entities.repository import LegalEntityRepository
+
+    entry = _log(
+        db_session, billable_deal_id, seeded_user_id, day=date(2026, 3, 1), hours="2", rate="80"
+    )
+    entity = LegalEntityRepository(db_session).default()
+    assert entity is not None
+    entity.invoice_issuer = "external"
+    db_session.flush()
+    with pytest.raises(Conflict, match="proforma"):
+        TimeBilling(db_session, local_storage).bind_to_invoice(
+            billable_deal_id, BindTimeRequest(entry_ids=[entry.id]), ADMIN
+        )
+    assert db_session.scalar(select(func.count()).select_from(Invoice)) == 0

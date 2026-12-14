@@ -12,7 +12,7 @@ from uuid import UUID
 import pytest
 from frozen_clock import freeze_today
 from lxml import etree
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from pigrocrm.core.activities.service import ActivityService
@@ -120,6 +120,58 @@ def _draft(service: InvoiceService, customer_id: UUID, price: str = "1000.00") -
         ),
         ADMIN,
     ).id
+
+
+# --- an entity whose invoices another system issues (REB-1195) ----------------------
+
+
+def _made_external(db_session: Session) -> None:
+    from pigrocrm.core.legal_entities.repository import LegalEntityRepository
+
+    entity = LegalEntityRepository(db_session).default()
+    assert entity is not None
+    entity.invoice_issuer = "external"
+    db_session.flush()
+
+
+def test_an_external_issuer_refuses_to_issue_a_draft_and_consumes_no_number(
+    service: InvoiceService, db_session: Session
+) -> None:
+    from pigrocrm.core.invoices.models import InvoiceCounter
+
+    draft_id = _draft(service, _customer(db_session))
+    _made_external(db_session)
+    with pytest.raises(Conflict, match="scrivi una proforma"):
+        service.issue(draft_id, InvoiceIssue(), ADMIN)
+    assert service.get(draft_id, ADMIN).status == "draft"
+    assert db_session.scalars(select(InvoiceCounter)).first() is None
+
+
+def test_an_external_issuer_does_not_mask_the_state_of_an_issued_document(
+    service: InvoiceService, db_session: Session
+) -> None:
+    issued = service.issue(_draft(service, _customer(db_session)), InvoiceIssue(), ADMIN)
+    _made_external(db_session)
+    with pytest.raises(Conflict, match="gia' stata emessa"):
+        service.issue(issued.id, InvoiceIssue(), ADMIN)
+
+
+def test_an_external_issuer_refuses_to_issue_a_confirmed_proforma(
+    service: InvoiceService, db_session: Session
+) -> None:
+    proforma = service.create(
+        InvoiceCreate(
+            customer_id=_customer(db_session),
+            type="proforma",
+            lines=[InvoiceLineIn(description="Consulenza", unit_price=Decimal("100.00"))],
+        ),
+        ADMIN,
+    )
+    service.confirm_proforma(proforma.id, ADMIN)
+    _made_external(db_session)
+    with pytest.raises(Conflict, match="Segna come emessa"):
+        service.issue(proforma.id, InvoiceIssue(), ADMIN)
+    assert service.get(proforma.id, ADMIN).status == "confirmed"
 
 
 # --- the number ---------------------------------------------------------------------

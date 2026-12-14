@@ -52,6 +52,7 @@ function legal_entity(id: string, name: string, overrides: Partial<LegalEntityRe
     fiscal_year_end_month: 12,
     fiscal_year_end_day: 31,
     registration_date: null,
+    invoice_issuer: 'crm',
     place: { status: 'unknown' },
     pack_id: null,
     social_security_surcharge: false,

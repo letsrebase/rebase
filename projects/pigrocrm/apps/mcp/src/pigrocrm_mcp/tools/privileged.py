@@ -275,6 +275,9 @@ def register(
     def issue_invoice(invoice_id: str, issue_date: str | None = None) -> dict[str, Any]:
         """Issues an invoice: **consumes a register number and cannot be undone**.
 
+        Refused for a legal entity with `invoice_issuer` `external`: use
+        `mark_proforma_issued_externally`.
+
         The number is sequential and gapless. A correction is an annulment plus a new
         invoice. `issue_date` in `YYYY-MM-DD` format, today if omitted: it must fall in the
         current year and not precede the last invoice issued.
@@ -446,7 +449,8 @@ def register(
         system**, under the number and date that system gave it. The proforma becomes `consumed`
         and a new `issued` invoice takes its place with its customer, lines, totals, memo, period
         and purchase order as they stand; the year's counter is raised to `number` and never
-        lowered, no XML or PDF of ours is produced, and the invoice becomes a receivable.
+        lowered, no XML or PDF of ours is produced, and the invoice becomes a receivable. It is the
+        only way a proforma of a legal entity with `invoice_issuer` `external` becomes an invoice.
 
         `invoice_id` is the proforma. `number` and `issue_date` (`YYYY-MM-DD`, not in the future)
         are those of the external invoice. The register refuses a number already in it or
@@ -674,7 +678,8 @@ def register(
     ) -> dict[str, Any]:
         """Turns the hours in `entry_ids` into the lines of a **draft** invoice, linking them.
         It issues nothing and consumes no numbers: then the draft is read and, if right, passed to
-        `issue_invoice`. The hours stay editable while it is a draft. Choosing which hours
+        `issue_invoice`. Refused for a legal entity with `invoice_issuer` `external`: write a
+        proforma instead. The hours stay editable while it is a draft. Choosing which hours
         to invoice is a commercial decision: `entry_ids` is required.
         """
         return (
@@ -704,7 +709,8 @@ def register(
         one line with the rate card's fee, the card and the occurrence date on it, under the
         contract's customer. It issues nothing and consumes no numbers: read the draft with
         `get_invoice` and, if right, pass it to `issue_invoice`; issuing it replaces that
-        occurrence's forecast.
+        occurrence's forecast. Refused for a legal entity with `invoice_issuer` `external`: write a
+        proforma.
 
         `period_start` (`YYYY-MM-DD`) must be a date the rate card's schedule produces, as
         `list_fee_occurrences` lists them.

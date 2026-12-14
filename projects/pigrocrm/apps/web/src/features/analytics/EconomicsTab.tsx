@@ -7,6 +7,8 @@ import { Card, CardContent } from '@rebase/ui/card'
 import { LoadingState } from '@/components/LoadingState'
 import { useIsAdmin } from '@/lib/auth'
 import { toIsoDate } from '@/lib/dates'
+import { useLegalEntity } from '@/lib/legalEntity'
+import { useDeal } from '@/features/deals/queries'
 import { dealStatusLabel } from '@/lib/dealStatus'
 import { PeriodTotals, PnlRows } from './PnlRows'
 import { ToInvoiceDialog } from './ToInvoiceDialog'
@@ -21,6 +23,33 @@ import { PNL_BASE_LABELS, PNL_BASES, useDealPnl, usePeriodPnl, type PnlBase } fr
  * paid for once.
  */
 type EconomicsTabProps = { dealId: string } | { customerId: string }
+
+/**
+ * The way into «Genera bozza di fattura» (REB-1195): for a deal of a legal entity whose invoices
+ * another system issues the server refuses the draft, since it could never be issued there, so
+ * the button gives way to the sentence that says what to do instead. The deal is read only here.
+ */
+function GenerateDraftAction({ dealId, onOpen }: { dealId: string; onOpen: () => void }) {
+  const deal = useDeal(dealId)
+  const entity = useLegalEntity().byId(deal.data?.legal_entity_id)
+  if (entity?.invoice_issuer === 'external') {
+    return (
+      <p className="text-xs text-muted-foreground">
+        Le fatture di questa azienda le emette un altro sistema: per queste ore scrivi una proforma
+        e segnalala come emessa.
+      </p>
+    )
+  }
+  return (
+    <div>
+      <Button onClick={onOpen}>Genera bozza di fattura</Button>
+      <p className="mt-2 text-xs text-muted-foreground">
+        Crea una bozza raggruppando le ore per tariffa e mese. Non emette niente:
+        l&apos;emissione resta un passaggio a parte.
+      </p>
+    </div>
+  )
+}
 
 function DealEconomics({ dealId }: { dealId: string }) {
   const pnl = useDealPnl(dealId)
@@ -55,13 +84,7 @@ function DealEconomics({ dealId }: { dealId: string }) {
           button everyone can press and only one role can use is a 403 waiting to
           happen. The service check remains the one that decides. */}
       {isAdmin && somethingToInvoice && (
-        <div>
-          <Button onClick={() => setInvoicing(true)}>Genera bozza di fattura</Button>
-          <p className="mt-2 text-xs text-muted-foreground">
-            Crea una bozza raggruppando le ore per tariffa e mese. Non emette niente:
-            l&apos;emissione resta un passaggio a parte.
-          </p>
-        </div>
+        <GenerateDraftAction dealId={dealId} onOpen={() => setInvoicing(true)} />
       )}
 
       {invoicing && (

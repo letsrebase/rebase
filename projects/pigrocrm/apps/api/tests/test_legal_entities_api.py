@@ -127,6 +127,23 @@ def test_a_put_replaces_the_row_and_derives_the_short_name(logged_in: TestClient
     assert saved.json()["is_default"] is True
 
 
+def test_the_invoice_issuer_is_read_written_and_kept_when_a_put_leaves_it_out(
+    logged_in: TestClient,
+) -> None:
+    """REB-1195: `crm` until an administrator says another system issues the invoices."""
+    url = legal_entity_url(logged_in)
+    assert logged_in.get(url.rsplit("/", 1)[0]).json()[0]["invoice_issuer"] == "crm"
+    external = logged_in.put(
+        url, json={"legal_name": "Rebase S.r.l.", "invoice_issuer": "external"}
+    )
+    assert external.status_code == 200, external.text
+    assert external.json()["invoice_issuer"] == "external"
+    kept = logged_in.put(url, json={"legal_name": "Rebase S.r.l."})
+    assert kept.json()["invoice_issuer"] == "external"
+    refused = logged_in.put(url, json={"legal_name": "Rebase S.r.l.", "invoice_issuer": "sibill"})
+    assert refused.status_code == 422
+
+
 def test_a_readonly_member_reads_the_list_and_cannot_write(
     readonly_client: TestClient,
 ) -> None:

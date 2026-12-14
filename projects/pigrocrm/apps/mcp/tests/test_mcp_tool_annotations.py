@@ -95,7 +95,9 @@ SURFACES: dict[str, dict[str, Any]] = {
 # REB-1181: 110.8 KB, up from 110.4 KB, for `get_home_overview` (every token's, 368 bytes): the
 # company Home's counts to do and to invoice and the pipeline, one read without a parameter,
 # measured at 110,768.
-DEFAULT_BUDGET_BYTES = 110_800
+# REB-1195: 110.95 KB, up from 110.8 KB, for `invoice_issuer` in `update_legal_entity`'s
+# description and `describe_legal_entity`'s answer (every token's), measured at 110,916.
+DEFAULT_BUDGET_BYTES = 110_950
 # REB-957: 111.9 KB, up from 111.6 KB, for `skip_space_onboarding` (a full-access
 # administrator's), measured at 111,786 bytes; `describe_space`'s `onboarding` fits the default.
 # REB-977: 116.2 KB, up from 113.4 KB, for `create_staff_member`, `update_staff_member`,
@@ -168,7 +170,10 @@ DEFAULT_BUDGET_BYTES = 110_800
 # REB-1192: 154.25 KB, up from 152.1 KB, for `mark_proforma_issued_externally` (a full-access
 # administrator's: a proforma, the number and date of the external invoice, and what an import
 # also takes) and the register refusals its description lists, measured at 154,217.
-FULL_ACCESS_BUDGET_BYTES = 154_250
+# REB-1195: 154.75 KB, up from 154.25 KB, for the `invoice_issuer` sentences in `issue_invoice`,
+# `mark_proforma_issued_externally`, `bind_time_to_invoice` and `bill_contract_fee` above, measured
+# at 154,725.
+FULL_ACCESS_BUDGET_BYTES = 154_750
 
 # A name starting with one of these reads. The tools that read without such a name are
 # listed, so adding one is a decision somebody wrote down.

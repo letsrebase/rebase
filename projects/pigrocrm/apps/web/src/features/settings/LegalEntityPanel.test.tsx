@@ -46,6 +46,7 @@ const LEGAL_ENTITY: LegalEntityRecord = {
   fiscal_year_end_month: 12,
   fiscal_year_end_day: 31,
   registration_date: null,
+  invoice_issuer: 'crm',
   place: {
     status: 'matched',
     municipality_code: '015146',
@@ -135,6 +136,19 @@ describe('LegalEntityPanel', () => {
       { body: Record<string, unknown> },
     ]
     expect(second[1].body.registration_date).toBe('2026-03-04')
+  })
+
+  it('lets an administrator say that another system issues the invoices, and sends it (REB-1195)', async () => {
+    vi.mocked(api.PUT).mockResolvedValue(ok({ ...LEGAL_ENTITY, invoice_issuer: 'external' }))
+    renderPanel()
+    const pigro = screen.getByRole('radio', { name: /PigroCRM: numera le fatture/ })
+    const external = screen.getByRole('radio', { name: /Un sistema esterno/ })
+    expect(pigro).toBeChecked()
+    await userEvent.click(external)
+    await userEvent.click(screen.getByRole('button', { name: 'Salva' }))
+    await waitFor(() => expect(api.PUT).toHaveBeenCalledTimes(1))
+    expect(saveCall()[1].body.invoice_issuer).toBe('external')
+    await waitFor(() => expect(screen.getByRole('radio', { name: /Un sistema esterno/ })).toBeChecked())
   })
 
   it('follows a newer row while untouched and keeps a draft once typing started', async () => {

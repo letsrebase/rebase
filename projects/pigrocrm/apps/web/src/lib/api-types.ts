@@ -15913,6 +15913,11 @@ export interface components {
              * @description The day the company applied for registration in the companies register (REB-1100). The chamber of commerce fee of that year is the fixed first-year amount, due within 30 days of this date. Empty when unknown: the company is then read as an older one.
              */
             registration_date?: string | null;
+            /**
+             * Invoice Issuer
+             * @description Which system issues this legal entity's invoices (REB-1195): `crm` numbers them and prepares the FatturaPA XML, `external` means an accountant's or an invoicing software issues them, so the CRM never issues natively and a proforma becomes an invoice only by marking it as issued elsewhere. Omitted or null keeps the row's own value (a new row takes `crm`).
+             */
+            invoice_issuer?: ("crm" | "external") | null;
             fiscal_profile: components["schemas"]["FiscalProfileUpsert"];
         };
         /**
@@ -15976,6 +15981,12 @@ export interface components {
             fiscal_year_end_day: number;
             /** Registration Date */
             registration_date: string | null;
+            /**
+             * Invoice Issuer
+             * @description Which system issues this legal entity's invoices: `crm` (the CRM numbers and issues them) or `external` (another system does; proformas are marked as issued elsewhere).
+             * @enum {string}
+             */
+            invoice_issuer: "crm" | "external";
             /**
              * Created At
              * Format: date-time
@@ -16056,6 +16067,12 @@ export interface components {
             fiscal_year_end_day: number;
             /** Registration Date */
             registration_date: string | null;
+            /**
+             * Invoice Issuer
+             * @description Which system issues this legal entity's invoices: `crm` (the CRM numbers and issues them) or `external` (another system does; proformas are marked as issued elsewhere).
+             * @enum {string}
+             */
+            invoice_issuer: "crm" | "external";
             /**
              * Created At
              * Format: date-time
@@ -16206,6 +16223,11 @@ export interface components {
              * @description The day the company applied for registration in the companies register (REB-1100). The chamber of commerce fee of that year is the fixed first-year amount, due within 30 days of this date. Empty when unknown: the company is then read as an older one.
              */
             registration_date?: string | null;
+            /**
+             * Invoice Issuer
+             * @description Which system issues this legal entity's invoices (REB-1195): `crm` numbers them and prepares the FatturaPA XML, `external` means an accountant's or an invoicing software issues them, so the CRM never issues natively and a proforma becomes an invoice only by marking it as issued elsewhere. Omitted or null keeps the row's own value (a new row takes `crm`).
+             */
+            invoice_issuer?: ("crm" | "external") | null;
             /**
              * Updated At
              * @description The `updated_at` read on the row this change starts from: if someone else saved in the meantime, the request is rejected with 409 `stale_row`. Omitted, no check.

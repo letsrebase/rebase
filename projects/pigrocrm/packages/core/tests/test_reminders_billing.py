@@ -455,6 +455,30 @@ def test_a_proforma_with_no_confirmation_on_record_is_counted_from_its_creation(
     assert fresh.id not in raised
 
 
+def test_a_draft_proforma_of_an_entity_issued_elsewhere_is_counted_from_its_creation(
+    world: World,
+) -> None:
+    entity = world.session.get(LegalEntity, world.legal_entity)
+    assert entity is not None
+    entity.invoice_issuer = "external"
+    old = world.invoice(type="proforma", status="draft", created_at=_at(_ago(11)))
+    fresh = world.invoice(type="proforma", status="draft", created_at=_at(_ago(6)))
+
+    evaluation = world.evaluate()
+    raised = world.raised("proforma_not_invoiced", evaluation=evaluation)
+
+    assert set(raised) == {old.id}
+    assert fresh.id not in raised
+    reminder = next(r for r in evaluation.reminders if r.type == "proforma_not_invoiced")
+    assert "creata" in reminder.detail and "confermata" not in reminder.detail
+
+
+def test_a_draft_proforma_of_an_entity_that_issues_itself_is_not_counted(world: World) -> None:
+    world.invoice(type="proforma", status="draft", created_at=_at(_ago(40)))
+
+    assert world.raised("proforma_not_invoiced") == {}
+
+
 def test_a_converted_draft_or_discarded_proforma_is_not_waiting_to_be_invoiced(
     world: World,
 ) -> None:

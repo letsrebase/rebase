@@ -5012,3 +5012,46 @@ def test_0125_adds_the_sites_table_and_the_workplace_columns_keeping_the_staff(
         upgrade(config, "0125")
         assert _column_exists(url, "staff_members", "at_registered_office")
         engine.dispose()
+
+
+def test_0127_adds_the_invoice_issuer_defaulting_every_row_to_the_crm(
+    pigrocrm_postgres: Any,
+) -> None:
+    """REB-1195: a legal entity that exists keeps issuing its own invoices; only `crm` and
+    `external` are accepted."""
+    entity = "00000000-0000-7000-8000-0000000000d1"
+    with pigrocrm_postgres.fresh_container() as container:
+        url = container.get_connection_url()
+        config = _alembic_config(url)
+        upgrade(config, "0126")
+        assert not _column_exists(url, "legal_entities", "invoice_issuer")
+        engine = create_engine(url)
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO legal_entities (id, name, legal_name, country) "
+                    "VALUES (:id, 'uno', 'Esempio S.r.l.', 'IT')"
+                ),
+                {"id": entity},
+            )
+        upgrade(config, "0127")
+        with engine.begin() as connection:
+            assert (
+                connection.execute(
+                    text("SELECT invoice_issuer FROM legal_entities WHERE id = :id"),
+                    {"id": entity},
+                ).scalar_one()
+                == "crm"
+            )
+            connection.execute(
+                text("UPDATE legal_entities SET invoice_issuer = 'external' WHERE id = :id"),
+                {"id": entity},
+            )
+        with pytest.raises(IntegrityError), engine.begin() as connection:
+            connection.execute(
+                text("UPDATE legal_entities SET invoice_issuer = 'sibill' WHERE id = :id"),
+                {"id": entity},
+            )
+        downgrade(config, "0126")
+        assert not _column_exists(url, "legal_entities", "invoice_issuer")
+        engine.dispose()

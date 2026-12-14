@@ -135,7 +135,18 @@ class LegalEntity(Base, PrimaryKeyMixin, TimestampMixin):
     # whose date is unknown is read as an older one.
     registration_date: Mapped[date | None] = mapped_column(Date, default=None)
 
+    # REB-1195: which system issues the legal entity's invoices. `crm` is the CRM's own register
+    # (numbers, FatturaPA XML); `external` is an accountant's or an invoicing software's: the CRM
+    # then never consumes a number of that register, and a proforma becomes an invoice only through
+    # `issue_externally`.
+    invoice_issuer: Mapped[str] = mapped_column(
+        String(10), nullable=False, default="crm", server_default=text("'crm'")
+    )
+
     __table_args__ = (
+        CheckConstraint(
+            "invoice_issuer IN ('crm', 'external')", name="ck_legal_entities_invoice_issuer"
+        ),
         # The default is what every implicit read resolves to, so it is never a row that
         # was switched off: enforced here, not only in `set_default`/`deactivate`, because
         # the two can race each other across transactions.

@@ -47,9 +47,11 @@ from pigrocrm.core.due_items.forecast import (
     period_covered,
 )
 from pigrocrm.core.errors import Conflict, NotFound, ValidationFailed
+from pigrocrm.core.invoices.checks import EXTERNAL_DRAFT_REASON
 from pigrocrm.core.invoices.models import Invoice, InvoiceLine
 from pigrocrm.core.invoices.schemas import CURRENCY, InvoiceCreate, InvoiceLineIn
 from pigrocrm.core.invoices.service import InvoiceService
+from pigrocrm.core.legal_entities.models import LegalEntity
 from pigrocrm.core.storage.base import DocumentStorage
 
 ENTITY = "contract"
@@ -76,7 +78,7 @@ CEILING_DAYS = 3650
 NOT_STARTED = "il contratto è ancora una bozza: i canoni si fatturano da un contratto attivo"
 
 
-def _block(contract: Contract) -> str | None:
+def _block(session: Session, contract: Contract) -> str | None:
     """Why no occurrence of this contract can be billed from here, or `None`."""
     if contract.status == "draft":
         return NOT_STARTED
@@ -85,6 +87,9 @@ def _block(contract: Contract) -> str | None:
             f"il contratto è in {contract.currency}: le fatture si emettono in {CURRENCY} e qui "
             "non si converte, quindi i canoni non si possono fatturare da qui"
         )
+    entity = session.get(LegalEntity, contract.legal_entity_id)
+    if entity is not None and entity.invoice_issuer == "external":
+        return EXTERNAL_DRAFT_REASON
     return None
 
 
@@ -192,7 +197,7 @@ class FeeBillingService:
                     )
                 )
         rows.sort(key=lambda row: (row.period_start, str(row.rate_card_id)))
-        reason = _block(contract)
+        reason = _block(self.session, contract)
         return FeeOccurrences(
             contract_id=contract.id,
             contract_status=contract.status,
@@ -215,7 +220,9 @@ class FeeBillingService:
         # does: a second call for the same occurrence waits here and then finds the first's draft.
         ForecastService(self.session).lock_contracts([contract_id])
         contract = self._contract(contract_id)
-        reason = _block(contract)
+        reason = _block(self.session, contract)
+        if reason == EXTERNAL_DRAFT_REASON:
+            raise Conflict(ENTITY, reason, contract_id=str(contract.id))
         if reason is not None:
             raise ValidationFailed(
                 ENTITY, "status" if contract.status == "draft" else "currency", reason

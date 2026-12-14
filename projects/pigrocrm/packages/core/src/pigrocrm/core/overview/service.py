@@ -14,6 +14,7 @@ read, because the Home is opened by every role.
 from collections.abc import Callable
 from collections.abc import Set as AbstractSet
 from datetime import date, timedelta
+from decimal import Decimal
 
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
@@ -34,9 +35,9 @@ from pigrocrm.core.expense_notes.service import ExpenseNoteService
 from pigrocrm.core.inbox.access import visible_to as inbox_visible_to
 from pigrocrm.core.inbox.repository import InboxRepository
 from pigrocrm.core.inbox.schemas import InboxListQuery
-from pigrocrm.core.invoices.repository import InvoiceRepository
-from pigrocrm.core.invoices.schemas import InvoiceListQuery
-from pigrocrm.core.money import sum_money
+from pigrocrm.core.invoices.models import Invoice
+from pigrocrm.core.invoices.waiting import proforma_waiting_for_invoice
+from pigrocrm.core.money import round_money, sum_money
 from pigrocrm.core.overview.schemas import (
     CountAmount,
     CountOptionalAmount,
@@ -167,10 +168,14 @@ class HomeOverviewService:
         )
 
     def _confirmed_proformas(self) -> CountAmount:
-        count, total = InvoiceRepository(self.session).summarize(
-            InvoiceListQuery(type="proforma", status="confirmed")
-        )
-        return CountAmount(count=count, amount=total)
+        # The reminder's own predicate: a draft proforma of a legal entity whose invoices another
+        # system issues waits for «Segna come emessa» as a confirmed one waits for «Emetti».
+        count, total = self.session.execute(
+            select(func.count(), func.coalesce(func.sum(Invoice.total), 0)).where(
+                proforma_waiting_for_invoice()
+            )
+        ).one()
+        return CountAmount(count=int(count), amount=round_money(Decimal(total)))
 
     def _closed_period_fees(self, today: date) -> CountOptionalAmount:
         """The occurrences of an active contract's recurring fee whose period ended before today

@@ -46,9 +46,11 @@ from pigrocrm.core.contracts.models import Contract
 from pigrocrm.core.due_items.forecast import ForecastService
 from pigrocrm.core.errors import Conflict, NotFound, ValidationFailed
 from pigrocrm.core.invoices.assembly import assemble_draft
+from pigrocrm.core.invoices.checks import EXTERNAL_DRAFT_REASON
 from pigrocrm.core.invoices.schemas import CURRENCY, InvoiceCreate, InvoiceLineIn, InvoiceRead
 from pigrocrm.core.invoices.service import InvoiceService
 from pigrocrm.core.labels import RATE_CARD_UNIT, label
+from pigrocrm.core.legal_entities.models import LegalEntity
 from pigrocrm.core.money import round_money
 from pigrocrm.core.storage.base import DocumentStorage
 from pigrocrm.core.work_units.billing_schemas import BillableDays, BillableLine
@@ -83,6 +85,12 @@ def _currency_block(contract: Contract) -> str | None:
         f"il contratto è in {contract.currency}: le fatture si emettono in {CURRENCY} e qui non "
         "si converte, quindi le giornate non si possono fatturare da qui"
     )
+
+
+def _issued_elsewhere(session: Session, contract: Contract) -> bool:
+    """Whether the contract's legal entity has its invoices issued by another system (REB-1195)."""
+    entity = session.get(LegalEntity, contract.legal_entity_id)
+    return entity is not None and entity.invoice_issuer == "external"
 
 
 def unbilled_work_unit_lines(
@@ -143,6 +151,9 @@ def billable_days(
             )
         )
     without_rate = sorted({w.date for w in uncovered})
+    block = _currency_block(contract)
+    if block is None and _issued_elsewhere(session, contract):
+        block = EXTERNAL_DRAFT_REASON
     return BillableDays(
         contract_id=contract.id,
         currency=contract.currency,
@@ -153,8 +164,8 @@ def billable_days(
         taxable_amount=sum((line.amount for line in lines), start=Decimal("0")),
         without_rate=without_rate,
         without_approval=WorkUnitRepository(session).count_without_approval(contract_id),
-        billable=bool(lines) and not without_rate and _currency_block(contract) is None,
-        block_reason=_currency_block(contract),
+        billable=bool(lines) and not without_rate and block is None,
+        block_reason=block,
     )
 
 

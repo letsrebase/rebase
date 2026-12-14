@@ -716,6 +716,7 @@ function legalEntityRecord(id: string, name: string): LegalEntityRecord {
     fiscal_year_end_month: 12,
     fiscal_year_end_day: 31,
     registration_date: null,
+    invoice_issuer: 'crm',
     place: { status: 'unknown' },
     pack_id: null,
     social_security_surcharge: false,

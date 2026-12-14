@@ -13,6 +13,7 @@ from uuid import UUID
 from sqlalchemy import select
 
 from pigrocrm.core.actor import Actor
+from pigrocrm.core.invoices.checks import refuse_external_draft
 from pigrocrm.core.invoices.models import InvoiceLine
 from pigrocrm.core.invoices.schemas import InvoiceCreate, InvoiceRead
 from pigrocrm.core.invoices.service import InvoiceService
@@ -36,11 +37,15 @@ def assemble_draft(
 
     If `bind` or anything before it raises, only the SAVEPOINT is rolled back: the draft
     and its lines vanish, whatever else the caller had pending stays, and the exception
-    propagates unchanged. Nothing here compensates by hand.
+    propagates unchanged. Nothing here compensates by hand. A legal entity whose invoices
+    another system issues takes no draft from here (`refuse_external_draft`).
     """
     session = service.session
     with session.begin_nested():
         draft = service.create(data, actor, legal_entity_id=legal_entity_id, commit=False)
+        # REB-1195: read from the draft's own legal entity, whichever way it was chosen. Inside
+        # the SAVEPOINT, so a refusal takes the draft away with it.
+        refuse_external_draft(service.legal_entity.resolve(draft.legal_entity_id))
         line_ids = list(
             session.execute(
                 select(InvoiceLine.id)
