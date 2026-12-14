@@ -18,10 +18,11 @@ frozen snapshot's `tax.pack_id`, as `InvoiceArtifacts.frozen_abroad` reads it) a
 imported ones (`imported_from`). The measure is the days since `issue_date`, and what
 clears it is `transmitted_externally_at`.
 
-**`proforma_not_invoiced`**: a confirmed proforma (a converted one is `consumed`, a
-discarded one is soft-deleted). The model keeps no «confirmed on» column, so the day is
-the one the activity log recorded `confirmed` for it (latest, in the installation's zone),
-and the day it was created when the log has none.
+**`proforma_not_invoiced`**: a confirmed proforma, or a draft one of a legal entity whose invoices
+another system issues (`invoice_issuer = 'external'`, aged from its creation day). A converted
+one is `consumed`, a discarded one is soft-deleted. The model keeps no «confirmed on» column, so
+the day is the one the activity log recorded `confirmed` for it (latest, in the installation's
+zone), and the day it was created when the log has none.
 
 **`hours_unbilled`**: billable hours on no line of an issued invoice, the definition of
 `AnalyticsRepository.unbilled_backlog` (hours on a draft's lines are still unbilled). The
@@ -39,7 +40,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Date, and_, cast, exists, func, or_, select
+from sqlalchemy import ColumnElement, Date, and_, case, cast, exists, func, or_, select
 
 from pigrocrm.core.activities.models import Activity
 from pigrocrm.core.deals.models import Deal
@@ -49,6 +50,7 @@ from pigrocrm.core.fiscal.models import FiscalProfile
 from pigrocrm.core.fiscal.pack import PACK_NON_IT
 from pigrocrm.core.invoices.models import Invoice, InvoiceLine
 from pigrocrm.core.invoices.naming import number_complete
+from pigrocrm.core.legal_entities.models import LegalEntity
 from pigrocrm.core.mail import day_short, euro
 from pigrocrm.core.reminders.catalogue import REMINDER_TYPES
 from pigrocrm.core.reminders.detect import Detection, Detector, DetectorContext
@@ -215,7 +217,9 @@ def detect_not_transmitted(ctx: DetectorContext) -> list[Detection]:
 
 def detect_proforma(ctx: DetectorContext) -> list[Detection]:
     """Confirmed proformas `bound` days after the day they were confirmed (created, when
-    the activity log has no confirmation), never fewer than one."""
+    the activity log has no confirmation), never fewer than one. A draft proforma of a legal
+    entity whose invoices another system issues counts too, from the day it was created
+    (REB-1195): nothing confirms it there, it waits for «Segna come emessa»."""
     cutoff = ctx.today - timedelta(days=max(ctx.bound(PROFORMA), 1))
     confirmed = (
         select(func.max(Activity.occurred_at))
@@ -226,11 +230,22 @@ def detect_proforma(ctx: DetectorContext) -> list[Detection]:
         )
         .scalar_subquery()
     )
-    since = _local_day(func.coalesce(confirmed, Invoice.created_at), ctx.timezone)
+    created = _local_day(Invoice.created_at, ctx.timezone)
+    since = case(
+        (Invoice.status == "draft", created),
+        else_=_local_day(func.coalesce(confirmed, Invoice.created_at), ctx.timezone),
+    )
+    issued_elsewhere = (
+        select(LegalEntity.id).where(LegalEntity.invoice_issuer == "external").scalar_subquery()
+    )
     rows = ctx.session.execute(
         select(Invoice, since.label("since"))
+        .where(Invoice.deleted_at.is_(None), Invoice.type == "proforma")
         .where(
-            Invoice.deleted_at.is_(None), Invoice.type == "proforma", Invoice.status == "confirmed"
+            or_(
+                Invoice.status == "confirmed",
+                and_(Invoice.status == "draft", Invoice.legal_entity_id.in_(issued_elsewhere)),
+            )
         )
         .where(since <= cutoff)
         .order_by(since, Invoice.id)
@@ -249,7 +264,8 @@ def detect_proforma(ctx: DetectorContext) -> list[Detection]:
                 recipients=ctx.directory.recipients(link.owners, invoice.legal_entity_id),
                 title=f"Proforma da fatturare: {what}",
                 detail=(
-                    f"{euro(invoice.total)}, confermata {day_short(day)}: "
+                    f"{euro(invoice.total)}, "
+                    f"{'creata' if invoice.status == 'draft' else 'confermata'} {day_short(day)}: "
                     f"{format_days(age)} e non è ancora diventata una fattura{_who(link)}"
                 ),
                 entity="proforma",

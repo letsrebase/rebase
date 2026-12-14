@@ -69,6 +69,22 @@ def test_a_second_upsert_updates_rather_than_creating_a_second_row(db_session: S
     assert second.legal_name == "Nuovo Nome"
 
 
+def test_the_invoice_issuer_defaults_to_the_crm_and_a_write_that_omits_it_keeps_the_row_s(
+    db_session: Session,
+) -> None:
+    service = LegalEntityService(db_session)
+    assert service.upsert_default(_upsert(), ADMIN).invoice_issuer == "crm"
+    external = service.upsert_default(_upsert(invoice_issuer="external"), ADMIN)
+    assert external.invoice_issuer == "external"
+    assert service.upsert_default(_upsert(legal_name="Altro"), ADMIN).invoice_issuer == "external"
+    assert service.upsert_default(_upsert(invoice_issuer="crm"), ADMIN).invoice_issuer == "crm"
+
+
+def test_an_unknown_invoice_issuer_is_refused(db_session: Session) -> None:
+    with pytest.raises(PydanticValidationError):
+        _upsert(invoice_issuer="sibill")
+
+
 def test_a_readonly_actor_cannot_write(db_session: Session) -> None:
     with pytest.raises(PermissionDenied):
         LegalEntityService(db_session).upsert_default(_upsert(), READONLY)

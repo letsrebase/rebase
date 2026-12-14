@@ -153,7 +153,10 @@ REMINDER_TYPES: Mapping[str, ReminderType] = {
         ReminderType(
             key="proforma_not_invoiced",
             label="Proforma non fatturata",
-            description="Una proforma confermata non è ancora diventata una fattura.",
+            description=(
+                "Una proforma confermata non è ancora diventata una fattura; per un'azienda le cui "
+                "fatture emette un altro sistema, anche una proforma in bozza."
+            ),
             subject="proforma",
             direction="since",
             unit="days",

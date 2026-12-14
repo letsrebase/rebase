@@ -117,7 +117,17 @@ class InvoiceEmission:
         ctx = self.ctx
         today = today_local()
         source = ctx.require(invoice_id)
-        ctx.writing_legal_entity(source.legal_entity_id)
+        issuer = ctx.writing_legal_entity(source.legal_entity_id)
+        if issuer.invoice_issuer == "external":
+            # REB-1195: the register of this legal entity belongs to another system, so a
+            # CRM number here would collide with one it already consumed.
+            raise Conflict(
+                ENTITY,
+                "le fatture di questa azienda le emette un altro sistema: usa «Segna come "
+                "emessa» sulla proforma invece di emetterla qui",
+                invoice_issuer=issuer.invoice_issuer,
+                legal_entity_id=str(issuer.id),
+            )
         issue_date = data.issue_date or today
         year = issue_date.year
         check_issue_date(issue_date, today)

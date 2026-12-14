@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field
@@ -31,6 +32,9 @@ TAX_REGIME_MAX_LENGTH = 200
 # characters than a template variable name does.
 EMAIL_SIGNATURE_MAX_LENGTH = 2_000
 LEGAL_REPRESENTATIVE_MAX_LENGTH = 160
+
+
+InvoiceIssuer = Literal["crm", "external"]
 
 
 class LegalEntityFields(BaseModel):
@@ -87,6 +91,16 @@ class LegalEntityFields(BaseModel):
             "The day the company applied for registration in the companies register (REB-1100). "
             "The chamber of commerce fee of that year is the fixed first-year amount, due within "
             "30 days of this date. Empty when unknown: the company is then read as an older one."
+        ),
+    )
+    invoice_issuer: InvoiceIssuer | None = Field(
+        default=None,
+        description=(
+            "Which system issues this legal entity's invoices (REB-1195): `crm` numbers them and "
+            "prepares the FatturaPA XML, `external` means an accountant's or an invoicing "
+            "software issues them, so the CRM never issues natively and a proforma becomes an "
+            "invoice only by marking it as issued elsewhere. Omitted or null keeps the row's own "
+            "value (a new row takes `crm`)."
         ),
     )
 
@@ -152,6 +166,12 @@ class LegalEntityRead(BaseModel):
     fiscal_year_end_month: int
     fiscal_year_end_day: int
     registration_date: date | None
+    invoice_issuer: InvoiceIssuer = Field(
+        description=(
+            "Which system issues this legal entity's invoices: `crm` (the CRM numbers and issues "
+            "them) or `external` (another system does; proformas are marked as issued elsewhere)."
+        ),
+    )
     created_at: datetime
     updated_at: datetime
     pack_id: str | None = Field(
@@ -200,6 +220,7 @@ TEMPLATE_EXCLUDED_FIELDS: frozenset[str] = frozenset(
         "fiscal_year_end_month",
         "fiscal_year_end_day",
         "registration_date",
+        "invoice_issuer",
         "created_at",
         "updated_at",
     }

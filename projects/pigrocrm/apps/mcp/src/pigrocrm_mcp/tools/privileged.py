@@ -275,6 +275,9 @@ def register(
     def issue_invoice(invoice_id: str, issue_date: str | None = None) -> dict[str, Any]:
         """Issues an invoice: **consumes a register number and cannot be undone**.
 
+        Refused for a legal entity with `invoice_issuer` `external`: use
+        `mark_proforma_issued_externally`.
+
         The number is sequential and gapless. A correction is an annulment plus a new
         invoice. `issue_date` in `YYYY-MM-DD` format, today if omitted: it must fall in the
         current year and not precede the last invoice issued.
@@ -446,7 +449,8 @@ def register(
         system**, under the number and date that system gave it. The proforma becomes `consumed`
         and a new `issued` invoice takes its place with its customer, lines, totals, memo, period
         and purchase order as they stand; the year's counter is raised to `number` and never
-        lowered, no XML or PDF of ours is produced, and the invoice becomes a receivable.
+        lowered, no XML or PDF of ours is produced, and the invoice becomes a receivable. It is the
+        only way a proforma of a legal entity with `invoice_issuer` `external` becomes an invoice.
 
         `invoice_id` is the proforma. `number` and `issue_date` (`YYYY-MM-DD`, not in the future)
         are those of the external invoice. The register refuses a number already in it or

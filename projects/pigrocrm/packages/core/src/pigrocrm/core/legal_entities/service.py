@@ -118,6 +118,9 @@ def _check_fiscal(data: dict[str, Any]) -> None:
     # clears it, the way the fiscal year end above is never reset by a whole-row replacement.
     if data.get("legal_representative") is None:
         data.pop("legal_representative", None)
+    # Same for who issues the invoices: omitted or null keeps the row's own (REB-1195).
+    if data.get("invoice_issuer") is None:
+        data.pop("invoice_issuer", None)
     if not data.get("name"):
         data["name"] = data["legal_name"][:NAME_MAX_LENGTH]
 

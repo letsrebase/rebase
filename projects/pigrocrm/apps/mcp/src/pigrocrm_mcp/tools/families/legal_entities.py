@@ -112,7 +112,8 @@ def register(mcp: MCPServer, context: McpContext, guard: Callable[..., Any]) -> 
         `sdi_code` (7 characters), `phone`, `email`, `website`, `tax_regime` (footer text),
         `email_signature`, `logo_key`, `signature_key` (storage keys, not bytes),
         `fiscal_year_end_month`/`_day` (default 12/31, kept when left out),
-        `registration_date`. Ask for confirmation on the summary; do not invent fiscal data.
-        Admin only.
+        `registration_date`, `invoice_issuer` (`crm`, or `external` when another system issues
+        its invoices, so `issue_invoice` refuses; kept when left out).
+        Ask for confirmation on the summary; do not invent fiscal data. Admin only.
         """
         return invoices.update_legal_entity(context, data, legal_entity_id)
