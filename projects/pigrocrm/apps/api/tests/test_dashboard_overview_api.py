@@ -200,6 +200,37 @@ def test_every_block_is_filled_for_an_admin_of_a_company_space(
     assert isinstance(sales["open_pipeline"]["amount"], str)
 
 
+def test_a_draft_proforma_counts_to_invoice_only_for_a_legal_entity_issued_elsewhere(
+    overview: TestClient, api_session: Session
+) -> None:
+    """REB-1195: the reminder's own predicate, so the Home and «Proforma non fatturata» agree."""
+    seeded = _populate(overview, api_session)
+    entity = LegalEntityRepository(api_session).default()
+    assert entity is not None
+    customer_id = overview.get(f"/api/deals/{seeded['deal_id']}").json()["customer_id"]
+    api_session.add(
+        Invoice(
+            legal_entity_id=entity.id,
+            customer_id=customer_id,
+            type="proforma",
+            status="draft",
+            payment_status="unpaid",
+            taxable_amount=Decimal("100.00"),
+            vat_amount=Decimal("0.00"),
+            stamp_duty=Decimal("0.00"),
+            total=Decimal("100.00"),
+            currency="EUR",
+            custom_fields={},
+        )
+    )
+    api_session.commit()
+    assert _get(overview)["to_invoice"]["confirmed_proformas"] == {"count": 1, "amount": "366.00"}
+
+    entity.invoice_issuer = "external"
+    api_session.commit()
+    assert _get(overview)["to_invoice"]["confirmed_proformas"] == {"count": 2, "amount": "466.00"}
+
+
 def test_sales_is_null_while_deals_is_off_and_the_rest_stays(
     overview: TestClient, api_session: Session
 ) -> None:

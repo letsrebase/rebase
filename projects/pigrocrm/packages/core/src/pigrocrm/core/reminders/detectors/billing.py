@@ -50,7 +50,7 @@ from pigrocrm.core.fiscal.models import FiscalProfile
 from pigrocrm.core.fiscal.pack import PACK_NON_IT
 from pigrocrm.core.invoices.models import Invoice, InvoiceLine
 from pigrocrm.core.invoices.naming import number_complete
-from pigrocrm.core.legal_entities.models import LegalEntity
+from pigrocrm.core.invoices.waiting import proforma_waiting_for_invoice
 from pigrocrm.core.mail import day_short, euro
 from pigrocrm.core.reminders.catalogue import REMINDER_TYPES
 from pigrocrm.core.reminders.detect import Detection, Detector, DetectorContext
@@ -230,23 +230,13 @@ def detect_proforma(ctx: DetectorContext) -> list[Detection]:
         )
         .scalar_subquery()
     )
-    created = _local_day(Invoice.created_at, ctx.timezone)
     since = case(
-        (Invoice.status == "draft", created),
+        (Invoice.status == "draft", _local_day(Invoice.created_at, ctx.timezone)),
         else_=_local_day(func.coalesce(confirmed, Invoice.created_at), ctx.timezone),
-    )
-    issued_elsewhere = (
-        select(LegalEntity.id).where(LegalEntity.invoice_issuer == "external").scalar_subquery()
     )
     rows = ctx.session.execute(
         select(Invoice, since.label("since"))
-        .where(Invoice.deleted_at.is_(None), Invoice.type == "proforma")
-        .where(
-            or_(
-                Invoice.status == "confirmed",
-                and_(Invoice.status == "draft", Invoice.legal_entity_id.in_(issued_elsewhere)),
-            )
-        )
+        .where(proforma_waiting_for_invoice())
         .where(since <= cutoff)
         .order_by(since, Invoice.id)
     ).all()

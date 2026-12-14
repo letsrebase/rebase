@@ -90,10 +90,10 @@ def register(mcp: MCPServer, context: McpContext, guard: Callable[..., Any]) -> 
         can no longer be deleted, only deactivated. It does not become the default, unless the space
         has none.
 
-        `data` as in `update_legal_entity` with `name` required (short name for the selector and
-        lists); `tax_profile` as in `update_fiscal_profile` (`non-it` with zero VAT requires
-        `default_vat_nature`). A rejected profile rejects the whole call. Fiscal data
-        not provided is never invented: ask for it.
+        `data` as in `update_legal_entity` (`invoice_issuer` too) with `name` required (short
+        name for the selector and lists); `tax_profile` as in `update_fiscal_profile` (`non-it`
+        with zero VAT requires `default_vat_nature`). A rejected profile rejects the whole call.
+        Fiscal data not provided is never invented: ask for it.
         """
         return invoices.create_legal_entity(context, data, tax_profile)
 

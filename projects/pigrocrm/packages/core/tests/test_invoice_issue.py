@@ -141,10 +141,19 @@ def test_an_external_issuer_refuses_to_issue_a_draft_and_consumes_no_number(
 
     draft_id = _draft(service, _customer(db_session))
     _made_external(db_session)
-    with pytest.raises(Conflict, match="Segna come emessa"):
+    with pytest.raises(Conflict, match="scrivi una proforma"):
         service.issue(draft_id, InvoiceIssue(), ADMIN)
     assert service.get(draft_id, ADMIN).status == "draft"
     assert db_session.scalars(select(InvoiceCounter)).first() is None
+
+
+def test_an_external_issuer_does_not_mask_the_state_of_an_issued_document(
+    service: InvoiceService, db_session: Session
+) -> None:
+    issued = service.issue(_draft(service, _customer(db_session)), InvoiceIssue(), ADMIN)
+    _made_external(db_session)
+    with pytest.raises(Conflict, match="gia' stata emessa"):
+        service.issue(issued.id, InvoiceIssue(), ADMIN)
 
 
 def test_an_external_issuer_refuses_to_issue_a_confirmed_proforma(

@@ -183,7 +183,7 @@ def test_issuing_is_refused_for_a_legal_entity_whose_invoices_another_system_iss
     draft = _draft(logged_in, customer["id"])
     response = logged_in.post(f"/api/invoices/{draft['id']}/issue", json={})
     assert response.status_code == 409, response.text
-    assert "Segna come emessa" in response.text
+    assert "scrivi una proforma" in response.text
     assert logged_in.get(f"/api/invoices/{draft['id']}").json()["status"] == "draft"
 
 

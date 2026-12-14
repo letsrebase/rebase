@@ -15,6 +15,7 @@ from pigrocrm.core.invoices.models import Invoice
 from pigrocrm.core.invoices.purchase_order import ORDER_FIELDS, checked_order
 from pigrocrm.core.invoices.schemas import YEAR_MAX, YEAR_MIN, InvoiceImport
 from pigrocrm.core.labels import INVOICE_STATUS, label
+from pigrocrm.core.legal_entities.models import LegalEntity
 from pigrocrm.core.money import round_money
 
 # What stays writable once a `invoice` has left the `draft` state (spec 4). Everything
@@ -117,6 +118,48 @@ def check_issuable(source: Invoice, *, from_proforma: bool) -> None:
             f"una fattura in stato '{label(INVOICE_STATUS, source.status)}' e' gia' stata emessa: "
             "una correzione e' un annullamento e una nuova fattura",
             status_current=source.status,
+        )
+
+
+EXTERNAL_DRAFT_REASON = (
+    "le fatture di questa azienda le emette un altro sistema: da qui non si crea una bozza "
+    "di fattura, scrivi una proforma e segnala come emessa"
+)
+
+
+def refuse_external_issuer(legal_entity: LegalEntity, *, from_proforma: bool) -> None:
+    """`Conflict` when the legal entity's invoices are issued by another system (REB-1195):
+    the register is theirs, and a number consumed here would collide with one they own."""
+    if legal_entity.invoice_issuer != "external":
+        return
+    if from_proforma:
+        reason = (
+            "le fatture di questa azienda le emette un altro sistema: usa «Segna come "
+            "emessa» sulla proforma invece di emetterla qui"
+        )
+    else:
+        reason = (
+            "le fatture di questa azienda le emette un altro sistema: una fattura in bozza "
+            "non si può emettere qui, scrivi una proforma e segnala come emessa"
+        )
+    raise Conflict(
+        ENTITY,
+        reason,
+        invoice_issuer=legal_entity.invoice_issuer,
+        legal_entity_id=str(legal_entity.id),
+    )
+
+
+def refuse_external_draft(legal_entity: LegalEntity) -> None:
+    """The same, for what builds a draft fattura bound to hours, days, fees or expenses: that
+    draft could never be issued, and a proforma's lines are copied on «Segna come emessa» without
+    carrying the bindings, so what it bills would read as not invoiced for good."""
+    if legal_entity.invoice_issuer == "external":
+        raise Conflict(
+            ENTITY,
+            EXTERNAL_DRAFT_REASON,
+            invoice_issuer=legal_entity.invoice_issuer,
+            legal_entity_id=str(legal_entity.id),
         )
 
 

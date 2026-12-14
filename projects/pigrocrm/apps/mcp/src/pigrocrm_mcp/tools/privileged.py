@@ -678,7 +678,8 @@ def register(
     ) -> dict[str, Any]:
         """Turns the hours in `entry_ids` into the lines of a **draft** invoice, linking them.
         It issues nothing and consumes no numbers: then the draft is read and, if right, passed to
-        `issue_invoice`. The hours stay editable while it is a draft. Choosing which hours
+        `issue_invoice`. Refused for a legal entity with `invoice_issuer` `external`: write a
+        proforma instead. The hours stay editable while it is a draft. Choosing which hours
         to invoice is a commercial decision: `entry_ids` is required.
         """
         return (
@@ -708,7 +709,7 @@ def register(
         one line with the rate card's fee, the card and the occurrence date on it, under the
         contract's customer. It issues nothing and consumes no numbers: read the draft with
         `get_invoice` and, if right, pass it to `issue_invoice`; issuing it replaces that
-        occurrence's forecast.
+        occurrence's forecast. Refused for a legal entity with `invoice_issuer` `external`.
 
         `period_start` (`YYYY-MM-DD`) must be a date the rate card's schedule produces, as
         `list_fee_occurrences` lists them.

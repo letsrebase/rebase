@@ -595,3 +595,26 @@ def test_a_lone_bound_of_the_window_gets_the_other_from_the_default_span(
     assert (after.date_to - after.date_from).days == 270
     assert (before.date_to - before.date_from).days == 270
     assert [row.period_start for row in after.occurrences if row.period_start < later] == []
+
+
+def test_a_fee_of_a_legal_entity_issued_elsewhere_is_not_billable_from_here(
+    db_session: Session, local_storage: LocalFileStorage
+) -> None:
+    """REB-1195: the draft could never be issued, so the page offers nothing and the call says
+    why; no draft is left behind."""
+    from pigrocrm.core.legal_entities.repository import LegalEntityRepository
+
+    _install_profiles(db_session)
+    contract = _contract(db_session)
+    card = _card(db_session, contract)
+    entity = LegalEntityRepository(db_session).default()
+    assert entity is not None
+    entity.invoice_issuer = "external"
+    db_session.flush()
+
+    read = _service(db_session, local_storage).occurrences(contract.id)
+    assert read.billable is False
+    assert read.block_reason is not None and "proforma" in read.block_reason
+    with pytest.raises(Conflict, match="proforma"):
+        _bill(db_session, local_storage, contract, card, _occurrences(card)[0])
+    assert db_session.scalar(select(func.count()).select_from(Invoice)) == 0

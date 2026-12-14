@@ -10,12 +10,12 @@ from decimal import Decimal
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from pigrocrm.core.actor import Actor
 from pigrocrm.core.contracts.models import Contract, RateCard
-from pigrocrm.core.errors import AgentForbidden, NotFound, ValidationFailed
+from pigrocrm.core.errors import AgentForbidden, Conflict, NotFound, ValidationFailed
 from pigrocrm.core.invoices.models import Invoice, InvoiceLine
 from pigrocrm.core.invoices.schemas import InvoiceAnnul, InvoiceIssue
 from pigrocrm.core.invoices.service import InvoiceService
@@ -690,3 +690,29 @@ def test_deleting_the_draft_also_gives_back_a_day_resolved_to_worked_with_its_li
     db_session.refresh(day)
     assert (day.status, day.invoice_line_id) == ("worked", None)
     assert billable_days(db_session, contract.id).work_units == 1
+
+
+def test_days_of_a_legal_entity_issued_elsewhere_cannot_become_a_draft(
+    db_session: Session, local_storage: LocalFileStorage
+) -> None:
+    """REB-1195: a draft fattura could never be issued there, and a proforma's lines do not
+    carry the day bindings, so the days would read as not invoiced for good."""
+    from pigrocrm.core.legal_entities.repository import LegalEntityRepository
+
+    _install_fiscal_and_legal_entity_profiles(db_session)
+    contract = _contract(db_session)
+    _rate_card(db_session, contract)
+    day = _work_unit(db_session, contract, date=date(2026, 3, 5))
+    entity = LegalEntityRepository(db_session).default()
+    assert entity is not None
+    entity.invoice_issuer = "external"
+    db_session.flush()
+
+    ready = billable_days(db_session, contract.id)
+    assert ready.billable is False
+    assert ready.block_reason is not None and "proforma" in ready.block_reason
+    with pytest.raises(Conflict, match="proforma"):
+        assemble_unbilled_work_units_into_new_invoice(db_session, local_storage, contract.id, ADMIN)
+    assert db_session.scalar(select(func.count()).select_from(Invoice)) == 0
+    db_session.refresh(day)
+    assert day.invoice_line_id is None
