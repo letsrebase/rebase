@@ -135,6 +135,18 @@ export function LegalEntityPanel({ legal_entity }: { legal_entity: LegalEntityRe
 /** The reloaded row under the draft: a field the person typed in keeps the draft, every
  *  other one takes the row's value. What «Ricarica» shows, and what an untouched form
  *  follows on its own. */
+type InvoiceIssuer = LegalEntityRecord['invoice_issuer']
+
+// REB-1195: who issues the legal entity's invoices. The server holds the rule (it refuses
+// «Emetti» for `external`); this only lets an administrator say it.
+const INVOICE_ISSUERS: { value: InvoiceIssuer; label: string }[] = [
+  { value: 'crm', label: "PigroCRM: numera le fatture e prepara l'XML" },
+  {
+    value: 'external',
+    label: 'Un sistema esterno: il commercialista o un software di fatturazione',
+  },
+]
+
 function withDraft(
   fresh: Record<FieldName, string>,
   draft: Record<FieldName, string>,
@@ -158,6 +170,10 @@ function LegalEntityForm({ profile }: { profile: LegalEntityRecord }) {
   const [values, setValues] = useState<Record<FieldName, string>>(() => valuesFrom(profile))
   // The fields typed in since the last seed: what a reload keeps.
   const [touched, setTouched] = useState<ReadonlySet<FieldName>>(() => new Set())
+  // Held beside the text fields: a choice, not a string typed, and kept under the same rule
+  // (a newer row is followed only while it is untouched).
+  const [issuer, setIssuer] = useState<InvoiceIssuer>(profile.invoice_issuer)
+  const [issuerTouched, setIssuerTouched] = useState(false)
   const [problem, setProblem] = useState<ProblemDetail | null>(null)
   const [stale, setStale] = useState<StalePhase>('none')
   // Set by «Ricarica»: the next row that differs from the seeded one is adopted under
@@ -180,19 +196,27 @@ function LegalEntityForm({ profile }: { profile: LegalEntityRecord }) {
   if (profile.updated_at !== seeded.updated_at && ((arrived && touched.size === 0) || adopt)) {
     setSeeded(profile)
     setValues(withDraft(valuesFrom(profile), values, touched))
+    if (!issuerTouched) setIssuer(profile.invoice_issuer)
     setAdopt(false)
   }
 
   function submit() {
     setProblem(null)
     save.mutate(
-      { ...values, registration_date: values.registration_date || null, updated_at: seeded.updated_at },
+      {
+        ...values,
+        registration_date: values.registration_date || null,
+        invoice_issuer: issuer,
+        updated_at: seeded.updated_at,
+      },
       {
         // The answer is the row as saved, normalised: seeded from it at once, so a
         // second Salva before the list refetches already carries the new version.
         onSuccess: (saved) => {
           setSeeded(saved)
           setValues(valuesFrom(saved))
+          setIssuer(saved.invoice_issuer)
+          setIssuerTouched(false)
           setTouched(new Set())
           setStale('none')
           toast.success('Azienda salvata')
@@ -267,6 +291,33 @@ function LegalEntityForm({ profile }: { profile: LegalEntityRecord }) {
           </div>
         ))}
       </div>
+
+      <fieldset className="space-y-2" disabled={save.isPending}>
+        <legend className="text-sm font-medium">Chi emette le fatture</legend>
+        {INVOICE_ISSUERS.map((choice) => (
+          <label
+            key={choice.value}
+            className="flex min-h-9 cursor-pointer items-center gap-3 text-sm has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50"
+          >
+            <input
+              type="radio"
+              name={`invoice-issuer-${profile.id}`}
+              value={choice.value}
+              checked={issuer === choice.value}
+              onChange={() => {
+                setIssuerTouched(true)
+                setIssuer(choice.value)
+              }}
+              className="size-4 accent-primary"
+            />
+            {choice.label}
+          </label>
+        ))}
+        <p className="text-muted-foreground text-xs">
+          Con un sistema esterno le proforma non si emettono qui: si segnano come emesse con il
+          numero e la data della fattura.
+        </p>
+      </fieldset>
 
       {/* What the server read the address as (REB-1069), and the picker when the city matches
           no municipality of its province. */}

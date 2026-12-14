@@ -16,6 +16,7 @@ import { Button } from '@rebase/ui/button'
 import { QueryErrorBanner } from '@/components/QueryErrorBanner'
 import { toProblem, type ProblemDetail } from '@/lib/api'
 import { useCan } from '@/lib/auth'
+import { useLegalEntity } from '@/lib/legalEntity'
 import { ExternalIssueDialog } from './ExternalIssueDialog'
 import { AnnulDialog, CollectDialog, TransmitDialog } from './InvoiceActionDialogs'
 import { downloadErrorSentence, missingFilesSentence } from './invoiceActionMessages'
@@ -71,6 +72,12 @@ export function InvoiceActions({
   const mayProduce = useCan('produce_invoice_artifacts')
   const mayMarkTransmitted = useCan('mark_transmitted_externally')
   const mayMarkIssuedExternally = useCan('mark_proforma_issued_externally')
+
+  // REB-1195: a legal entity whose invoices another system issues never issues natively
+  // (the server refuses `issue` there), so this bar offers neither «Conferma» nor «Emetti»
+  // and makes «Segna come emessa» its main action. The server says who issues; this only shows it.
+  const issuedElsewhere =
+    useLegalEntity().byId(invoice.legal_entity_id)?.invoice_issuer === 'external'
 
   const issue = useIssueInvoice(invoice.id)
   const confirm = useConfirmProforma(invoice.id)
@@ -250,14 +257,14 @@ export function InvoiceActions({
       {problem ? <QueryErrorBanner error={problem} /> : null}
 
       <div className="flex flex-wrap gap-2">
-        {isDraftProforma && mayConfirm ? (
+        {isDraftProforma && mayConfirm && !issuedElsewhere ? (
           <Button onClick={onConfirm} disabled={unsaved || confirm.isPending}>
             <FileCheck2 className="mr-2 size-4" />
             Conferma
           </Button>
         ) : null}
 
-        {canIssue && mayIssue ? (
+        {canIssue && mayIssue && !issuedElsewhere ? (
           <Button onClick={onIssue} disabled={unsaved || issue.isPending}>
             <FileCheck2 className="mr-2 size-4" />
             Emetti
@@ -265,7 +272,11 @@ export function InvoiceActions({
         ) : null}
 
         {canMarkIssuedExternally && mayMarkIssuedExternally ? (
-          <Button variant="outline" onClick={() => setExternalOpen(true)} disabled={unsaved}>
+          <Button
+            variant={issuedElsewhere ? 'default' : 'outline'}
+            onClick={() => setExternalOpen(true)}
+            disabled={unsaved}
+          >
             <FileInput className="mr-2 size-4" />
             Segna come emessa
           </Button>
