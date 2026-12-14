@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '@/lib/api'
+import { LegalEntityContext, type LegalEntityValue } from '@/lib/legalEntity'
 import { EconomicsTab } from './EconomicsTab'
 
 /**
@@ -222,6 +223,30 @@ describe('EconomicsTab on a deal', () => {
    *  string is exactly what `lib/no-float-money.test.ts` forbids, so the button keys on
    *  the string the API sent, and `"0.00"` is the only spelling `Numeric(12,2)` produces
    *  for "nothing left to invoice". */
+  it('offers no draft button for a deal of a legal entity whose invoices another system issues', async () => {
+    routeGet({
+      '/api/deals/{deal_id}/pnl': ok(pnl()),
+      '/api/deals/{deal_id}': ok({ id: DEAL, legal_entity_id: 'le-1' }),
+    })
+    const entity = { id: 'le-1', invoice_issuer: 'external' }
+    const value = {
+      loaded: true,
+      legal_entities: [entity],
+      byId: (id: string | null | undefined) => (id === 'le-1' ? entity : undefined),
+    } as unknown as LegalEntityValue
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <LegalEntityContext value={value}>
+          <EconomicsTab dealId={DEAL} />
+        </LegalEntityContext>
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByText(/le emette un altro sistema/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Genera bozza di fattura' })).toBeNull()
+  })
+
   it('offers no draft button when there is nothing left to invoice', async () => {
     routeGet({ '/api/deals/{deal_id}/pnl': ok(pnl({ billable_uninvoiced_hours: '0.00' })) })
     renderTab({ dealId: DEAL })

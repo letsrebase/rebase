@@ -132,9 +132,6 @@ export function LegalEntityPanel({ legal_entity }: { legal_entity: LegalEntityRe
   )
 }
 
-/** The reloaded row under the draft: a field the person typed in keeps the draft, every
- *  other one takes the row's value. What «Ricarica» shows, and what an untouched form
- *  follows on its own. */
 type InvoiceIssuer = LegalEntityRecord['invoice_issuer']
 
 // REB-1195: who issues the legal entity's invoices. The server holds the rule (it refuses
@@ -147,6 +144,9 @@ const INVOICE_ISSUERS: { value: InvoiceIssuer; label: string }[] = [
   },
 ]
 
+/** The reloaded row under the draft: a field the person typed in keeps the draft, every
+ *  other one takes the row's value. What «Ricarica» shows, and what an untouched form
+ *  follows on its own. */
 function withDraft(
   fresh: Record<FieldName, string>,
   draft: Record<FieldName, string>,

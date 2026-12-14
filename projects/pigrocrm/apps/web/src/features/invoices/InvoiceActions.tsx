@@ -76,8 +76,10 @@ export function InvoiceActions({
   // REB-1195: a legal entity whose invoices another system issues never issues natively
   // (the server refuses `issue` there), so this bar offers neither «Conferma» nor «Emetti»
   // and makes «Segna come emessa» its main action. The server says who issues; this only shows it.
-  const issuedElsewhere =
-    useLegalEntity().byId(invoice.legal_entity_id)?.invoice_issuer === 'external'
+  // «Conferma» and «Emetti» wait for the list to load, so an external entity never flashes them.
+  const legalEntities = useLegalEntity()
+  const issuedElsewhere = legalEntities.byId(invoice.legal_entity_id)?.invoice_issuer === 'external'
+  const issuerKnown = legalEntities.loaded
 
   const issue = useIssueInvoice(invoice.id)
   const confirm = useConfirmProforma(invoice.id)
@@ -257,14 +259,14 @@ export function InvoiceActions({
       {problem ? <QueryErrorBanner error={problem} /> : null}
 
       <div className="flex flex-wrap gap-2">
-        {isDraftProforma && mayConfirm && !issuedElsewhere ? (
+        {isDraftProforma && mayConfirm && issuerKnown && !issuedElsewhere ? (
           <Button onClick={onConfirm} disabled={unsaved || confirm.isPending}>
             <FileCheck2 className="mr-2 size-4" />
             Conferma
           </Button>
         ) : null}
 
-        {canIssue && mayIssue && !issuedElsewhere ? (
+        {canIssue && mayIssue && issuerKnown && !issuedElsewhere ? (
           <Button onClick={onIssue} disabled={unsaved || issue.isPending}>
             <FileCheck2 className="mr-2 size-4" />
             Emetti

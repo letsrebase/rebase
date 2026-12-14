@@ -595,9 +595,14 @@ describe('InvoiceActions', () => {
   /** REB-1195: where another system issues the invoices, the server refuses `issue`, so the bar
    *  offers neither «Conferma» nor «Emetti» and «Segna come emessa» is its main action. */
   describe('for a legal entity whose invoices another system issues', () => {
-    function withIssuer(invoice_issuer: 'crm' | 'external', children: ReactNode) {
+    function withIssuer(
+      invoice_issuer: 'crm' | 'external',
+      children: ReactNode,
+      loaded = true,
+    ) {
       const entity = { id: 'le-1', invoice_issuer } as LegalEntityRecord
       const value = {
+        loaded,
         legal_entities: [entity],
         byId: (id: string | null | undefined) => (id === 'le-1' ? entity : undefined),
       } as unknown as LegalEntityValue
@@ -616,6 +621,16 @@ describe('InvoiceActions', () => {
         expect(mark.getAttribute('data-variant')).toBe('default')
         unmount()
       }
+    })
+
+    it('shows neither «Conferma» nor «Emetti» until the legal entities have loaded', () => {
+      withIssuer(
+        'external',
+        <InvoiceActions invoice={{ ...DRAFT_PROFORMA, legal_entity_id: 'le-1' } as Invoice} />,
+        false,
+      )
+      expect(screen.queryByRole('button', { name: /conferma/i })).toBeNull()
+      expect(screen.queryByRole('button', { name: /emetti/i })).toBeNull()
     })
 
     it('leaves a legal entity that issues itself as it was', () => {
