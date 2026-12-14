@@ -709,7 +709,8 @@ def register(
         one line with the rate card's fee, the card and the occurrence date on it, under the
         contract's customer. It issues nothing and consumes no numbers: read the draft with
         `get_invoice` and, if right, pass it to `issue_invoice`; issuing it replaces that
-        occurrence's forecast. Refused for a legal entity with `invoice_issuer` `external`.
+        occurrence's forecast. Refused for a legal entity with `invoice_issuer` `external`: write a
+        proforma.
 
         `period_start` (`YYYY-MM-DD`) must be a date the rate card's schedule produces, as
         `list_fee_occurrences` lists them.
