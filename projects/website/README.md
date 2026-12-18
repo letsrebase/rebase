@@ -109,8 +109,8 @@ tests hold every value to something the site already says. So a new question in 
 domande» needs no other edit; a new fact in a JSON-LD block needs the page to say it
 first.
 
-Search Console's domain property for `letsrebase.com` is owned by ciao@letsrebase.com
-and by Ivan; the sitemap is submitted there. Only the four pages in the sitemap are
+Search Console's domain property for `letsrebase.com` is owned by the team's Google
+accounts; the sitemap is submitted there. Only the four pages in the sitemap are
 meant to be indexed: `/pitch` and `/company` say `noindex`, the hub's SPA says
 `noindex` on every route, and PigroCRM's host answers `Disallow: /`.
 

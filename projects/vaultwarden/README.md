@@ -235,8 +235,8 @@ the `vaultwarden-production` Environment, the deploy writes it into the host `.e
 is logged and nothing more: the check going quiet is its own alarm.
 
 The account is `ciao@letsrebase.com` on healthchecks.io (its password is in the `Rebase`
-organisation's `Infrastructure` collection and in the `ciao-rebase` Chrome profile; a login
-link by mail works too). The check is «Vaultwarden backup», slug `vaultwarden-backup`,
+organisation's `Infrastructure` collection; a login link by mail, which reaches the group,
+works too). The check is «Vaultwarden backup», slug `vaultwarden-backup`,
 period one day, grace two hours, and it mails both `ciao@letsrebase.com` and Lorenzo. A new
 URL means a new Environment secret and a deploy. **The restore is the proof of a backup**:
 `docs/restore.md`, to be done once on a scratch container before anything real is stored,
