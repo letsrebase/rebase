@@ -11,7 +11,7 @@ because the only way to start it was on a machine that already held the database
 REB-206 added the CV's text to it, and Ivan asked the same day for the boundary the
 docstring had been promising: «queste informazioni però sì via mcp ma solo agli utenti
 segnati come admin», then «così come tutti i tool dell'mcp se sei admin (come
-ivansala@humancraft.tech) su tutte le superfici (pannello amministrativo e pigro); se non
+[Ivan]) su tutte le superfici (pannello amministrativo e pigro); se non
 lo sei il tool mcp deve leggere solo dai dati del rispettivo database di pigro».
 
 Asked how the two surfaces should relate, given that the hub and PigroCRM share nothing

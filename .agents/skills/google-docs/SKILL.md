@@ -14,15 +14,16 @@ title, the headings, the tables, the logo in the header and the footer all come 
 
 ## Where it lives
 
-- **Account:** `ciao@letsrebase.com`, through the `gws-rebase-ciao` MCP server. Never a
-  personal Google account, never a client's.
-- **Folders:** `Documenti/` (Drive id `1ycFZNWa9O0YMbsOC-ZokANgeIoziejZx`), shared as
-  editors with Lorenzo and Ivan, sorted by kind first and counterpart second (Lorenzo,
-  2026-11-27). `Template/` holds only the template Doc («Template documento rebase») and
-  `Interno/` what only the team reads. `Offerte e contratti/<counterpart>/`,
-  `Fatture/<counterpart>/` and `Altri documenti/<counterpart>/` (proposals, briefs,
-  partnership documents) hold what that counterpart may read. Create a counterpart's
-  folder with its first document of that kind.
+- **Account:** the author's own `@letsrebase.com` account, through the Google Workspace
+  MCP server signed in to it. Never a personal Google account, never a client's.
+- **Folders:** `Documenti/` (folder id `1QWUVDiJVe53z11nuF4zr0RFrJ-MZuSuF`) in the shared
+  drive `rebase`, which the company owns and the founders manage, sorted by kind first
+  and counterpart second (Lorenzo, 2026-11-27). `Template/` holds only the template Doc
+  («Template documento rebase») and `Interno/` what only the team reads.
+  `Offerte e contratti/<counterpart>/`, `Fatture/<counterpart>/` and
+  `Altri documenti/<counterpart>/` (proposals, briefs, partnership documents) hold what
+  that counterpart may read. Create a counterpart's folder with its first document of
+  that kind.
 - **By hand:** a person opens the template, «File > Crea una copia» into the right
   folder, and writes with the template's own styles (Titolo, Sottotitolo, Intestazione
   1-3, Testo normale). They never paste over the header or the footer.
@@ -60,12 +61,12 @@ uv run tooling/google-docs/render.py doc.md          # writes doc.docx beside it
 
 Work in a scratch directory on real disk (`~/.cache/tmp/<topic>/`), not in the
 repository: a document is not committed. Then import with `import_to_google_doc` on
-`gws-rebase-ciao`: `file_name` (the Doc's title), the file as `base64_content` with
-`base64_sha256` set to the SHA-256 of the file's bytes, not of the base64 text (the
-server refuses that one as altered, observed 2026-11-27), `source_format: "docx"`, and
-the right folder as `folder_id`. The
-server does not run on the devbox, so a `file_path` there reads its own disk and fails
-with «Path does not exist» (observed 2026-11-16).
+your account's Google Workspace server: `file_name` (the Doc's title), the file as
+`base64_content` with `base64_sha256` set to the SHA-256 of the file's bytes, not of
+the base64 text (the server refuses that one as altered, observed 2026-11-27),
+`source_format: "docx"`, and the right folder as `folder_id`. The server does not run
+on the devbox, so a `file_path` there reads its own disk and fails with «Path does not
+exist» (observed 2026-11-16).
 
 ## Checking it before anyone sees it
 
@@ -81,7 +82,7 @@ with «Path does not exist» (observed 2026-11-16).
 
 ## Sharing
 
-The folder's sharing covers Lorenzo and Ivan. Showing a document to a client or a
+The shared drive's members are the team. Showing a document to a client or a
 partner, sharing it with them or exporting it for them is theirs to decide: say the
 Doc is ready and where, never share it outside the team yourself. Sharing outside the
 team is one Doc at a time, never a folder, so an internal note cannot go along with
@@ -90,9 +91,8 @@ it. Test shares go to the team's own addresses only.
 ## Rebase S.r.l.'s own documents
 
 An offer, an invoice, a contract or any other document the company issues follows the
-folders above, on the ciao@ Drive only, and is shared with nobody beyond the folder's
-current access (Lorenzo, 2026-11-27; a folder shared between Lorenzo's and Ivan's own
-company mailboxes replaces it once those exist).
+folders above, in the shared drive only, and is shared with nobody beyond its members
+(Lorenzo, 2026-11-27; the shared drive since 2026-12-18, `docs/design/DECISIONS.md`).
 
 - **Two copies, nothing else.** The editable Google Doc in the counterpart's folder, and
   the signed PDF in its `Firmati/` subfolder. An unsigned PDF export is a working file:

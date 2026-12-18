@@ -86,7 +86,7 @@ import {
   provider = cloudflare.rebase
 }
 
-# Google Workspace for ciao@letsrebase.com (REB-702): created in the panel on 2026-09-18.
+# Google Workspace for letsrebase.com (REB-702): created in the panel on 2026-09-18.
 import {
   to       = cloudflare_dns_record.rebase_google_workspace_mx
   id       = "904a60b42314c819a66340ae8c1a0e88/2bc3aacd1601c30090da942bce6aea6c"
