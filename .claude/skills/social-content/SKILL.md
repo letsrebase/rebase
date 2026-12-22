@@ -124,7 +124,7 @@ posts can check the two agree.
 1. **Copy first.** Write the slide plan as a numbered list (title and the one element
    of each slide) and the caption, and show them to whoever asked before touching the
    HTML; when nobody can answer (a subagent, a scheduled run), write the plan into the
-   README and go on. Numbers come from Ivan or from a query with its date
+   README and go on. Numbers come from a founder or from a query with its date
    (`posthog-analytics` skill); an unknown number is asked for, not invented, and the
    plan says which ones are missing.
 2. **The folder.** A directory of its own for the deliverable, one per topic
@@ -143,7 +143,7 @@ posts can check the two agree.
    one of the four, an exclamation mark or a capital «Rebase» in the copy (grep the text
    nodes, not the file: the doctype and the comments carry both). Fix, re-render, look
    again. Ship the PDF and the PNGs together.
-6. **Never post.** Publishing is Ivan's: the deliverable is the folder and the caption.
+6. **Never post.** Publishing is the founders' call: the deliverable is the folder and the caption.
 
 ## Red flags
 

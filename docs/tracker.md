@@ -66,7 +66,7 @@ to make room: an archived issue keeps its URL, its comments and its links, a del
 does not.
 
 **When there is no room, archive the oldest Done issues first, and only those that are
-no longer current** (Lorenzo, 2026-10-20, as a standing rule). Oldest means by
+no longer current** (decided 2026-10-20, as a standing rule). Oldest means by
 `completedAt`, across every team of the workspace. Not current means the issue is in a
 Completed or Canceled project, or in none; an issue whose project is still open
 (`planned`, `started`, `paused`, `backlog`) stays out of the archive, and one found
@@ -82,7 +82,7 @@ call per issue. A full board is a reason to archive, never a reason to stop fili
 Every project always carries a lead, whoever it is. A project created without a
 lead is incomplete. Adding both of us as members used to be required too
 (2026-09-22 backlog audit, `projectUpdate` with `memberIds` through the GraphQL
-API since `save_project` has no member field), but Lorenzo dropped that on
+API since `save_project` has no member field), but that was dropped on
 2026-09-28 (`docs/design/DECISIONS.md`): membership beyond the lead is optional
 and nothing checks for it.
 
@@ -344,15 +344,15 @@ Applies to every project, milestone and issue title, and to the labels.
   the Conventions section of the root `AGENTS.md`.
 - **How this board is worked is the workflow kit's, and the kit is shared.** The three
   skills and the scripts come from `tooling/workflow-kit/`, also copied into the client
-  repositories and Lorenzo's personal ones; a change to them is made there and synced, as
+  repositories and a founder's personal ones; a change to them is made there and synced, as
   the root `AGENTS.md` § Conventions says. What is this board's alone stays here and in
   `.github/workflow.json`.
 
 ## Commits and issues
 
 Linear's GitHub app (`linear-code`) is installed on the GitHub org since 2026-09-09,
-on every repository, granted by the org owner (`slavni96`) after Lorenzo was made an
-owner of the org the same day. That org carried the platform's former name then and is `letsrebase`
+on every repository, granted by an owner of the org the same day the second founder was
+made one. That org carried the platform's former name then and is `letsrebase`
 since 2026-09-15 (REB-204); the installation followed the rename, and so did the links
 Linear had already attached to pull requests. Installing it gives Linear the pull
 request and issue events, and the diffs show up in Linear for anyone whose personal
@@ -399,7 +399,7 @@ row for it is still to be written by whoever turned it on.
   else's a second earlier, and the field keeps no history the MCP surface can read, so
   reading the owner before you write is the only guard there is.
 - `gitBranchName` is rendered for **whoever reads the issue**, not for its assignee: the
-  same card comes back as `fiorelorenzo/reb-41-...` to one of us and `mariorossi/reb-41-...`
+  same card comes back as `alice/reb-41-...` to one of us and `bob/reb-41-...`
   to the other. A branch prefix therefore proves nothing about who owns the work.
 - `list_issues` filters on `assignee: "me"` correctly, and does **not** filter on an
   empty one: `assignee: null` and `assignee: "null"` are both accepted and both silently

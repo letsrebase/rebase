@@ -240,7 +240,7 @@ omp, the kit's Linear gate refuses a card, comment or update that breaks the
   reads or hears inside the product, not the code around them: UI copy, validation and
   error messages the web apps show, emails, push and Slack text, document templates and
   seeded content. **What the code publishes to a developer or an agent is English**
-  (Lorenzo, 2026-11-03, REB-908): the OpenAPI document (titles, summaries, route,
+  (decided 2026-11-03, REB-908): the OpenAPI document (titles, summaries, route,
   schema and field descriptions), the MCP server's instructions, every tool, prompt and
   resource description and every parameter description, the prompt bodies, the hints
   only the MCP layer writes, and the CLI's help and output. Italian stays there only for
@@ -290,11 +290,11 @@ omp, the kit's Linear gate refuses a card, comment or update that breaks the
   set there; closing the issue is what moves `Status` to `Done`. Nobody opens any other
   GitHub issue here (the weekly Snyk issue below is a workflow's), and the test is the
   shape of the work, not its subject: a point
-  spans weeks or months, is owned by Ivan or Lorenzo and has no worktree of its own,
+  spans weeks or months, is owned by a founder and has no worktree of its own,
   which is why a product point (`#297`, `#302`) is still a roadmap point while every
   card under it is not. Anything one agent run can finish, a defect and a release
-  step included, is a Linear card; in doubt, it is a Linear card, and only Ivan or
-  Lorenzo opens a roadmap issue. A pull request may name the roadmap point it moves
+  step included, is a Linear card; in doubt, it is a Linear card, and only a founder
+  opens a roadmap issue. A pull request may name the roadmap point it moves
   (`Roadmap: #297`) on the line right before its own `Linear: REB-N.` line, which
   stays last so `pr_lint.py`, a step of `ci`, still passes. `Closes #297` goes on
   that line only when merging that pull request really finishes the whole roadmap
@@ -381,7 +381,7 @@ omp, the kit's Linear gate refuses a card, comment or update that breaks the
   that the issue list alone does not show.
   An update that only restates the board is noise (`docs/tracker.md` § The loop).
 - Linear's GitHub app is **installed** on this org since 2026-09-09 (`linear-code`,
-  every repository, granted by the org owner `slavni96`), and a branch or a PR carrying
+  every repository, granted by an owner of the GitHub org), and a branch or a PR carrying
   the issue id **does** link itself: PR #33 attached to REB-80 within 25 seconds.
   Moving a state is a separate mechanism, the team's own pull request automation in
   Linear's workflow settings, and since 2026-09-16 it is **on**: a PR opening on a
@@ -395,7 +395,7 @@ omp, the kit's Linear gate refuses a card, comment or update that breaks the
 - **The procedure for Linear, PRs and CI is the workflow kit, written once in
   `tooling/workflow-kit/` and copied into every repository that uses it**: this one,
   the client repositories built from `tooling/client-repo-starter/` (whose script runs
-  the kit's sync), and Lorenzo's
+  the kit's sync), and a founder's
   personal repositories (`docs/design/DECISIONS.md`, 2026-10-27). The kit's skills
   (`linear-ticket`, `linear-content`, `pr-creation`) and scripts read this
   repository's data from `.github/workflow.json` and its own steps from `docs/agents/`.

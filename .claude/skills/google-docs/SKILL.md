@@ -18,7 +18,7 @@ title, the headings, the tables, the logo in the header and the footer all come 
   MCP server signed in to it. Never a personal Google account, never a client's.
 - **Folders:** `Documenti/` (folder id `1QWUVDiJVe53z11nuF4zr0RFrJ-MZuSuF`) in the shared
   drive `rebase`, which the company owns and the founders manage, sorted by kind first
-  and counterpart second (Lorenzo, 2026-11-27). `Template/` holds only the template Doc
+  and counterpart second (decided 2026-11-27). `Template/` holds only the template Doc
   («Template documento rebase») and `Interno/` what only the team reads.
   `Offerte e contratti/<counterpart>/`, `Fatture/<counterpart>/` and
   `Altri documenti/<counterpart>/` (proposals, briefs, partnership documents) hold what
@@ -34,7 +34,7 @@ title, the headings, the tables, the logo in the header and the footer all come 
   language, Italian by default; an internal one follows the team. The voice is the one
   of `docs/design/positioning.md`: plain, first person plural, no selling words.
 - **Nothing the reader could not verify.** A capability, a delay, a number of people or
-  a client's name goes in only if code, the CRM, the hub or Lorenzo confirmed it in
+  a client's name goes in only if code, the CRM, the hub or a founder confirmed it in
   this session. A promise («entro 48 ore») is written as what we propose, not as a fact
   about the past. Rates, margins and contract terms of another client never go in.
 - **Internal and external are two documents in two places.** What only the team may read
@@ -64,9 +64,9 @@ repository: a document is not committed. Then import with `import_to_google_doc`
 your account's Google Workspace server: `file_name` (the Doc's title), the file as
 `base64_content` with `base64_sha256` set to the SHA-256 of the file's bytes, not of
 the base64 text (the server refuses that one as altered, observed 2026-11-27),
-`source_format: "docx"`, and the right folder as `folder_id`. The server does not run
-on the devbox, so a `file_path` there reads its own disk and fails with «Path does not
-exist» (observed 2026-11-16).
+`source_format: "docx"`, and the right folder as `folder_id`. The server may not run
+on the machine you work on, and then a `file_path` reads the server's own disk and fails
+with «Path does not exist» (observed 2026-11-16).
 
 ## Checking it before anyone sees it
 
@@ -78,7 +78,7 @@ exist» (observed 2026-11-16).
    Outfit: anything else means a run lost its style.
 3. A change means rendering again, importing the new Doc and moving the old one to the
    bin. `update_drive_file` could replace the content in place, but only from a path or
-   a URL the server can reach, which a file on the devbox is not.
+   a URL the server can reach, which a file on your own machine usually is not.
 
 ## Sharing
 
@@ -92,14 +92,14 @@ it. Test shares go to the team's own addresses only.
 
 An offer, an invoice, a contract or any other document the company issues follows the
 folders above, in the shared drive only, and is shared with nobody beyond its members
-(Lorenzo, 2026-11-27; the shared drive since 2026-12-18, `docs/design/DECISIONS.md`).
+(decided 2026-11-27; the shared drive since 2026-12-18, `docs/design/DECISIONS.md`).
 
 - **Two copies, nothing else.** The editable Google Doc in the counterpart's folder, and
   the signed PDF in its `Firmati/` subfolder. An unsigned PDF export is a working file:
   it goes to the bin once the signed one exists.
 - **An offer, never a quote.** What rebase proposes to a client with a price is an
   "Offerta", in the title, the file name and every message about it, never a
-  "Preventivo" (Lorenzo, 2026-12-09). A third party's own wording stays theirs: a grant
+  "Preventivo" (decided 2026-12-09). A third party's own wording stays theirs: a grant
   call that asks for a "preventivo" gets one under that name.
 - **Names.** `Offerta n. <N>-<year> · <counterpart> · <subject>`, the same shape for
   `Contratto` and the other kinds, and ` · firmato` before `.pdf` on the signed copy
@@ -136,9 +136,9 @@ that request, and nobody's signature is applied for somebody else.
 
 ```bash
 # once per person: a blank PDF signed in macOS Preview, or a photo on white paper
-uv run tooling/google-docs/sign.py prepare firma.pdf ~/.config/rebase/signatures/lorenzo-fiore.png
+uv run tooling/google-docs/sign.py prepare firma.pdf ~/.config/rebase/signatures/<firstname-lastname>.png
 # per document, on the PDF exported from the final Doc
-uv run tooling/google-docs/sign.py sign "<name>.pdf" --signature ~/.config/rebase/signatures/lorenzo-fiore.png
+uv run tooling/google-docs/sign.py sign "<name>.pdf" --signature ~/.config/rebase/signatures/<firstname-lastname>.png
 ```
 
 Look at the signed page before uploading it (`pdftoppm -r 100 -f N -l N` on the page

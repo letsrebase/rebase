@@ -111,9 +111,10 @@ The PostHog MCP (`mcp__plugin_posthog_posthog__exec`) is the way in from a sessi
 OAuth grant it asks for on first use can be completed from Chrome, «Read-only» is enough
 for every query, and a write (a source edit, a schema reload, a cohort) needs a
 reconnect with that scope, which no browser login changes. For a write without that
-reconnect, a signed-in browser profile reaches the same API from inside the page with the
-session cookie and the `posthog_csrftoken` cookie as `X-CSRFToken`: Lorenzo's own login
-and `ciao@letsrebase.com` are both members of the organisation. The `querying-posthog-data`
+reconnect, a browser signed in to PostHog reaches the same API from inside the page with
+the session cookie and the `posthog_csrftoken` cookie as `X-CSRFToken`. Sign in with your
+own `@letsrebase.com` account, which has to be a member of the organisation; its Owners
+are the founders' company accounts. The `querying-posthog-data`
 skill has the general method; these are the project's rules on top of it:
 
 - **An insight reads an action, never a bare event name.** The English rename of
