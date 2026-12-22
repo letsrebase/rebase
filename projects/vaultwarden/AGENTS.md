@@ -25,8 +25,9 @@ system that holds other people's secrets.
   prints the index digest to pin.
 - **Published on 127.0.0.1 only**, port 8091 (`docs/adding-a-project.md` §7 allocates it).
 - **Nothing is released by hand**, and that includes the admin page's opening and closing
-  and the first deploy: a `.env` line, then `gh run rerun` of the deploy run
-  (`README.md`). A secret the compose file requires goes in `env-secrets` of
+  and the first deploy: a `.env` line, then `gh run rerun` of the deploy run, or a new
+  patch tag once that run is older than GitHub's 30-day re-run window (`README.md`).
+  A secret the compose file requires goes in `env-secrets` of
   `deploy-vaultwarden.yml` and in the Environment, never in a hand-edited `.env`.
 - **The backup's private key never touches a server.** The host holds the certificate
   only. A change that puts the key, or a passphrase that decrypts, on the host, in the
