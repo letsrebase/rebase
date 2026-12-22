@@ -1,6 +1,6 @@
 # Onboarding a freelancer onto a rebase-managed contract
 
-For whoever is inviting them (Lorenzo or Ivan), once the repository and its Linear
+For whoever is inviting them (one of the founders), once the repository and its Linear
 structures already exist (`tooling/client-repo-starter/README.md` § Doing the
 setup). One pass, before their first card.
 
