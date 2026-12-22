@@ -114,7 +114,7 @@ video cannot be captured, the section says so and why. Deleting it reads as forg
 
 ## The review loop: Greptile, then CodeRabbit, then CodeRabbit against Greptile
 
-**Paused since 2026-10-30 (Lorenzo, REB-864).** Both bots are off: `auto_review.enabled:
+**Paused since 2026-10-30 (REB-864).** Both bots are off: `auto_review.enabled:
 false` in `.coderabbit.yaml`, `autoReview: []` and `statusCheck: false` in
 `.greptile/config.json`, and `review_bots: []` in `.github/workflow.json`. Waiting on them
 made every PR far too slow: CodeRabbit's included allowance is one review an hour, which held

@@ -15,7 +15,7 @@ right and this skill has a bug.
 ## Before anything: the spec
 
 A client engagement starts from a spec, somebody's account of what the contract is and
-who is on it: a Notion page, a Google Doc, a paragraph Lorenzo or Ivan just typed. Ask
+who is on it: a Notion page, a Google Doc, a paragraph a founder just typed. Ask
 for it if it was not given, which document has it, or is there one yet. Reading it (or
 the paragraph typed instead) has to answer, before the first Linear call:
 
@@ -158,5 +158,5 @@ to Completed in the same step or the update saying what keeps it open. Post thos
 remind the freelancer's agent to, and skip
 none: skipping one is a defect. Between them, write one when something changed that the
 issue list would not show, never one that only restates it. The client's own board is
-read by Lorenzo or Ivan without opening every card, the same reason `rebase`'s own board
+read by the founders without opening every card, the same reason `rebase`'s own board
 works this way (`docs/tracker.md` § Project updates).
