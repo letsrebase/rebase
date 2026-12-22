@@ -82,12 +82,15 @@ is off. This is the one time it is opened.
 2. On the host, add `VAULTWARDEN_ADMIN_TOKEN='<the hash>'` to `${DEPLOY_PATH}/.env`, in
    single quotes, and re-run the last deploy (`gh run rerun <run-id>` on the tag's deploy
    run: it syncs, finds the changed environment and recreates the container; nobody runs
-   `docker compose` by hand).
+   `docker compose` by hand). GitHub re-runs a workflow only within 30 days of its first
+   run, so when the last deploy is older, push the next patch tag instead
+   (`vaultwarden-v0.9.0` opened the page on 2026-12-22 for that reason, REB-1198).
 3. Open `https://vault.letsrebase.com/admin`, enter the token, **Users, Invite User**,
    the owner's address. The mail arrives from `vault@letsrebase.com`; the owner opens the
    link, picks a master password and registers.
-4. **Close the page**: delete the `VAULTWARDEN_ADMIN_TOKEN` line, re-run the deploy, and
-   check `https://vault.letsrebase.com/admin` says "The admin panel is disabled".
+4. **Close the page**: delete the `VAULTWARDEN_ADMIN_TOKEN` line, re-run the deploy (or
+   push the next patch tag, as in step 2), and check `https://vault.letsrebase.com/admin`
+   says "The admin panel is disabled".
 5. The owner creates the organisation `Rebase`, sets the policies (below), and invites
    every other member from the organisation's Members page. An invitation to an address
    with no account works with `INVITATIONS_ALLOWED`, and the member follows the mailed
