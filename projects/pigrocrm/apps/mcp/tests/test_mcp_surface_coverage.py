@@ -1454,10 +1454,6 @@ _COVERED_OR_HUMAN: dict[Method, str] = {
         "the size of the registry of spaces, read by the public signup to enforce "
         "`Settings.max_spaces`, before there is an actor: not a space's CRM data"
     ),
-    ("TenantService", "slugs_for_owner"): (
-        "the spaces an address owns, read by the identity chooser and the magic link "
-        "before any space is open: the registry is not a space's surface"
-    ),
     ("DocumentService", "create"): "create_document_from_template e' l'unica creazione "
     "che non richieda di caricare byte",
     ("DocumentService", "update"): "titolo e campi custom: nessun agente ha motivo di "

@@ -1,4 +1,4 @@
-"""The mail that carries the way in: one link per space the address owns."""
+"""The mail that carries the way in: one link per space the address belongs to."""
 
 import html as html_escape
 from collections.abc import Sequence
@@ -8,7 +8,7 @@ from pigrocrm.core.mail.transport import Mail
 
 
 def magic_link_mail(to: str, links: Sequence[tuple[str, str]], minutes: int) -> Mail:
-    """The way in (spec 2026-09-12 §6.2): one link per space the address owns (usually
+    """The way in (spec 2026-09-12 §6.2): one link per space the address belongs to (usually
     one), how long they last, and that ignoring the mail is fine. `links` are
     `(label, url)`; the label is the space's name, shown only when there is more than
     one. The URL goes into an attribute and into text: escaped both times, so a token

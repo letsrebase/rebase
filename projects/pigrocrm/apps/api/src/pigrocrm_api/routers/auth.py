@@ -1,8 +1,11 @@
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from pigrocrm.core.auth.invitations import InvitationService
 from pigrocrm.core.auth.magic_link import MagicLinkService
@@ -13,8 +16,7 @@ from pigrocrm.core.auth.service import UserService
 from pigrocrm.core.auth.tokens import decode_token
 from pigrocrm.core.config import Settings
 from pigrocrm.core.errors import DomainError, NotFound, ValidationFailed
-from pigrocrm.core.mail import magic_link_mail
-from pigrocrm.core.tenants import TenantService
+from pigrocrm.core.mail import TrackedSender, magic_link_mail
 from pigrocrm.core.validation import SafeStr
 from pigrocrm_api.deps import (
     ACCESS_COOKIE,
@@ -23,7 +25,6 @@ from pigrocrm_api.deps import (
     SessionDep,
     SettingsDep,
     registry_session_factory,
-    space_session_factory,
 )
 from pigrocrm_api.errors import (
     INVITE_GONE_RESPONSE,
@@ -46,11 +47,11 @@ from pigrocrm_api.ratelimit import (
     too_many_mails,
 )
 from pigrocrm_api.sessions import SenderDep, mail_origin, open_session
+from pigrocrm_api.space_scan import scan_spaces, space_slugs
 from pigrocrm_api.tenancy import (
     cookie_paths_to_clear,
     cookie_values,
     first_cookie,
-    is_root_name,
     tenant_slug,
 )
 
@@ -169,25 +170,54 @@ def _verify_url(origin: str, prefix: str, raw: str) -> str:
     return f"{origin}{prefix}/app/verify?t={raw}"
 
 
-def _owned_slugs(settings: Settings, email: str) -> list[str]:
-    """The spaces the registry says this address opened. A registry that cannot be read
-    is one with no spaces: an anonymous request must not turn into a 500."""
+def _space_links(settings: Settings, origin: str, email: str) -> list[tuple[str, str]]:
+    """A link into every space where `email` is an active user, whoever opened the space.
+    A registry that cannot be read is one with no spaces, so the root's own link still
+    leaves."""
     try:
         with registry_session_factory(settings)() as registry:
-            return TenantService(registry, settings).slugs_for_owner(email)
+            slugs = space_slugs(registry, settings)
     except SQLAlchemyError:
         return []
 
+    def link(slug: str, space: Session) -> tuple[str, str] | None:
+        raw = MagicLinkService(space, settings).request(email)
+        return (slug, _verify_url(origin, f"/{slug}", raw)) if raw else None
 
-def _space_link(settings: Settings, slug: str, email: str) -> str | None:
-    """A token for `email` in the space `slug`, or `None`: no such user, or a space whose
-    database cannot be opened (which must not turn the request into a 500 for the one
-    address that owns it)."""
-    try:
-        with space_session_factory(slug, settings)() as space:
-            return MagicLinkService(space, settings).request(email)
-    except (SQLAlchemyError, NotFound):
-        return None
+    return scan_spaces(settings, slugs, link)
+
+
+# Threads of their own for the links asked at the root: anybody can ask for one and each
+# asks every space, so on the threads that serve the API's routes a burst of them would
+# stall every space. The requests past these two wait without holding a thread.
+_ROOT_LINKS = ThreadPoolExecutor(max_workers=2, thread_name_prefix="root-links")
+
+
+async def _mail_links_from_root(
+    root: Session, settings: Settings, sender: TrackedSender, origin: str, email: str
+) -> None:
+    """The mail of a link asked at the root. A background task: it asks every space, and a
+    known address takes longer than an unknown one. `root` is the request's own session,
+    which FastAPI closes only after its background tasks have run."""
+    await asyncio.get_running_loop().run_in_executor(
+        _ROOT_LINKS, _find_and_mail_links, root, settings, sender, origin, email
+    )
+
+
+def _find_and_mail_links(
+    root: Session, settings: Settings, sender: TrackedSender, origin: str, email: str
+) -> None:
+    links = _space_links(settings, origin, email)
+    # The token is minted only when the root's link may be mailed: a named root always, an
+    # unnamed one as the fallback it always was.
+    if settings.root_slug or not links:
+        raw = MagicLinkService(root, settings).request(email)
+        if raw:
+            # The root logs in on the bare page (decision 2026-09-09); its cookies live
+            # at `/`, so the entry page is the bare one too.
+            links.insert(0, (settings.root_slug or "PigroCRM", _verify_url(origin, "", raw)))
+    if links:
+        sender.send(magic_link_mail(email, links, settings.magic_link_minutes))
 
 
 @router.post(
@@ -205,13 +235,14 @@ def request_link(
     sender: SenderDep,
 ) -> Ack:
     """A link by mail (spec 2026-09-12 §6.2). Under a space's prefix, the space's own
-    user. At the root, every space the registry says this address owns gets a link, in
-    one mail, and the root itself comes first whenever it wears a name
-    (`PIGROCRM_ROOT_SLUG`) and the address has a user there: it is nobody's registry
-    row, and a space in its admin's own name must not hide it (REB-583). A root with
-    no name is tried only when the address owns no space, as before: the chooser does
-    not name it either. 202 whether the address is known or not, and the mail leaves
-    after the response, so neither the status nor the timing says which; 503 while no
+    user. At the root, every space where this address is an active user gets a link, in
+    one mail, whether the person opened the space or was invited into it (REB-1230), and
+    the root itself comes first whenever it wears a name (`PIGROCRM_ROOT_SLUG`) and the
+    address has a user there: it is nobody's registry row, and a space in its admin's
+    own name must not hide it (REB-583). A root with no name is tried only when the
+    address belongs to no space: the chooser does not name it either. 202 whether the
+    address is known or not, and the mail leaves after the response; at the root the
+    lookup runs after it too, so the timing does not say which either. 503 while no
     sender is configured. Unauthenticated by design, like `member` and `signup`, so the
     bucket is what stops a script from mail-bombing a known address (ORB-173's limiter;
     REB-228)."""
@@ -225,32 +256,18 @@ def request_link(
     # answer is the same for an address that is known and one that is not.
     if not spend_for_recipient(email):
         raise too_many_mails()
-    links: list[tuple[str, str]] = []
     slug = tenant_slug(request)
-    if slug is not None:
-        raw = MagicLinkService(session, settings).request(email)
-        if raw:
-            # Under a prefix `settings` are the space's own, and `deps` already gives
-            # them a `public_url` that ends with `/<slug>`: nothing to append.
-            links.append((slug, _verify_url(origin, "", raw)))
-    else:
-        for owned_slug in _owned_slugs(settings, email):
-            # A registry row wearing the root's own name is the root, not a space
-            # (`is_root_name`): its link, if any, is the root's own below.
-            if is_root_name(settings.root_slug, owned_slug):
-                continue
-            raw = _space_link(settings, owned_slug, email)
-            if raw:
-                links.append((owned_slug, _verify_url(origin, f"/{owned_slug}", raw)))
-        # The token is minted only when the root's link may be mailed: a named root
-        # always, an unnamed one as the fallback it always was.
-        if settings.root_slug or not links:
-            raw = MagicLinkService(session, settings).request(email)
-            if raw:
-                # The root logs in on the bare page (decision 2026-09-09); its cookies
-                # live at `/`, so the entry page is the bare one too.
-                links.insert(0, (settings.root_slug or "PigroCRM", _verify_url(origin, "", raw)))
-    if links:
+    if slug is None:
+        # Reading the settings opened a transaction: the task may wait its turn, and must
+        # not keep one of the root's few connections while it does.
+        session.rollback()
+        background.add_task(_mail_links_from_root, session, settings, sender, origin, email)
+        return Ack()
+    raw = MagicLinkService(session, settings).request(email)
+    if raw:
+        # Under a prefix `settings` are the space's own, and `deps` already gives them a
+        # `public_url` that ends with `/<slug>`: nothing to append.
+        links = [(slug, _verify_url(origin, "", raw))]
         background.add_task(sender.send, magic_link_mail(email, links, settings.magic_link_minutes))
     return Ack()
 
