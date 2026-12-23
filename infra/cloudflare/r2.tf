@@ -1,4 +1,5 @@
-# Cloudflare R2 in the letsrebase.com account: the private buckets the backup services
+# Cloudflare R2 in the account letsrebase.com lived in before 2026-12-23, until REB-922
+# moves the buckets to the company account (see providers.tf): the private buckets the backup services
 # write to, one per project so a project's key pair reaches only its own backups. The
 # buckets are Vaultwarden's (REB-648) and the hub's (REB-716); the hub's holds the nightly
 # dumps of Documenso's database (REB-715), of the hub's own (REB-717) and of PigroCRM's whole
@@ -14,15 +15,15 @@
 # `vaultwarden-production` or `hub-production` and not an output of this file.
 
 resource "cloudflare_r2_bucket" "rebase_vaultwarden_backup" {
-  provider   = cloudflare.rebase
-  account_id = var.rebase_account_id
+  provider   = cloudflare.previous
+  account_id = var.previous_account_id
   name       = "rebase-vaultwarden-backup"
   location   = "weur"
 }
 
 resource "cloudflare_r2_bucket" "rebase_hub_backup" {
-  provider   = cloudflare.rebase
-  account_id = var.rebase_account_id
+  provider   = cloudflare.previous
+  account_id = var.previous_account_id
   name       = "rebase-hub-backup"
   location   = "weur"
 }
@@ -33,8 +34,8 @@ resource "cloudflare_r2_bucket" "rebase_hub_backup" {
 # per prefix: an object under a prefix no rule names is never deleted, so a new prefix
 # needs its own rule here.
 resource "cloudflare_r2_bucket_lifecycle" "rebase_vaultwarden_backup" {
-  provider    = cloudflare.rebase
-  account_id  = var.rebase_account_id
+  provider    = cloudflare.previous
+  account_id  = var.previous_account_id
   bucket_name = cloudflare_r2_bucket.rebase_vaultwarden_backup.name
   rules = [
     {
@@ -54,8 +55,8 @@ resource "cloudflare_r2_bucket_lifecycle" "rebase_vaultwarden_backup" {
 }
 
 resource "cloudflare_r2_bucket_lifecycle" "rebase_hub_backup" {
-  provider    = cloudflare.rebase
-  account_id  = var.rebase_account_id
+  provider    = cloudflare.previous
+  account_id  = var.previous_account_id
   bucket_name = cloudflare_r2_bucket.rebase_hub_backup.name
   rules = [
     {
@@ -107,8 +108,8 @@ resource "cloudflare_r2_bucket_lifecycle" "rebase_hub_backup" {
 # or overwrite the off-host copies. The lifecycle rules above still expire an object at ninety
 # days, after the lock. A lock rule is per prefix, like the lifecycle's.
 resource "cloudflare_r2_bucket_lock" "rebase_vaultwarden_backup" {
-  provider    = cloudflare.rebase
-  account_id  = var.rebase_account_id
+  provider    = cloudflare.previous
+  account_id  = var.previous_account_id
   bucket_name = cloudflare_r2_bucket.rebase_vaultwarden_backup.name
   rules = [
     {
@@ -124,8 +125,8 @@ resource "cloudflare_r2_bucket_lock" "rebase_vaultwarden_backup" {
 }
 
 resource "cloudflare_r2_bucket_lock" "rebase_hub_backup" {
-  provider    = cloudflare.rebase
-  account_id  = var.rebase_account_id
+  provider    = cloudflare.previous
+  account_id  = var.previous_account_id
   bucket_name = cloudflare_r2_bucket.rebase_hub_backup.name
   rules = [
     {

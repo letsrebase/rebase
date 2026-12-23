@@ -5,11 +5,11 @@
 import {
   to       = cloudflare_r2_bucket.rebase_vaultwarden_backup
   id       = "87930353c186a890e103d671164e376c/rebase-vaultwarden-backup/default"
-  provider = cloudflare.rebase
+  provider = cloudflare.previous
 }
 
 import {
   to       = cloudflare_r2_bucket.rebase_hub_backup
   id       = "87930353c186a890e103d671164e376c/rebase-hub-backup/default"
-  provider = cloudflare.rebase
+  provider = cloudflare.previous
 }

@@ -1,9 +1,10 @@
-# letsrebase.com: every DNS record of the zone, imported from what the migration of
-# 2026-09-14 (ORB-193) created by hand. `terraform plan` with no change is the proof the
-# panel and this file agree.
+# letsrebase.com: every DNS record of the zone. The migration of 2026-09-14 (ORB-193)
+# created them by hand in the zone's first account; on 2026-12-23 (REB-920) this file
+# created the same records in the company account's zone. `terraform plan` with no change
+# is the proof the panel and this file agree.
 
 locals {
-  rebase_zone_id = "904a60b42314c819a66340ae8c1a0e88"
+  rebase_zone_id = "6499da9a4b848479e7712c855a714ea4"
 }
 
 # The origin server's address, once. Every record that names it is un-proxied: there is no CDN
