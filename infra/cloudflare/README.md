@@ -6,17 +6,27 @@ migration to `letsrebase.com` (ORB-193, `docs/migrations/2026-09-14-letsrebase.m
 the last time. From here on a record is a resource in `rebase.tf`, and `terraform plan`
 says whether the panel and the repository still agree. The platform's first zone,
 `joinorbiters.com`, was described here too until 2026-10-20 (REB-670), when its
-redirects were retired and its files went; that zone was in Ivan's Cloudflare account,
+redirects were retired and its files went; that zone was in another personal Cloudflare account,
 which no token on the devbox reached.
+
+The zone is in the company's Cloudflare account since 2026-12-23 (REB-920): `apply`
+created the eighteen records there, in a zone added by hand, while the zone of the
+account it lived in before kept answering for the domain. The registration follows under
+REB-921, and the backup buckets under REB-922; until then `r2.tf` reaches them in the
+previous account through its own provider. Until the registration moves, the previous
+account's zone is the one that resolves, so a record change applied here reaches nobody:
+no record changes until then.
 
 ## Running it
 
-The token is scoped to the zone with *Zone → DNS → Edit*. It is a variable read from the
-environment and never written here:
+Two tokens, both variables read from the environment and never written here: the company
+account's, scoped to the zone with *Zone → DNS → Edit*, and the previous account's, with
+*Account → Workers R2 Storage → Edit*, for `r2.tf` only:
 
 ```sh
-export TF_VAR_rebase_api_token=cfut_...      # letsrebase.com, Lorenzo's account
-export TF_VAR_rebase_account_id=...          # letsrebase.com's account id, for r2.tf (not a secret)
+export TF_VAR_rebase_api_token=...           # company account, letsrebase.com DNS
+export TF_VAR_previous_api_token=...         # previous account, R2, for r2.tf
+export TF_VAR_previous_account_id=...        # previous account's id, for r2.tf (not a secret)
 cd infra/cloudflare
 terraform init
 terraform plan        # nothing to do is the expected answer
@@ -26,8 +36,7 @@ terraform plan        # nothing to do is the expected answer
 project's key pair reaches its own backups only. `rebase-vaultwarden-backup` holds
 Vaultwarden's (REB-648); `rebase-hub-backup` holds the hub's, Documenso's database under
 `documenso/` (REB-715) and the hub's own under `hub/` (REB-717), since REB-716. Each prefix
-has a ninety-day expiry rule. It needs the `letsrebase.com` token to carry *Account →
-Workers R2 Storage → Edit* as well as *Zone → DNS → Edit*, and the account id above. The
+has a ninety-day expiry rule. It needs the previous account's token and id above. The
 S3 access key a backup uploads with is made in the dashboard (R2, Manage API tokens,
 Create Account API token, Object Read and Write, that one bucket) and is a GitHub
 Environment secret, never a Terraform output. The devbox's Terraform token cannot mint
@@ -65,7 +74,10 @@ last `apply`. That is acceptable while one person runs this, because the state h
 nothing that is not in Cloudflare and the `*-imports.tf` files rebuild it from nothing:
 `rebase.tf` declares eighteen records, and on a fresh clone `terraform init &&
 terraform apply` imports them into a new state and changes none (REB-702: 18 to
-import, nothing else). A state made before 2026-10-20 may still hold the
+import, nothing else). A state made before 2026-12-23 holds the records under the
+previous zone's ids: `terraform state rm` every `cloudflare_dns_record` before the next
+`plan`, which would otherwise propose to replace them, and the import blocks take the
+company zone's ones. A state made before 2026-10-20 may still hold the
 `cloudflare_dns_record.orbiters_*` resources of the retired zone: `terraform state rm`
 them before the next `plan`, which would otherwise ask for the provider that is gone;
 removing them from the state touches no record. When a second person needs to run

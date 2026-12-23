@@ -1,112 +1,111 @@
-# The records that existed before this file did. Once `terraform apply` has taken them
-# into the state, this file can be deleted; kept, it is harmless and lets a fresh clone
-# rebuild the state without touching a record.
+# The records of the company zone, created by `terraform apply` on 2026-12-23 (REB-920).
+# They are in this state already; the file is what lets a fresh clone rebuild the state
+# without touching a record. A new record gets an import block here once it exists.
 
 import {
   to       = cloudflare_dns_record.rebase_apex_a
-  id       = "904a60b42314c819a66340ae8c1a0e88/4b320df8105069601637ac1582f8269d"
+  id       = "6499da9a4b848479e7712c855a714ea4/3e19eeeec3ad6e9d15aabd5caf7765b9"
   provider = cloudflare.rebase
 }
 
 import {
   to       = cloudflare_dns_record.rebase_pigro_a
-  id       = "904a60b42314c819a66340ae8c1a0e88/c747632005bacb4d32e71dae99c3fede"
+  id       = "6499da9a4b848479e7712c855a714ea4/2ba7c7b9093bf6a1552a5f03dda24107"
   provider = cloudflare.rebase
 }
 
 import {
   to       = cloudflare_dns_record.rebase_preview_a
-  id       = "904a60b42314c819a66340ae8c1a0e88/b7f63a831ec3e197b2d61393fc39f337"
+  id       = "6499da9a4b848479e7712c855a714ea4/dcedd9c4e5ee9056b2d01cf928bfc214"
   provider = cloudflare.rebase
 }
 
 import {
   to       = cloudflare_dns_record.rebase_preview_pigro_a
-  id       = "904a60b42314c819a66340ae8c1a0e88/230b8092cbaec938f6514d6a481d92a5"
+  id       = "6499da9a4b848479e7712c855a714ea4/f6591f3b9976cf14d1f7b846d2518e8b"
   provider = cloudflare.rebase
 }
 
 import {
   to       = cloudflare_dns_record.rebase_rsend_cname
-  id       = "904a60b42314c819a66340ae8c1a0e88/3e7061b1c814fd42b5d7f12f9d247d7f"
+  id       = "6499da9a4b848479e7712c855a714ea4/ce76b59068fc00aab7f28900b6fb5d9d"
   provider = cloudflare.rebase
 }
 
 import {
   to       = cloudflare_dns_record.rebase_www_cname
-  id       = "904a60b42314c819a66340ae8c1a0e88/004ba110f73bfa839c3b4e903142d496"
+  id       = "6499da9a4b848479e7712c855a714ea4/14905a8742da2ea8047bad0c8643e383"
   provider = cloudflare.rebase
 }
 
 import {
   to       = cloudflare_dns_record.rebase_send_mx
-  id       = "904a60b42314c819a66340ae8c1a0e88/cbf198456059b23105bb4d07b2fd245d"
+  id       = "6499da9a4b848479e7712c855a714ea4/3025d1ae8fb9e625c9b42e6a12d5bbc6"
   provider = cloudflare.rebase
 }
 
 import {
   to       = cloudflare_dns_record.rebase_dmarc_txt
-  id       = "904a60b42314c819a66340ae8c1a0e88/a7614e84179f89407d752925cd954e95"
+  id       = "6499da9a4b848479e7712c855a714ea4/4b31f24cb5e6a761ebe7d43a5b31ed01"
   provider = cloudflare.rebase
 }
 
 import {
   to       = cloudflare_dns_record.rebase_resend_domainkey_txt
-  id       = "904a60b42314c819a66340ae8c1a0e88/298bb9812b44aa1ddea4a7d5fc7932ee"
+  id       = "6499da9a4b848479e7712c855a714ea4/2d28ffa4a6a4b804fd9484bac0b31d68"
   provider = cloudflare.rebase
 }
 
 import {
   to       = cloudflare_dns_record.rebase_send_txt
-  id       = "904a60b42314c819a66340ae8c1a0e88/0e0ea4f5a87c41d611d3a4255b70438e"
+  id       = "6499da9a4b848479e7712c855a714ea4/11c8f935fda5976b149e73510b746f13"
   provider = cloudflare.rebase
 }
 
 import {
   to       = cloudflare_dns_record.rebase_apex_google_site_verification_txt
-  id       = "904a60b42314c819a66340ae8c1a0e88/3cfca8fc2e15a4783ca3c3c3064cfa84"
+  id       = "6499da9a4b848479e7712c855a714ea4/544c272114ecdef032f34a42c27001bd"
   provider = cloudflare.rebase
 }
 
-import {
-  to       = cloudflare_dns_record.rebase_links_cname
-  id       = "904a60b42314c819a66340ae8c1a0e88/cbc5c024006eb542f958e3490cb2c564"
-  provider = cloudflare.rebase
-}
-
-import {
-  to       = cloudflare_dns_record.rebase_firma_a
-  id       = "904a60b42314c819a66340ae8c1a0e88/02a38513577f4ed7f867fb6f9b605108"
-  provider = cloudflare.rebase
-}
-
-import {
-  to       = cloudflare_dns_record.rebase_vault_a
-  id       = "904a60b42314c819a66340ae8c1a0e88/a798637506d00c575901c67b7a15925f"
-  provider = cloudflare.rebase
-}
-
-# Google Workspace for letsrebase.com (REB-702): created in the panel on 2026-09-18.
 import {
   to       = cloudflare_dns_record.rebase_google_workspace_mx
-  id       = "904a60b42314c819a66340ae8c1a0e88/2bc3aacd1601c30090da942bce6aea6c"
+  id       = "6499da9a4b848479e7712c855a714ea4/4c69b5356f42a54a8857dc6fdf4a053c"
   provider = cloudflare.rebase
 }
 
 import {
   to       = cloudflare_dns_record.rebase_google_workspace_domainkey_txt
-  id       = "904a60b42314c819a66340ae8c1a0e88/40833ce8f34e82cb4632693f28c64b99"
+  id       = "6499da9a4b848479e7712c855a714ea4/0ffb9f7508f056412bb056d604302b5a"
   provider = cloudflare.rebase
 }
 
 import {
   to       = cloudflare_dns_record.rebase_google_workspace_spf_txt
-  id       = "904a60b42314c819a66340ae8c1a0e88/6c0677c5d2582b967ca4e025cee3b170"
+  id       = "6499da9a4b848479e7712c855a714ea4/148c9a31b83db7350df1e95b0cd8bb46"
   provider = cloudflare.rebase
 }
 
 import {
   to       = cloudflare_dns_record.rebase_google_workspace_site_verification_txt
-  id       = "904a60b42314c819a66340ae8c1a0e88/703970a8f2a6c304fed89bc5d50b9849"
+  id       = "6499da9a4b848479e7712c855a714ea4/d40e24f04bb085eaa0e58590ea5fed61"
+  provider = cloudflare.rebase
+}
+
+import {
+  to       = cloudflare_dns_record.rebase_links_cname
+  id       = "6499da9a4b848479e7712c855a714ea4/ecd245cd62d4d6ca49188d6aa3aec258"
+  provider = cloudflare.rebase
+}
+
+import {
+  to       = cloudflare_dns_record.rebase_firma_a
+  id       = "6499da9a4b848479e7712c855a714ea4/d5882db19ec46ae837a64fc50c11e799"
+  provider = cloudflare.rebase
+}
+
+import {
+  to       = cloudflare_dns_record.rebase_vault_a
+  id       = "6499da9a4b848479e7712c855a714ea4/3536df422a8e7f9f387fe7bf48f9f1d5"
   provider = cloudflare.rebase
 }

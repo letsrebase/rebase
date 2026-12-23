@@ -1,9 +1,10 @@
-# letsrebase.com: every DNS record of the zone, imported from what the migration of
-# 2026-09-14 (ORB-193) created by hand. `terraform plan` with no change is the proof the
-# panel and this file agree.
+# letsrebase.com: every DNS record of the zone. The migration of 2026-09-14 (ORB-193)
+# created them by hand in the zone's first account; on 2026-12-23 (REB-920) this file
+# created the same records in the company account's zone. `terraform plan` with no change
+# is the proof the panel and this file agree.
 
 locals {
-  rebase_zone_id = "904a60b42314c819a66340ae8c1a0e88"
+  rebase_zone_id = "6499da9a4b848479e7712c855a714ea4"
 }
 
 # The origin server's address, once. Every record that names it is un-proxied: there is no CDN
@@ -122,7 +123,7 @@ resource "cloudflare_dns_record" "rebase_send_txt" {
 
 # Google Search Console's proof of ownership for the domain property (ORB-195). The
 # token is per Google account and per property; it is not a secret. The property has
-# two owners (Ivan and the company's Workspace account, read on 2026-10-20) and the
+# two owners (a founder's account and the company's Workspace account, read on 2026-10-20) and the
 # zone carries two verification tokens, this one and the Workspace one below; which
 # account each serves is not recorded anywhere we can read. Remove neither.
 resource "cloudflare_dns_record" "rebase_apex_google_site_verification_txt" {
@@ -141,7 +142,7 @@ resource "cloudflare_dns_record" "rebase_apex_google_site_verification_txt" {
 # The mail (MX), its signature (DKIM) and its sender policy (SPF) make the domain's
 # mail work at all. The site verification was added in the same second as the SPF, so
 # it came with the Workspace setup; whether it is also what keeps an account verified
-# in Search Console is not known (the console says only «domain name provider»). Remove
+# in Search Console is not known (the console says only "domain name provider"). Remove
 # none of them.
 resource "cloudflare_dns_record" "rebase_google_workspace_mx" {
   provider = cloudflare.rebase
