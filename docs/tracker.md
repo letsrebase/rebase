@@ -16,7 +16,7 @@ Conventions).
 | Workspace | `letsrebase`, the Linear slug since the workspace itself was renamed on 2026-09-15, the same day as the GitHub org |
 | Team | **rebase**, issue prefix `REB-`. The team carried the platform's former name, with prefix `ORB-`, until 2026-09-15; the rename kept every issue's number, so an `ORB-193` you find in older text or history is `REB-193` today. One team, and that does not change |
 | Initiative | a product, permanent: `Website`, `Hub`, `PigroCRM`, `Monorepo` |
-| Project | a release, or a body of work with an end. It closes when it ships, which is what lets its issues archive. Named with a verb and the work it does (`Give every space its own team`): no initiative prefix, no version number, no state word |
+| Project | a release, or a body of work with an end. It closes when it ships, which is what lets Linear archive its issues on its own. Named with a verb and the work it does (`Give every space its own team`): no initiative prefix, no version number, no state word |
 | Milestone | the work that lands when it closes, named with a verb (`Cut both wizards to three screens`), inside a project's release. Not an issue; costs nothing, shows progress on its own |
 | Issue | one agent run, one worktree; its PR is the milestone's when one is open, its own otherwise |
 | Priority | Linear's own field: Urgent, High, Medium, Low. Never a label |
@@ -65,19 +65,20 @@ went to 206. Before a bulk filing, read `teams { issueCount }`, and never delete
 to make room: an archived issue keeps its URL, its comments and its links, a deleted one
 does not.
 
-**When there is no room, archive the oldest Done issues first, and only those that are
-no longer current** (decided 2026-10-20, as a standing rule). Oldest means by
-`completedAt`, across every team of the workspace. Not current means the issue is in a
-Completed or Canceled project, or in none; an issue whose project is still open
-(`planned`, `started`, `paused`, `backlog`) stays out of the archive, and one found
-archived there is unarchived (`issueUnarchive`). Archive in a batch that leaves room
-(on 2026-10-20: the 30 oldest, from 255 to 225), and say on the card that needed the room
-which issues went. The first pass of that day archived by a date cut-off instead and took
-cards of open projects with it; they were restored the same day, which is why the rule
-says oldest first and current never. The Linear MCP server has no archive tool:
-archive with the `issueArchive(id:)` mutation on `https://api.linear.app/graphql`,
-authenticated by your own personal API key (Linear, Settings, Security & access), one
-call per issue. A full board is a reason to archive, never a reason to stop filing.
+**When there is no room, archive the closed issues that closed longest ago, whatever the
+state of their project** (a standing rule, decided 2026-10-20 and widened 2026-11-25 and
+2026-12-01). Closed means Done, Canceled or Duplicate, and the order is the date they
+closed (`completedAt` or `canceledAt`), across every team of the workspace. The closed
+cards of an open project go like any others, and stay archived: the first version of this
+rule kept them out and asked to unarchive them, and no longer holds. The issues closed in
+the last seven days go only when the older ones do not make enough room. An issue that is
+still open is never archived, and no issue is ever deleted. Post any project update that
+needs the cards you are about to archive before archiving them. Archive in a batch that
+leaves room (on 2026-10-20: the 30 oldest, from 255 to 225), and say on the card that
+needed the room which issues went. The Linear MCP server has no archive tool: archive with
+the `issueArchive(id:)` mutation on `https://api.linear.app/graphql`, authenticated by your
+own personal API key (Linear, Settings, Security & access), one call per issue. A full
+board is a reason to archive, never a reason to stop filing.
 
 Every project always carries a lead, whoever it is. A project created without a
 lead is incomplete. Adding both of us as members used to be required too
@@ -89,8 +90,9 @@ and nothing checks for it.
 This replaces the old rule that gave every monorepo project (`projects/pigrocrm`,
 `projects/website`) its own permanent Linear project. Initiatives are the permanent
 containers now, one per product, and a project is scoped work with an end inside one:
-an issue in a project that never closes never archives, which is why a project needs a
-scope it can actually reach rather than a standing label for a whole product.
+an issue in a project that never closes is never archived automatically, which is why a
+project needs a scope it can actually reach rather than a standing label for a whole
+product.
 
 Area labels stay a group, so exactly one per issue, and Linear enforces it. I tried to make
 them flat on 2026-09-09, because in a monorepo a change genuinely spans two surfaces and
