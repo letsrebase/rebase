@@ -6,8 +6,8 @@ same "root-only by convention rather than by a second registration" shape
 `POST /api/identity/logout` is REB-376's own scope. The chooser -- `GET
 /api/identity/spaces` and `POST /api/identity/enter/{slug}` -- is REB-377, §3: the
 first is a live, bounded scan across every tenant's own database (§7 decision B1,
-widened from `_owned_slugs`'s `Tenant.owner_email` to each space's own `users.email`
-so an invited member is listed too, not only a space's creator); the second opens
+on each space's own `users.email` and not on the registry's `Tenant.owner_email`, so an
+invited member is listed too, not only a space's creator); the second opens
 exactly the one space chosen, with no second proof, and never creates a row.
 
 The root installation is not a registry row (design §1: optional, grandfathered),
@@ -19,15 +19,12 @@ first when the identity's email has an active row in the root's `users`, entered
 with the root's own jar at `path=/` (decision 2026-09-09, `tenancy.cookie_path`).
 """
 
-from concurrent.futures import ThreadPoolExecutor
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel
-from sqlalchemy import create_engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
-from sqlalchemy.pool import NullPool
 
 from pigrocrm.core.auth.invitations import InvitationService
 from pigrocrm.core.auth.refresh_service import RefreshTokenService
@@ -35,11 +32,8 @@ from pigrocrm.core.auth.repository import UserRepository
 from pigrocrm.core.auth.schemas import UserRead
 from pigrocrm.core.auth.tokens import decode_token, issue_access_token
 from pigrocrm.core.config import Settings
-from pigrocrm.core.db.session import session_factory
 from pigrocrm.core.errors import DomainError, NotFound
 from pigrocrm.core.identity.service import IdentityService
-from pigrocrm.core.tenants import TenantService
-from pigrocrm.core.tenants.database import tenant_database_name, tenant_database_url
 from pigrocrm_api.deps import (
     ACCESS_COOKIE,
     IDENTITY_COOKIE,
@@ -56,17 +50,10 @@ from pigrocrm_api.ratelimit import (
     spend_one,
 )
 from pigrocrm_api.sessions import set_session_cookies
+from pigrocrm_api.space_scan import scan_spaces, space_slugs
 from pigrocrm_api.tenancy import first_cookie, is_root_name
 
 router = APIRouter(prefix="/api/identity", tags=["identity"], responses=PROBLEM_RESPONSES)
-
-# The scan below opens one connection per tenant: a network partition to one space's
-# database must not hold the whole chooser response hostage for libpq's default connect
-# timeout (design §7 decision B1's "a short, fixed per-connection timeout"). The probes
-# run on a few threads at once, so the chooser costs about spaces / workers connections'
-# worth of latency and not the sum.
-SPACE_SCAN_CONNECT_TIMEOUT_SECONDS = 2
-SPACE_SCAN_WORKERS = 8
 
 # What the invitation door answers for every way there is of having none (REB-678): said
 # once, in the invitee's language, and never with the address or the slug in it.
@@ -140,42 +127,23 @@ class InvitationDoor(BaseModel):
     url: str
 
 
-def _space_entry_for(settings: Settings, slug: str, email: str) -> IdentitySpace | None:
+def _space_entry_for(slug: str, space: Session, email: str) -> IdentitySpace | None:
     """This identity's own row in the space `slug`, or `None`: its active user there,
     else the invitation it holds there (REB-678), else nothing, which is also what a
-    deactivated row or a space this bounded connection could not reach at all answers --
-    caught and skipped exactly like `_space_link` (`routers/auth.py`)'s own "must not
-    turn the request into a 500 for the one address that owns it."
-
-    An engine of its own, not the space's pooled one, on purpose: the pooled engine has no
-    connect timeout, and a scan that went through it would leave one idle connection per
-    space open for good, which a few hundred spaces would turn into Postgres's
-    `max_connections`. `NullPool` closes each connection with the probe."""
-    engine = create_engine(
-        tenant_database_url(settings, tenant_database_name(slug)),
-        future=True,
-        poolclass=NullPool,
-        connect_args={"connect_timeout": SPACE_SCAN_CONNECT_TIMEOUT_SECONDS},
-    )
-    try:
-        with session_factory(engine)() as space:
-            user = UserRepository(space).get_by_email(email)
-            if user is not None and user.active:
-                return IdentitySpace(slug=slug, role=user.role)
-            offer = InvitationService(space).offer_for(email)
-            if offer is None:
-                return None
-            return IdentitySpace(
-                slug=slug,
-                role=offer.role,
-                invitation=True,
-                inviter_name=offer.inviter_name,
-                name=offer.name,
-            )
-    except SQLAlchemyError:
+    deactivated row answers."""
+    user = UserRepository(space).get_by_email(email)
+    if user is not None and user.active:
+        return IdentitySpace(slug=slug, role=user.role)
+    offer = InvitationService(space).offer_for(email)
+    if offer is None:
         return None
-    finally:
-        engine.dispose()
+    return IdentitySpace(
+        slug=slug,
+        role=offer.role,
+        invitation=True,
+        inviter_name=offer.inviter_name,
+        name=offer.name,
+    )
 
 
 def _root_role_for(settings: Settings, email: str) -> str | None:
@@ -183,7 +151,7 @@ def _root_role_for(settings: Settings, email: str) -> str | None:
     in the root's own `users`, a deactivated one, or a root whose database cannot be
     reached right now -- skipped like a space the scan cannot open, never a 500. The
     session comes from the root's own pooled engine, the one `deps` holds for every
-    unprefixed request; it has no connect timeout of its own, unlike `_space_entry_for`,
+    unprefixed request; it has no connect timeout of its own, unlike `scan_spaces`,
     because that pool is the process's own root connection, pre-pinged, not one more
     remote database per row."""
     try:
@@ -215,19 +183,16 @@ def spaces(
         root_role = _root_role_for(settings, email)
         if root_role is not None:
             result.append(IdentitySpace(slug=settings.root_slug, role=root_role))
-    slugs = [
-        tenant.slug
-        for tenant in TenantService(registry, settings).list()
-        if not is_root_name(settings.root_slug, tenant.slug)
-    ]
-    with ThreadPoolExecutor(max_workers=SPACE_SCAN_WORKERS) as pool:
-        entries = list(pool.map(lambda slug: _space_entry_for(settings, slug, email), slugs))
+    entries = scan_spaces(
+        settings,
+        space_slugs(registry, settings),
+        lambda slug, space: _space_entry_for(slug, space, email),
+    )
     invitations: list[IdentitySpace] = []
     for entry in entries:
-        if entry is not None:
-            # Spaces first, in the order they were always listed; the invitations after
-            # them, so a row that is not a seat yet never sits above one that is.
-            (invitations if entry.invitation else result).append(entry)
+        # Spaces first, in the order they were always listed; the invitations after
+        # them, so a row that is not a seat yet never sits above one that is.
+        (invitations if entry.invitation else result).append(entry)
     return [*result, *invitations]
 
 

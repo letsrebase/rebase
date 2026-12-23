@@ -81,8 +81,7 @@ def _tenants_with_user_email(settings: Settings, email: str) -> set[str]:
     """The live scan §3/B1 of the design describes for `GET /api/identity/spaces`:
     every tenant's own `users` table, checked for this email -- the same
     `UserRepository.get_by_email` a space's own login already uses, widened across
-    every tenant the registry knows the way `_owned_slugs` already widens
-    `Tenant.owner_email` for magic links (`routers/auth.py:233-247`). REB-377's own
+    every tenant the registry knows. REB-377's own
     route is not merged as of this test; this is the assertion that route will make
     once it exists (design 2026-09-23 §3/§4, REB-378)."""
     registry_engine = create_engine(tenants_database_url(settings), future=True)
@@ -465,8 +464,8 @@ def test_spaces_refuses_a_garbage_cookie(spaces_client: TestClient) -> None:
 def test_spaces_lists_a_created_space_and_one_only_entered_by_invitation(
     spaces_client: TestClient, container_settings: Settings
 ) -> None:
-    """Widened from `_owned_slugs`'s `Tenant.owner_email` to each space's own
-    `users.email` (design §3, §7 decision B1): Grace's invitation into SLUG2 shows up
+    """Read from each space's own `users.email` and not from `Tenant.owner_email`
+    (design §3, §7 decision B1): Grace's invitation into SLUG2 shows up
     beside the space Ada created herself, each with its own role."""
     grace = spaces_client
     try:
@@ -522,7 +521,7 @@ def test_spaces_skips_a_tenant_whose_database_cannot_be_reached(
     spaces_client: TestClient, container_settings: Settings
 ) -> None:
     """A registry row this scan cannot open must not fail the whole response
-    (design §7 decision B1, mirroring `_space_link`'s own discipline): the reachable
+    (design §7 decision B1): the reachable
     space still comes back, and the unreachable one is silently absent."""
     _sign_up_and_verify(spaces_client)
     registry = ensure_tenants_database(container_settings)
@@ -539,6 +538,102 @@ def test_spaces_skips_a_tenant_whose_database_cannot_be_reached(
     response = spaces_client.get("/api/identity/spaces")
     assert response.status_code == 200
     assert {row["slug"] for row in response.json()} == {SLUG}
+
+
+# --- REB-1230: a link asked at the root, by somebody a space only invited -----------
+
+
+def _invite_ada(grace: TestClient, recording: RecordingSender) -> str:
+    """Grace invites Ada into SLUG2; the invitation's token, not accepted yet."""
+    invite = grace.post(
+        f"/{SLUG2}/api/users/invites", json={"email": SIGNUP["email"], "name": "Ada"}
+    )
+    assert invite.status_code == 201, invite.text
+    raw = _token_from(recording.sent[0].text)
+    recording.sent.clear()
+    return raw
+
+
+def test_a_link_asked_at_the_root_reaches_a_space_the_address_was_only_invited_into(
+    spaces_client: TestClient, container_settings: Settings
+) -> None:
+    grace = spaces_client
+    try:
+        recording = _sign_up_and_verify(grace, slug=SLUG2, signup=OWNER2)
+        invite_token = _invite_ada(grace, recording)
+        ada = TestClient(grace.app, base_url="https://testserver")
+
+        # An open invitation is not an account: nothing to log in to yet.
+        assert ada.post("/api/auth/link", json={"email": SIGNUP["email"]}).status_code == 202
+        assert recording.sent == []
+
+        accepted = ada.post(f"/{SLUG2}/api/auth/invite", json={"t": invite_token})
+        assert accepted.status_code == 200, accepted.text
+        ada.cookies.clear()
+
+        assert ada.post("/api/auth/link", json={"email": SIGNUP["email"]}).status_code == 202
+        assert [mail.to for mail in recording.sent] == [SIGNUP["email"]]
+        text_body = recording.sent[0].text
+        assert text_body.count("/app/verify?t=") == 1
+        assert f"https://pigro.test/{SLUG2}/app/verify?t=" in text_body
+
+        entered = ada.post(f"/{SLUG2}/api/auth/verify", json={"t": _token_from(text_body)})
+        assert entered.status_code == 200, entered.text
+        assert ada.get(f"/{SLUG2}/api/auth/me").json()["email"] == SIGNUP["email"]
+    finally:
+        _drop_second_tenant(container_settings)
+
+
+def test_a_link_asked_at_the_root_names_the_own_space_and_the_joined_one_in_one_mail(
+    spaces_client: TestClient, container_settings: Settings
+) -> None:
+    """And a space whose database cannot be reached costs its own link, not the mail."""
+    grace = spaces_client
+    try:
+        recording = _sign_up_and_verify(grace, slug=SLUG2, signup=OWNER2)
+        invite_token = _invite_ada(grace, recording)
+        ada = TestClient(grace.app, base_url="https://testserver")
+        accepted = ada.post(f"/{SLUG2}/api/auth/invite", json={"t": invite_token})
+        assert accepted.status_code == 200, accepted.text
+        recording = _sign_up_and_verify(ada)
+        registry = ensure_tenants_database(container_settings)
+        with session_factory(registry)() as session:
+            session.add(
+                Tenant(
+                    slug="spazio-fantasma",
+                    db_name="pigro_t_spazio_fantasma_mai_creato",
+                    owner_email=SIGNUP["email"],
+                )
+            )
+            session.commit()
+
+        assert ada.post("/api/auth/link", json={"email": SIGNUP["email"]}).status_code == 202
+        assert len(recording.sent) == 1
+        text_body = recording.sent[0].text
+        assert text_body.count("/app/verify?t=") == 2
+        assert f"{SLUG}: https://pigro.test/{SLUG}/app/verify?t=" in text_body
+        assert f"{SLUG2}: https://pigro.test/{SLUG2}/app/verify?t=" in text_body
+    finally:
+        _drop_second_tenant(container_settings)
+
+
+def test_a_link_asked_at_the_root_skips_a_space_where_the_row_is_deactivated(
+    spaces_client: TestClient, container_settings: Settings
+) -> None:
+    grace = spaces_client
+    try:
+        recording = _sign_up_and_verify(grace, slug=SLUG2, signup=OWNER2)
+        invite_token = _invite_ada(grace, recording)
+        ada = TestClient(grace.app, base_url="https://testserver")
+        accepted = ada.post(f"/{SLUG2}/api/auth/invite", json={"t": invite_token})
+        assert accepted.status_code == 200, accepted.text
+        off = grace.patch(f"/{SLUG2}/api/users/{accepted.json()['id']}", json={"active": False})
+        assert off.status_code == 200, off.text
+
+        assert ada.post("/api/auth/link", json={"email": SIGNUP["email"]}).status_code == 202
+        assert recording.sent == []
+    finally:
+        _drop_second_tenant(container_settings)
 
 
 # --- REB-377: POST /api/identity/enter/{slug} ---------------------------------------
@@ -893,7 +988,7 @@ def test_a_link_asked_at_an_unnamed_root_still_names_only_the_space_the_address_
 ) -> None:
     """A root with no name is not in the chooser, and the mail follows suit: with a
     space of their own, the root admin gets that space's link alone, as before
-    REB-583; the root stays the fallback for an address that owns nothing."""
+    REB-583; the root stays the fallback for an address that belongs to no space."""
     recording = _sign_up_and_verify(
         spaces_client, signup={**WIZARD_SIGNUP, "email": ROOT_ADMIN["email"]}
     )

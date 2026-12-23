@@ -33,13 +33,14 @@ export interface paths {
         /**
          * Request Link
          * @description A link by mail (spec 2026-09-12 §6.2). Under a space's prefix, the space's own
-         *     user. At the root, every space the registry says this address owns gets a link, in
-         *     one mail, and the root itself comes first whenever it wears a name
-         *     (`PIGROCRM_ROOT_SLUG`) and the address has a user there: it is nobody's registry
-         *     row, and a space in its admin's own name must not hide it (REB-583). A root with
-         *     no name is tried only when the address owns no space, as before: the chooser does
-         *     not name it either. 202 whether the address is known or not, and the mail leaves
-         *     after the response, so neither the status nor the timing says which; 503 while no
+         *     user. At the root, every space where this address is an active user gets a link, in
+         *     one mail, whether the person opened the space or was invited into it (REB-1230), and
+         *     the root itself comes first whenever it wears a name (`PIGROCRM_ROOT_SLUG`) and the
+         *     address has a user there: it is nobody's registry row, and a space in its admin's
+         *     own name must not hide it (REB-583). A root with no name is tried only when the
+         *     address belongs to no space: the chooser does not name it either. 202 whether the
+         *     address is known or not, and the mail leaves after the response; at the root the
+         *     lookup runs after it too, so the timing does not say which either. 503 while no
          *     sender is configured. Unauthenticated by design, like `member` and `signup`, so the
          *     bucket is what stops a script from mail-bombing a known address (ORB-173's limiter;
          *     REB-228).

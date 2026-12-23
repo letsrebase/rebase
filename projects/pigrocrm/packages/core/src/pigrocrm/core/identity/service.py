@@ -148,8 +148,8 @@ class IdentityService:
         revocable identity token -- the write is a pure side effect of a proof that
         already happened at the caller, and its own failure must never turn a working
         space login into a 500. That discipline lives in the caller
-        (`_issue_identity_cookie`, `routers/auth.py`), which wraps this in the
-        ephemeral-engine/`SQLAlchemyError` shape `_space_link` already established;
+        (`issue_identity_cookie`, `pigrocrm_api/sessions.py`), which catches the
+        `SQLAlchemyError`;
         this method itself commits or raises plainly, like every other service in
         this codebase. `None` only for an address that normalises to nothing.
 
