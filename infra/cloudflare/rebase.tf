@@ -123,7 +123,7 @@ resource "cloudflare_dns_record" "rebase_send_txt" {
 
 # Google Search Console's proof of ownership for the domain property (ORB-195). The
 # token is per Google account and per property; it is not a secret. The property has
-# two owners (Ivan and the company's Workspace account, read on 2026-10-20) and the
+# two owners (a founder's account and the company's Workspace account, read on 2026-10-20) and the
 # zone carries two verification tokens, this one and the Workspace one below; which
 # account each serves is not recorded anywhere we can read. Remove neither.
 resource "cloudflare_dns_record" "rebase_apex_google_site_verification_txt" {
@@ -142,7 +142,7 @@ resource "cloudflare_dns_record" "rebase_apex_google_site_verification_txt" {
 # The mail (MX), its signature (DKIM) and its sender policy (SPF) make the domain's
 # mail work at all. The site verification was added in the same second as the SPF, so
 # it came with the Workspace setup; whether it is also what keeps an account verified
-# in Search Console is not known (the console says only «domain name provider»). Remove
+# in Search Console is not known (the console says only "domain name provider"). Remove
 # none of them.
 resource "cloudflare_dns_record" "rebase_google_workspace_mx" {
   provider = cloudflare.rebase

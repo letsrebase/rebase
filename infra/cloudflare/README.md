@@ -6,14 +6,16 @@ migration to `letsrebase.com` (ORB-193, `docs/migrations/2026-09-14-letsrebase.m
 the last time. From here on a record is a resource in `rebase.tf`, and `terraform plan`
 says whether the panel and the repository still agree. The platform's first zone,
 `joinorbiters.com`, was described here too until 2026-10-20 (REB-670), when its
-redirects were retired and its files went; that zone was in Ivan's Cloudflare account,
+redirects were retired and its files went; that zone was in another personal Cloudflare account,
 which no token on the devbox reached.
 
 The zone is in the company's Cloudflare account since 2026-12-23 (REB-920): `apply`
 created the eighteen records there, in a zone added by hand, while the zone of the
 account it lived in before kept answering for the domain. The registration follows under
 REB-921, and the backup buckets under REB-922; until then `r2.tf` reaches them in the
-previous account through its own provider.
+previous account through its own provider. Until the registration moves, the previous
+account's zone is the one that resolves, so a record change applied here reaches nobody:
+no record changes until then.
 
 ## Running it
 
