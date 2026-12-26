@@ -27,6 +27,7 @@ from rebase_core.team_schemas import (
 )
 from rebase_mcp.talents_view import availability_read
 from rebase_mcp.tools_common import (
+    READ_ONLY,
     Deps,
     field_refusal,
     to_uuid,
@@ -38,7 +39,7 @@ logger = logging.getLogger(__name__)
 def register(mcp: MCPServer, deps: Deps) -> None:
     """Declares this family's tools on `mcp`."""
 
-    @mcp.tool()
+    @mcp.tool(annotations=READ_ONLY)
     def list_team_requests(
         status: str | None = None,
         origin: str | None = None,
@@ -56,7 +57,7 @@ def register(mcp: MCPServer, deps: Deps) -> None:
             )
         )
 
-    @mcp.tool()
+    @mcp.tool(annotations=READ_ONLY)
     def list_team_proposals(
         origin: str | None = None,
         outcome: str | None = None,
@@ -80,7 +81,7 @@ def register(mcp: MCPServer, deps: Deps) -> None:
             )
         )
 
-    @mcp.tool()
+    @mcp.tool(annotations=READ_ONLY)
     def get_team_request(request_id: str) -> dict[str, Any]:
         """One team request, by id (spec § 3.5): the proposal with the talents by name and their
         rate and band, the summary and the location the talents will read, the company's
@@ -197,7 +198,7 @@ def register(mcp: MCPServer, deps: Deps) -> None:
             )
         )
 
-    @mcp.tool()
+    @mcp.tool(annotations=READ_ONLY)
     def list_talent_cloud_grants() -> list[dict[str, Any]]:
         """Every talent cloud grant, live or closed, newest first, up to 200 (spec § 4.1, not
         paginated because there are few for a while): for each, who opened it and when, and

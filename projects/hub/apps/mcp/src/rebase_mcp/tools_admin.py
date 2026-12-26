@@ -13,6 +13,7 @@ from rebase_core.perks import PerkService
 from rebase_core.pigro import PigroRegistry
 from rebase_core.pigro_door import PigroUnavailable
 from rebase_mcp.tools_common import (
+    READ_ONLY,
     Deps,
     not_configured,
 )
@@ -21,7 +22,7 @@ from rebase_mcp.tools_common import (
 def register(mcp: MCPServer, deps: Deps) -> None:
     """Declares this family's tools on `mcp`."""
 
-    @mcp.tool()
+    @mcp.tool(annotations=READ_ONLY)
     def list_ai_config() -> dict[str, Any]:
         """«Modelli AI», read only: for each provider whether the key is there («configurata,
         finisce con …abcd», never the key) and whether it is on; for each task (`card`,
@@ -44,7 +45,7 @@ def register(mcp: MCPServer, deps: Deps) -> None:
 
         return deps.call(read)
 
-    @mcp.tool()
+    @mcp.tool(annotations=READ_ONLY)
     def list_pigro_spaces() -> dict[str, Any]:
         """The PigroCRM spaces as «Istanze Pigro» shows them in the admin area: slug,
         email of who opened it, when, the space's address and the hub member behind that
@@ -61,7 +62,7 @@ def register(mcp: MCPServer, deps: Deps) -> None:
         finally:
             session.close()
 
-    @mcp.tool()
+    @mcp.tool(annotations=READ_ONLY)
     def guide_stats() -> dict[str, Any]:
         """How many downloaded the first-steps guide for freelancers: `total` the
         downloads, `members` the distinct people behind them, `total_members` how many could
@@ -69,7 +70,7 @@ def register(mcp: MCPServer, deps: Deps) -> None:
         name and email. Read only."""
         return deps.run(lambda s: PerkService(s).guide_stats())
 
-    @mcp.tool()
+    @mcp.tool(annotations=READ_ONLY)
     def login_stats() -> dict[str, Any]:
         """Who entered their area and when: `total` the logins with the link via
         email, `members` the distinct people behind them, `total_members` how many have a

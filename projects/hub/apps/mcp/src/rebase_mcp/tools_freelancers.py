@@ -13,6 +13,7 @@ from rebase_core.freelancer_schemas import FreelancerDraft, FreelancerOverride, 
 from rebase_core.freelancers import FreelancerService
 from rebase_core.notes import NoteService
 from rebase_mcp.tools_common import (
+    READ_ONLY,
     SOURCE,
     Deps,
     as_remote,
@@ -83,7 +84,7 @@ def register(mcp: MCPServer, deps: Deps) -> None:
             )
         )
 
-    @mcp.tool()
+    @mcp.tool(annotations=READ_ONLY)
     def get_freelancer(freelancer_id: str) -> dict[str, Any]:
         """A freelancer, by id, with `note`: the thread of the people who followed them, most
         recent first, each with `id`, author, date, `source` (`web`, `mcp`, `person`, `system`),
@@ -279,7 +280,7 @@ def register(mcp: MCPServer, deps: Deps) -> None:
             )
         )
 
-    @mcp.tool()
+    @mcp.tool(annotations=READ_ONLY)
     def get_freelancer_audit(freelancer_id: str, limit: int = 50) -> list[dict[str, Any]]:
         """Who edited, cleared, deleted or restored this card, and
         when: each entry with the administrator, the kind of action and, for a field edit,

@@ -10,13 +10,13 @@ from sqlalchemy.orm import Session
 from rebase_core.card_types import Regeneration
 from rebase_core.card_writer import CardWriter
 from rebase_core.freelancers import FreelancerService
-from rebase_mcp.tools_common import CV_READ, Deps, to_uuid
+from rebase_mcp.tools_common import CV_READ, READ_ONLY, Deps, to_uuid
 
 
 def register(mcp: MCPServer, deps: Deps) -> None:
     """Declares this family's tools on `mcp`."""
 
-    @mcp.tool()
+    @mcp.tool(annotations=READ_ONLY)
     def read_freelancer_cv(freelancer_id: str) -> dict[str, Any]:
         """A freelancer's CV text, by id, as pypdf reads it: `text` page
         after page, `pages` how many the file has, `truncated` whether the text was
@@ -47,7 +47,7 @@ def register(mcp: MCPServer, deps: Deps) -> None:
             )
         )
 
-    @mcp.tool()
+    @mcp.tool(annotations=READ_ONLY)
     def get_freelancer_card(freelancer_id: str) -> dict[str, Any]:
         """The anonymous card Claude wrote from the CV (REB-510, spec § 2.1): role,
         seniority, years of experience, skills, sectors, languages and a two-sentence

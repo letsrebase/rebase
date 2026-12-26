@@ -19,6 +19,7 @@ from typing import Any, get_args
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
 from pydantic import BaseModel
 from pydantic import ValidationError as PydanticValidationError
 from sqlalchemy.orm import Session, sessionmaker
@@ -220,6 +221,12 @@ def supplied_text(raw: str) -> str | None:
     `rebase_core.audit.reject_cleared_columns` refuses it on one that is not, naming the
     field rather than leaving it silently ignored."""
     return raw or None
+
+
+# A tool that changes nothing says so, so that a client may run it without asking. The line a
+# read of personal data leaves in the trail (`record_read`) is the record of the read, not a
+# change to what was read.
+READ_ONLY = ToolAnnotations(read_only_hint=True)
 
 
 @dataclass(frozen=True)

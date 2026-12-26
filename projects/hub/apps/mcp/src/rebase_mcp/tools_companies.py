@@ -17,6 +17,7 @@ from rebase_core.service import LIST_LIMIT_DEFAULT
 from rebase_mcp.tools_common import (
     EMAILS_READ,
     READ_ENTITY,
+    READ_ONLY,
     SOURCE,
     Deps,
     bounded,
@@ -48,7 +49,7 @@ def _deal_id(text: str | None) -> str | None:
 def register(mcp: MCPServer, deps: Deps) -> None:
     """Declares this family's tools on `mcp`."""
 
-    @mcp.tool()
+    @mcp.tool(annotations=READ_ONLY)
     def list_companies(
         limit: int = LIST_LIMIT_DEFAULT,
         status: str | None = None,
@@ -113,7 +114,7 @@ def register(mcp: MCPServer, deps: Deps) -> None:
 
         return deps.call(call)
 
-    @mcp.tool()
+    @mcp.tool(annotations=READ_ONLY)
     def get_company(company_id: str) -> dict[str, Any]:
         """A company's request, by id, with `note`: the thread of the people who followed
         it, most recent first, each with `id`, author, date, `source` (`web`, `mcp`,
@@ -254,7 +255,7 @@ def register(mcp: MCPServer, deps: Deps) -> None:
             lambda s: CompanyService(s).restore(to_uuid(company_id, "company_id"), deps.admin().id)
         )
 
-    @mcp.tool()
+    @mcp.tool(annotations=READ_ONLY)
     def get_company_audit(company_id: str, limit: int = 50) -> list[dict[str, Any]]:
         """Who edited, deleted or restored this request, and when: each entry with the
         administrator, the kind of action and, for a field edit, the value before and
