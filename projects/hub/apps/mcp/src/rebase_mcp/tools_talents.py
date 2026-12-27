@@ -29,6 +29,7 @@ from rebase_mcp.talents_view import LIST_LIMIT_MAX as TALENTS_LIMIT_MAX
 from rebase_mcp.tools_common import (
     EMAILS_READ,
     READ_ENTITY,
+    READ_ONLY,
     WORK_PROFILE_READ,
     Deps,
     bounded,
@@ -67,7 +68,7 @@ def register(mcp: MCPServer, deps: Deps) -> None:
         shown = detail.model_dump(mode="json")
         return {**shown, **row.model_dump(mode="json"), "origin_page": shown["origin"]}
 
-    @mcp.tool()
+    @mcp.tool(annotations=READ_ONLY)
     def list_talents(
         limit: int = TALENTS_LIMIT_DEFAULT,
         status: str | None = None,
@@ -238,7 +239,7 @@ def register(mcp: MCPServer, deps: Deps) -> None:
             talents_page(with_availability(page, commitments, unavailable), selected)
         )
 
-    @mcp.tool()
+    @mcp.tool(annotations=READ_ONLY)
     def get_talent(talent_id: str) -> dict[str, Any]:
         """One talent, by id: the row `list_talents` shows, read one at a time, with all its
         fields (also `industries`, `languages`, `profile_summary` and `band`, the price band
@@ -288,7 +289,7 @@ def register(mcp: MCPServer, deps: Deps) -> None:
             return {**talent, "availability": None, "availability_error": unavailable}
         return {**talent, "availability": availability_read(availability)}
 
-    @mcp.tool()
+    @mcp.tool(annotations=READ_ONLY)
     def get_work_profile(freelancer_id: str) -> dict[str, Any]:
         """The work profile a freelancer sent with the `rebase-verify` command (REB-1126), as the
         admin's «Profilo di lavoro» section reads it: `state` (`draft`, `approved`,
@@ -321,7 +322,7 @@ def register(mcp: MCPServer, deps: Deps) -> None:
 
         return deps.call(call)
 
-    @mcp.tool()
+    @mcp.tool(annotations=READ_ONLY)
     def list_duplicates() -> dict[str, Any]:
         """Who is on the list twice (REB-800): `mergeable` are the pairs of live cards with the
         same LinkedIn profile, which `merge_freelancers` can merge; `to_review` those that

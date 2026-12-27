@@ -7,7 +7,7 @@ from mcp.server import MCPServer
 from sqlalchemy.orm import Session
 
 from rebase_core.campaigns.service import CampaignService
-from rebase_mcp.tools_common import RECIPIENTS_READ, Deps, bounded, to_uuid
+from rebase_mcp.tools_common import READ_ONLY, RECIPIENTS_READ, Deps, bounded, to_uuid
 
 # A page of campaigns is a few hundred bytes each, a page of recipients about 550: the
 # defaults keep a page under ~25 KB, and the maxima are what an agent may ask for.
@@ -20,7 +20,7 @@ RECIPIENTS_LIMIT_MAX = 200
 def register(mcp: MCPServer, deps: Deps) -> None:
     """Declares this family's tools on `mcp`."""
 
-    @mcp.tool()
+    @mcp.tool(annotations=READ_ONLY)
     def list_campaigns(
         limit: int = CAMPAIGNS_LIMIT_DEFAULT, cursor: str | None = None
     ) -> dict[str, Any]:
@@ -48,7 +48,7 @@ def register(mcp: MCPServer, deps: Deps) -> None:
         page = max(1, min(limit, CAMPAIGNS_LIMIT_MAX))
         return deps.run(lambda s: CampaignService(s, deps.campaign_settings).list_all(page, cursor))
 
-    @mcp.tool()
+    @mcp.tool(annotations=READ_ONLY)
     def get_campaign(
         campaign_id: str, limit: int = RECIPIENTS_LIMIT_DEFAULT, cursor: str | None = None
     ) -> dict[str, Any]:
