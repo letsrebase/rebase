@@ -119,7 +119,7 @@ services:
       retries: 10
 
   documenso:
-    image: documenso/documenso:v2.21.1@sha256:41a69062febc915d1508b87be8c5bbe72ecd3c49232ddcd983490f5f7832f053
+    image: documenso/documenso:v2.23.1@sha256:0a3221a7075fd88f029bfb132c1bf863f70cc8b2c2302535b983b6b47eca52c2
     restart: unless-stopped
     depends_on:
       documenso-db:
