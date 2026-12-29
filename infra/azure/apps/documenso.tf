@@ -32,7 +32,7 @@ module "documenso" {
   platform     = module.platform.platform
   registry_id  = data.azurerm_container_registry.this.id
   vault_admins = var.founders
-  github       = { repository = local.repository, environment = "documenso-production" }
+  github       = { subject_prefix = local.repository, environment = "documenso-production" }
 }
 
 module "documenso_database" {

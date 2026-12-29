@@ -54,10 +54,16 @@ variable "vault_admins" {
 }
 
 variable "github" {
-  description = "Repository and GitHub Environment allowed to deploy, through OIDC. A branch or a fork cannot: the environment is part of the subject."
+  description = <<-TEXT
+    Who may deploy, through GitHub's OIDC. `subject_prefix` is what GitHub calls the
+    repository in its tokens, numeric ids included on newer ones: `gh api
+    repos/<owner>/<name>/actions/oidc/customization/sub --jq .sub_claim_prefix`. Any branch
+    can name an environment, so the environment itself must be restricted to the refs that
+    release it (README, First apply).
+  TEXT
   type = object({
-    repository  = string
-    environment = string
+    subject_prefix = string
+    environment    = string
   })
 }
 
@@ -123,10 +129,26 @@ resource "azurerm_role_assignment" "runtime_secrets" {
   principal_id         = azurerm_user_assigned_identity.runtime.principal_id
 }
 
+# Only the images under `<product>-<environment>/`: a preview can neither read nor replace
+# what production runs, nor another product's.
+locals {
+  repository_prefix = "${var.product}-${var.environment}/"
+  repository_read   = ["content/read", "metadata/read"]
+  repository_write  = ["content/read", "content/write", "metadata/read", "metadata/write"]
+  own_repositories = {
+    for access, actions in { read = local.repository_read, write = local.repository_write } : access => join(" ", [
+      "((${join(" AND ", [for a in actions : "!(ActionMatches{'Microsoft.ContainerRegistry/registries/repositories/${a}'})"])})",
+      "OR (@Request[Microsoft.ContainerRegistry/registries/repositories:name] StringStartsWithIgnoreCase '${local.repository_prefix}'))",
+    ])
+  }
+}
+
 resource "azurerm_role_assignment" "runtime_pull" {
   scope                = var.registry_id
-  role_definition_name = "AcrPull"
+  role_definition_name = "Container Registry Repository Reader"
   principal_id         = azurerm_user_assigned_identity.runtime.principal_id
+  condition            = local.own_repositories.read
+  condition_version    = "2.0"
 }
 
 # --- what deploys them -------------------------------------------------------------------
@@ -143,16 +165,19 @@ resource "azurerm_federated_identity_credential" "github" {
   user_assigned_identity_id = azurerm_user_assigned_identity.deploy.id
   issuer                    = "https://token.actions.githubusercontent.com"
   audience                  = ["api://AzureADTokenExchange"]
-  subject                   = "repo:${var.github.repository}:environment:${var.github.environment}"
+  subject                   = "${var.github.subject_prefix}:environment:${var.github.environment}"
 }
 
 resource "azurerm_role_assignment" "deploy_push" {
   scope                = var.registry_id
-  role_definition_name = "AcrPush"
+  role_definition_name = "Container Registry Repository Writer"
   principal_id         = azurerm_user_assigned_identity.deploy.principal_id
+  condition            = local.own_repositories.write
+  condition_version    = "2.0"
 }
 
-# This resource group only: it changes the web app and cannot read a secret.
+# This resource group only. Whoever can change what the app runs can make it print its own
+# secrets, so a deploy to an environment is access to that environment's secrets.
 resource "azurerm_role_assignment" "deploy_site" {
   scope                = azurerm_resource_group.this.id
   role_definition_name = "Website Contributor"
@@ -189,6 +214,11 @@ output "app" {
   depends_on = [azurerm_role_assignment.runtime_secrets, azurerm_role_assignment.runtime_pull, azurerm_role_assignment.vault_admins]
 }
 
+output "image_repository" {
+  description = "Prefix of this environment's images in the registry."
+  value       = local.repository_prefix
+}
+
 output "github_variables" {
   description = "Variables of the GitHub Environment. None is a secret."
   value = {
@@ -197,5 +227,6 @@ output "github_variables" {
     AZURE_SUBSCRIPTION_ID = data.azurerm_client_config.current.subscription_id
     AZURE_RESOURCE_GROUP  = azurerm_resource_group.this.name
     AZURE_WEB_APP         = local.name
+    AZURE_IMAGE_PREFIX    = local.repository_prefix
   }
 }

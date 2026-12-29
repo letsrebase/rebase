@@ -19,8 +19,10 @@ resource "azurerm_role_assignment" "ops_admin_password" {
 resource "azurerm_role_assignment" "ops_pull" {
   count                = local.ops_enabled ? 1 : 0
   scope                = var.registry_id
-  role_definition_name = "AcrPull"
+  role_definition_name = "Container Registry Repository Reader"
   principal_id         = azurerm_user_assigned_identity.ops.principal_id
+  condition            = "((!(ActionMatches{'Microsoft.ContainerRegistry/registries/repositories/content/read'}) AND !(ActionMatches{'Microsoft.ContainerRegistry/registries/repositories/metadata/read'})) OR (@Request[Microsoft.ContainerRegistry/registries/repositories:name] StringEqualsIgnoreCase 'ops'))"
+  condition_version    = "2.0"
 }
 
 resource "azurerm_linux_web_app" "ops" {
@@ -35,13 +37,16 @@ resource "azurerm_linux_web_app" "ops" {
 
   key_vault_reference_identity_id = azurerm_user_assigned_identity.ops.id
 
+  ftp_publish_basic_authentication_enabled       = false
+  webdeploy_publish_basic_authentication_enabled = false
+
   identity {
     type         = "UserAssigned"
     identity_ids = [azurerm_user_assigned_identity.ops.id]
   }
 
   site_config {
-    always_on                                     = false
+    always_on                                     = true
     ftps_state                                    = "Disabled"
     minimum_tls_version                           = "1.2"
     container_registry_use_managed_identity       = true

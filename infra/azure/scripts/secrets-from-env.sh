@@ -15,8 +15,8 @@ declare -A values
 while IFS= read -r line || [ -n "$line" ]; do
   [[ $line =~ ^[A-Z_][A-Z0-9_]*= ]] || continue
   value=${line#*=}
-  # Compose drops one pair of quotes around a value, so this does too.
-  if [[ $value =~ ^\"(.*)\"$ || $value =~ ^\'(.*)\'$ ]]; then value=${BASH_REMATCH[1]}; fi
+  # As Compose reads it: one pair of quotes is dropped, and outside quotes ` #` starts a comment.
+  if [[ $value =~ ^\"([^\"]*)\"([[:space:]]+#.*)?$ || $value =~ ^\'([^\']*)\'([[:space:]]+#.*)?$ ]]; then value=${BASH_REMATCH[1]}; else value=${value%% #*}; fi
   values[${line%%=*}]=$value
 done
 

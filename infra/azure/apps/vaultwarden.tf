@@ -36,7 +36,7 @@ module "vaultwarden" {
   platform     = module.platform.platform
   registry_id  = data.azurerm_container_registry.this.id
   vault_admins = var.founders
-  github       = { repository = local.repository, environment = "vaultwarden-production" }
+  github       = { subject_prefix = local.repository, environment = "vaultwarden-production" }
 }
 
 module "vaultwarden_database" {

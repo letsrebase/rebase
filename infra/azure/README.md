@@ -62,7 +62,9 @@ and kept in the shared drive.
    its `terraform` block and `terraform init -migrate-state -backend-config=backend.hcl`.
 2. **The platform.** In `platform/`: `init -backend-config=backend.hcl`, `apply`.
 3. **The shell.** `az acr build --registry <registry> --image ops:1 infra/azure/ops`, then
-   `apply` again with `ops_image` set to the digest it printed.
+   `apply` again with `ops_image` set to the digest it printed. The registry gives
+   permissions per repository, so the first build needs `--source-acr-auth-id "[caller]"` and
+   the role "Container Registry Repository Writer" for whoever runs it.
 4. **The ground under each app.** In `apps/`, with `images` empty.
 5. **The databases.** `az webapp ssh --resource-group rebase-platform --name rebase-ops`,
    then the commands of the output `db_create`, one by one. Safe to repeat.
@@ -75,19 +77,30 @@ and kept in the shared drive.
    Encryption keys and session secrets keep their value, or connected mailboxes break and
    everybody is signed out. A name under `secrets` with no secret behind it reaches the
    container as the literal text `@Microsoft.KeyVault(...)`.
-7. **The GitHub Environments.** The output `github_variables` of `apps/`. None is a secret:
-   the deploy signs in with GitHub's own token, and only from the environment it names.
+7. **The GitHub Environments.** The output `github_variables` of `apps/`; none is a secret.
+   The deploy signs in with GitHub's own token, and any branch may name an environment in a
+   workflow, so each environment is first restricted to what releases it (Settings,
+   Environments, Deployment branches and tags): the tag `<project>-v*` for production, `main`
+   for a preview.
 8. **The apps.** After the first images are pushed, `apply` with their digests in `images`.
 
-A plan with no changes is how each step ends.
+A plan with no changes is how each step ends. A first `apply` can stop on a 403 from a new
+vault, whose permissions take a minute to spread: run it again. **If it stops after writing
+one password secret and before another** (`postgres-admin-password`, `*-role-password`,
+`*-database-url`), the values no longer match and nothing says so until `db-create` or the app
+is refused: rotate that password as below.
 
 ## The database, for a person
 
 `scripts/tunnel.sh` puts it on `localhost:15432` for as long as it runs. The server has no
 public address, so nothing else reaches it: not a runner, not a laptop, not PostHog.
 
-Rotating a password is `password_version` + 1 on the database, `apply`, `db-create` again,
-and a restart of the app. To delete a database, do it in the shell: Terraform does not own it.
+**Rotating a password** (also after adding a URL to a database, which rewrites them all):
+`password_version` + 1 on the database
+(`postgres_password_version` in `modules/platform` for the administrator), `apply`, `db-create` again,
+then make the app read its vault anew, which a restart alone does not:
+`az rest --method post --url "<site id>/config/configreferences/appsettings/refresh?api-version=2025-03-01"`.
+To delete a database, do it in the shell: Terraform does not own it.
 
 ## Moving a name
 
@@ -137,7 +150,11 @@ its store release.
   version still serving can live with;
 - **no request over 230 seconds**: App Service cuts it there. The anonymous CV (330), and
   the CRM's import, upload, classification and MCP routes (300) allow more today;
-- the backup image on PostgreSQL 18: version 17 of `pg_dump` refuses a newer server;
+- the backup image on PostgreSQL 18, since version 17 of `pg_dump` refuses a newer server,
+  and able to work without a superuser: only the databases its role owns, no role passwords,
+  and past the row security the CRM forces on their owner;
+- the CRM's registry and spaces named by environment (`PIGROCRM_DATABASE_NAMESPACE`): both
+  environments share a server, and today both would open the same databases;
 - pools small enough for the limits of `db_create`;
 - Vaultwarden on PostgreSQL, with its branding inside the image;
 - PostHog's warehouse fed by a nightly export: its tunnel ends at a server that will be gone.
@@ -152,4 +169,6 @@ bash infra/azure/ops/test.sh
 
 The tests plan against invented Azure answers and need no account; `ops/test.sh` needs
 Docker and runs `db-create` on a real PostgreSQL 18 whose administrator is no superuser.
-They do not prove that Azure accepts a plan: only the first `apply` does.
+They do not prove that Azure accepts a plan: only the first `apply` does. Two things to look
+at there: whether a sidecar can ask for the app's identity, which would let every container
+of an app read its whole vault, and that `appSettings` change on a later `apply`.

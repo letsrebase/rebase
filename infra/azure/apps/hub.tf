@@ -47,6 +47,7 @@ variable "hub_public_ids" {
     github_oauth_client_id = string
     google_oauth_client_id = string
     posthog_key            = string
+    openai_pixel_id        = optional(string)
   }))
 }
 
@@ -59,7 +60,7 @@ module "hub" {
   platform     = module.platform.platform
   registry_id  = data.azurerm_container_registry.this.id
   vault_admins = var.founders
-  github       = { repository = local.repository, environment = "hub-${each.key}" }
+  github       = { subject_prefix = local.repository, environment = "hub-${each.key}" }
 }
 
 module "hub_database" {
@@ -98,6 +99,7 @@ module "hub_site" {
       REBASE_POSTHOG_KEY            = var.hub_public_ids[each.key].posthog_key
       REBASE_SIGNUP_URL             = "${local.hub[each.key].url}/"
     },
+    var.hub_public_ids[each.key].openai_pixel_id == null ? {} : { REBASE_OPENAI_PIXEL_ID = var.hub_public_ids[each.key].openai_pixel_id },
     each.key != "production" ? {} : merge(local.backup, {
       BACKUP_AT       = "03:15"
       BACKUP_BUCKET   = "rebase-hub-backup"
@@ -124,7 +126,7 @@ module "hub_site" {
       api = {
         image = each.value["api"]
         port  = 8000
-        env   = toset(concat(local.hub_env, local.hub_api_env, each.key == "production" ? ["REBASE_RESEND_WEBHOOK_SECRET"] : []))
+        env   = toset(concat(local.hub_env, local.hub_api_env, each.key == "production" ? ["REBASE_RESEND_WEBHOOK_SECRET"] : [], var.hub_public_ids[each.key].openai_pixel_id == null ? [] : ["REBASE_OPENAI_PIXEL_ID"]))
       }
       mcp = {
         image   = each.value["api"]

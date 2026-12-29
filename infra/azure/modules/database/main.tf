@@ -51,22 +51,28 @@ variable "urls" {
 }
 
 variable "password_version" {
-  description = "Raise it to rotate the password, then run db-create again and restart the app."
+  description = "Raise it to rotate the password, then follow the README, Rotating a password."
   type        = number
   default     = 1
 }
 
-# Letters and digits only: the same value goes inside a URL.
+# Letters and digits only: the same value goes inside a URL. Every run draws a new one and
+# only a new version writes it, so the password and its URLs always change together: a URL
+# added later rewrites them all, and the README says what follows (Rotating a password).
 ephemeral "random_password" "role" {
   length  = 40
   special = false
+}
+
+locals {
+  version = parseint(substr(sha256("${var.password_version} ${join(" ", keys(var.urls))}"), 0, 8), 16)
 }
 
 resource "azurerm_key_vault_secret" "password" {
   name             = "${replace(var.name, "_", "-")}-role-password"
   key_vault_id     = var.app.vault.id
   value_wo         = ephemeral.random_password.role.result
-  value_wo_version = var.password_version
+  value_wo_version = local.version
   tags             = var.app.tags
 }
 
@@ -75,8 +81,12 @@ resource "azurerm_key_vault_secret" "url" {
   name             = each.key
   key_vault_id     = var.app.vault.id
   value_wo         = "${each.value}://${var.name}:${ephemeral.random_password.role.result}@${var.platform.postgres.fqdn}:5432/${var.name}?sslmode=require"
-  value_wo_version = var.password_version
+  value_wo_version = local.version
   tags             = var.app.tags
+
+  # The password goes first: if the vault's permissions have not spread yet, the run stops
+  # there with nothing written, and the next one starts clean.
+  depends_on = [azurerm_key_vault_secret.password]
 }
 
 # The shell reads this one secret to make the role, and nothing else of the vault.

@@ -71,8 +71,8 @@ variables {
     preview    = { github_oauth_client_id = "a", google_oauth_client_id = "b", posthog_key = "c" }
   }
   pigrocrm_public_ids = {
-    production = { google_client_id = "a", slack_client_id = "b", posthog_key = "c", root_slug = "d", leads_space = "e" }
-    preview    = { slack_client_id = "b", posthog_key = "c", root_slug = "d", leads_space = "e" }
+    production = { google_client_id = "a", slack_client_id = "b", posthog_key = "c", root_slug = "d", leads_space = "e", mcp_full_access = false }
+    preview    = { slack_client_id = "b", posthog_key = "c", root_slug = "d", leads_space = "e", mcp_full_access = false }
   }
   vaultwarden_org_creators = ["someone@example.com"]
 }
@@ -112,7 +112,7 @@ run "every_app" {
   }
 
   assert {
-    condition     = output.github_variables["hub-preview"].AZURE_WEB_APP == "rebase-hub-preview"
-    error_message = "Each GitHub Environment names its own Web App."
+    condition     = output.github_variables["hub-preview"].AZURE_WEB_APP == "rebase-hub-preview" && output.github_variables["hub-preview"].AZURE_IMAGE_PREFIX != output.github_variables["hub-production"].AZURE_IMAGE_PREFIX
+    error_message = "Each GitHub Environment names its own Web App and pushes images nobody else runs."
   }
 }

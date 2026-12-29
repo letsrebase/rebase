@@ -33,7 +33,8 @@ locals {
   pigrocrm_google_secrets = ["PIGROCRM_GOOGLE_CLIENT_SECRET", "PIGROCRM_GOOGLE_TOKEN_KEY"]
 
   pigrocrm_env = concat(local.pigrocrm_secrets, [
-    "PIGROCRM_ADMIN_DATABASE_URL", "PIGROCRM_DATABASE_URL", "PIGROCRM_GOOGLE_SHARED_CLIENT",
+    "PIGROCRM_ADMIN_DATABASE_URL", "PIGROCRM_DATABASE_NAMESPACE", "PIGROCRM_DATABASE_URL",
+    "PIGROCRM_GOOGLE_SHARED_CLIENT", "PIGROCRM_MCP_FULL_ACCESS",
     "PIGROCRM_POSTHOG_HOST", "PIGROCRM_POSTHOG_KEY", "PIGROCRM_PUBLIC_URL", "PIGROCRM_ROOT_SLUG",
     "PIGROCRM_SLACK_CLIENT_ID", "PIGROCRM_STORAGE_BACKEND", "PIGROCRM_STORAGE_LOCAL_ROOT", "PIGROCRM_TIMEZONE",
   ])
@@ -50,6 +51,7 @@ variable "pigrocrm_public_ids" {
     posthog_key      = string
     root_slug        = string
     leads_space      = string
+    mcp_full_access  = bool
   }))
 }
 
@@ -62,7 +64,7 @@ module "pigrocrm" {
   platform     = module.platform.platform
   registry_id  = data.azurerm_container_registry.this.id
   vault_admins = var.founders
-  github       = { repository = local.repository, environment = "pigrocrm-${each.key}" }
+  github       = { subject_prefix = local.repository, environment = "pigrocrm-${each.key}" }
 }
 
 # The owner role, which opens and deletes spaces.
@@ -76,7 +78,8 @@ module "pigrocrm_database" {
   urls     = { admin-database-url = "postgresql+psycopg" }
 }
 
-# The role the requests run as. The app creates it at boot with the password in this URL.
+# The role the requests run as. The app creates it at boot with the password in this URL,
+# which is the only copy of it.
 ephemeral "random_password" "pigrocrm_app" {
   for_each = local.environments
   length   = 40
@@ -104,11 +107,15 @@ module "pigrocrm_site" {
 
   settings = merge(
     {
+      # Both environments are on one server, and the app names its registry and its spaces by
+      # itself (core/tenants/database.py). Until it reads this, the preview must not start.
+      PIGROCRM_DATABASE_NAMESPACE   = each.key == "production" ? "" : "preview"
       PIGROCRM_DOCUMENSO_URL        = "https://firma.letsrebase.com"
       PIGROCRM_GOOGLE_SHARED_CLIENT = "true"
       PIGROCRM_HUB_URL              = local.pigrocrm[each.key].hub
       PIGROCRM_LEADS_SPACE          = var.pigrocrm_public_ids[each.key].leads_space
       PIGROCRM_MAIL_FROM            = "PigroCRM <ciao@letsrebase.com>"
+      PIGROCRM_MCP_FULL_ACCESS      = tostring(var.pigrocrm_public_ids[each.key].mcp_full_access)
       PIGROCRM_POSTHOG_HOST         = "https://eu.i.posthog.com"
       PIGROCRM_POSTHOG_KEY          = var.pigrocrm_public_ids[each.key].posthog_key
       PIGROCRM_PUBLIC_URL           = local.pigrocrm[each.key].url
@@ -120,7 +127,8 @@ module "pigrocrm_site" {
       PIGROCRM_TIMEZONE           = "Europe/Rome"
     },
     var.pigrocrm_public_ids[each.key].google_client_id == null ? {} : {
-      PIGROCRM_GOOGLE_CLIENT_ID = var.pigrocrm_public_ids[each.key].google_client_id
+      PIGROCRM_GOOGLE_APP_UNVERIFIED = "true"
+      PIGROCRM_GOOGLE_CLIENT_ID      = var.pigrocrm_public_ids[each.key].google_client_id
     },
     each.key != "production" ? {} : merge(local.backup, {
       BACKUP_ALL_DATABASES = "true"
@@ -185,6 +193,6 @@ module "pigrocrm_site" {
 locals {
   pigrocrm_google_env = {
     for environment, ids in var.pigrocrm_public_ids : environment =>
-    ids.google_client_id == null ? [] : concat(local.pigrocrm_google_secrets, ["PIGROCRM_GOOGLE_CLIENT_ID"])
+    ids.google_client_id == null ? [] : concat(local.pigrocrm_google_secrets, ["PIGROCRM_GOOGLE_APP_UNVERIFIED", "PIGROCRM_GOOGLE_CLIENT_ID"])
   }
 }

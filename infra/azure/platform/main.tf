@@ -85,8 +85,9 @@ module "platform" {
   # size, so one B3 (7 GB) holds more than two B2.
   plan_sku = "B3"
 
-  # The roles' limits add up to 119 with every product on (output db_create of each root),
-  # under the 135 that 15 reserved ones leave. They are ceilings: 81 were open on 2026-12-23.
+  # The limits of db_create add up to 75 here and 44 in the founder-owned products' roots,
+  # under the 135 that 15 reserved ones leave. The CRM's request role is made by the app and
+  # has no limit of its own. 81 were open in all on 2026-12-23.
   postgres_sku             = "B_Standard_B1ms"
   postgres_max_connections = 150
   postgres_extensions      = ["btree_gin", "btree_gist", "pg_trgm", "vector"]
@@ -110,7 +111,9 @@ resource "azurerm_container_registry" "this" {
   location            = azurerm_resource_group.registry.location
   sku                 = "Basic"
   admin_enabled       = false
-  tags                = { managed_by = "terraform", product = "platform" }
+  # Permissions per repository, so that each environment reaches its own images only.
+  role_assignment_mode = "AbacRepositoryPermissions"
+  tags                 = { managed_by = "terraform", product = "platform" }
 }
 
 resource "azurerm_consumption_budget_subscription" "this" {

@@ -12,7 +12,7 @@ host=$(az postgres flexible-server show --resource-group "$group" --name "$platf
 az webapp create-remote-connection --resource-group "$group" --name "$app" --port "$ssh_port" >/dev/null &
 trap 'kill %1 2>/dev/null || true' EXIT
 
-until (exec 3<>"/dev/tcp/127.0.0.1/$ssh_port") 2>/dev/null; do kill -0 %1 && sleep 1; done
+until (exec 3<>"/dev/tcp/127.0.0.1/$ssh_port") 2>/dev/null; do kill -0 %1 2>/dev/null || { echo "tunnel.sh: az could not open the connection" >&2; exit 1; }; sleep 1; done
 echo "PostgreSQL of $platform on localhost:$port. The password ssh asks for is Docker! (fixed by Azure, useless without your sign-in)."
 # The host key is made at every build of the image, and the peer is this machine's own end.
 ssh -N -p "$ssh_port" -L "$port:$host:5432" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@127.0.0.1

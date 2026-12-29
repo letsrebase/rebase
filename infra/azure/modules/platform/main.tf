@@ -121,7 +121,7 @@ resource "azurerm_role_assignment" "vault_admins" {
 
 # --- database ----------------------------------------------------------------------------
 
-# The password is generated here, handed to the server and the vault as write-only
+# The password is generated here, handed to the server and then to the vault as write-only
 # arguments, and never stored in the plan or the state. Raising the version rotates both.
 ephemeral "random_password" "postgres_admin" {
   length  = 40
@@ -164,6 +164,8 @@ resource "azurerm_postgresql_flexible_server" "this" {
   depends_on = [azurerm_private_dns_zone_virtual_network_link.postgres]
 }
 
+# After the server, never beside it: a server that fails leaves no password behind, and the
+# minutes it takes are enough for the vault's permissions to spread.
 resource "azurerm_key_vault_secret" "postgres_admin" {
   name             = "postgres-admin-password"
   key_vault_id     = azurerm_key_vault.this.id
@@ -171,7 +173,7 @@ resource "azurerm_key_vault_secret" "postgres_admin" {
   value_wo_version = local.postgres_password_version
   tags             = local.tags
 
-  depends_on = [azurerm_role_assignment.vault_admins]
+  depends_on = [azurerm_postgresql_flexible_server.this]
 }
 
 resource "azurerm_postgresql_flexible_server_configuration" "extensions" {

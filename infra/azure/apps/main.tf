@@ -82,7 +82,8 @@ variable "live" {
 }
 
 locals {
-  repository   = "letsrebase/rebase"
+  # What GitHub calls letsrebase/rebase in its tokens.
+  repository   = "repo:letsrebase@326433447/rebase@1363736686"
   environments = toset(["production", "preview"])
 
   images = { for product in ["hub", "pigrocrm", "documenso", "vaultwarden"] : product => lookup(var.images, product, {}) }
