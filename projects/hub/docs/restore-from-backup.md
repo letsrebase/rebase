@@ -208,12 +208,13 @@ databases afresh and a space opened this afternoon is in tonight's object.
 | | `db-backup` |
 |---|---|
 | Server | `pigrocrm-db-1` (the CRM's `db`), bootstrap superuser |
-| Object in the bucket | `pigrocrm/pigrocrm-<UTC stamp>.tar.cms`, in `rebase-hub-backup` |
+| Object in the bucket | `pigrocrm/pigrocrm-<UTC stamp>.tar.cms`, in `rebase-pigrocrm-backup` (in `rebase-hub-backup` before 2026-12-29) |
 | Inside | `globals.sql` (the roles, `pg_dumpall --globals-only`), one `<database>.dump` per database, `SHA256SUMS`, `MANIFEST` (which lists the databases) |
 | Schema version in the `MANIFEST` | the Alembic revision of the register |
 | Monitor | the check behind `PIGROCRM_BACKUP_PING_URL` |
 
-Steps 1 and 2 above are the same with `<name>` = `pigrocrm`. `restore.sh` checks every file against
+Steps 1 and 2 above are the same with `<name>` = `pigrocrm` and the bucket `rebase-pigrocrm-backup`
+in place of `rebase-hub-backup`, with the CRM's own key pair. `restore.sh` checks every file against
 `SHA256SUMS` (it refuses the bundle when one differs) and leaves all of them in the target
 directory. To restore, on a scratch or a replacement server and in this order: create the
 roles with `psql -f globals.sql` (the bootstrap role already exists; its `CREATE ROLE` errors are

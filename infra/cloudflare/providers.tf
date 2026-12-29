@@ -1,13 +1,11 @@
 # Cloudflare for the platform's zone, as code (ORB-196).
 #
 # The zone is letsrebase.com, in the company's Cloudflare account since 2026-12-23
-# (REB-920). The backup buckets of r2.tf are still in the account the zone lived in
-# before, reached through the `previous` provider below until REB-922 moves them. No
-# token is ever in this tree: pass them as
+# (REB-920), with the backup buckets of r2.tf beside it since REB-922. The token is never
+# in this tree: pass it as
 #
-#   export TF_VAR_rebase_api_token=...      # company account: DNS edit on the zone
-#   export TF_VAR_previous_api_token=...    # previous account: R2 edit, for r2.tf only
-#   export TF_VAR_previous_account_id=...   # previous account id (not a secret)
+#   export TF_VAR_rebase_api_token=...      # company account: DNS edit on the zone, R2 edit
+#   export TF_VAR_rebase_account_id=...     # company account id, for r2.tf (not a secret)
 #
 # The state is local and ignored by git (see .gitignore here). The import blocks in
 # `*-imports.tf` make it reproducible from nothing: on a fresh clone `terraform init &&
@@ -26,28 +24,17 @@ terraform {
 }
 
 variable "rebase_api_token" {
-  description = "Cloudflare API token of the company account: Zone:DNS:Edit on letsrebase.com, and Workers R2 Storage:Edit on the account once REB-922 moves the buckets there."
+  description = "Cloudflare API token of the company account: Zone:DNS:Edit on letsrebase.com, and Workers R2 Storage:Edit on the account for r2.tf."
   type        = string
   sensitive   = true
 }
 
-variable "previous_api_token" {
-  description = "Cloudflare API token of the account the zone lived in before 2026-12-23, with Workers R2 Storage:Edit, for the backup buckets in r2.tf until REB-922 moves them."
-  type        = string
-  sensitive   = true
-}
-
-variable "previous_account_id" {
-  description = "Cloudflare account id of the account the zone lived in before 2026-12-23, which still holds the backup buckets. Not a secret."
+variable "rebase_account_id" {
+  description = "Cloudflare account id of the company account, which holds the zone and the backup buckets. Not a secret."
   type        = string
 }
 
 provider "cloudflare" {
   alias     = "rebase"
   api_token = var.rebase_api_token
-}
-
-provider "cloudflare" {
-  alias     = "previous"
-  api_token = var.previous_api_token
 }

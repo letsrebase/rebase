@@ -35,8 +35,10 @@ terraform plan        # nothing to do is the expected answer
 `r2.tf` is not DNS: the private buckets of the backups, one per project so that a
 project's key pair reaches its own backups only. `rebase-vaultwarden-backup` holds
 Vaultwarden's (REB-648); `rebase-hub-backup` holds the hub's, Documenso's database under
-`documenso/` (REB-715) and the hub's own under `hub/` (REB-717), since REB-716. Each prefix
-has a ninety-day expiry rule. It needs the previous account's token and id above. The
+`documenso/` (REB-715) and the hub's own under `hub/` (REB-717), since REB-716;
+`rebase-pigrocrm-backup` holds the CRM's under `pigrocrm/`, since 2026-12-29 (before, they
+were in the hub's bucket). Each prefix has a ninety-day expiry rule and a thirty-day lock.
+They live in the company account since REB-922 and need its token and id above. The
 S3 access key a backup uploads with is made in the dashboard (R2, Manage API tokens,
 Create Account API token, Object Read and Write, that one bucket) and is a GitHub
 Environment secret, never a Terraform output. The devbox's Terraform token cannot mint

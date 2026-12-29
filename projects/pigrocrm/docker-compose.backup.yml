@@ -13,10 +13,11 @@
 #
 # The service is the hub's, not a copy of it: the same image (../hub/db-backup, built from the
 # databases' own `postgres:17-alpine` digest so `pg_dump` matches the server), the same loop,
-# the same script, the same certificate and the same bucket (`rebase-hub-backup`, here under
-# `pigrocrm/`). What differs is configuration: BACKUP_ALL_DATABASES, the name, the schema
-# query and its own monitor. Its schedule is 03:00 UTC, before the hub's 03:15, Vaultwarden's
-# 03:30 and Documenso's 03:45, so the four never dump at once on a 3.8 GiB machine.
+# the same script and the same certificate. What differs is configuration: its own bucket
+# (`rebase-pigrocrm-backup`, under `pigrocrm/`, so neither project's key pair reads the
+# other's backups), BACKUP_ALL_DATABASES, the name, the schema query and its own monitor.
+# Its schedule is 03:00 UTC, before the hub's 03:15, Vaultwarden's 03:30 and Documenso's
+# 03:45, so the four never dump at once on a 3.8 GiB machine.
 # `../hub/db-backup/tests/backup-restore.sh` is the drill (backup, encrypt, restore, compare);
 # docs/restore-from-backup.md is the runbook.
 #
