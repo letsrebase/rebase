@@ -20,3 +20,11 @@ paths = [
 [[allowlists]]
 description = "PostHog project keys (phc_...) ship in the public bundle by design."
 regexes = ['''phc_[A-Za-z0-9]+''']
+
+[[allowlists]]
+description = "In infra/azure a *_PASSWORD setting holds the name of a vault secret, never its value."
+condition = "AND"
+targetRules = ["hashicorp-tf-password"]
+paths = ['''infra/azure/apps/[a-z]+\.tf$''']
+regexes = ['''PASSWORD\s*=\s*"[a-z]+(-[a-z]+)*-password"''']
+regexTarget = "match"
