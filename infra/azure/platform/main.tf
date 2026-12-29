@@ -85,9 +85,11 @@ module "platform" {
   # size, so one B3 (7 GB) holds more than two B2.
   plan_sku = "B3"
 
+  # The roles' limits add up to 119 with every product on (output db_create of each root),
+  # under the 135 that 15 reserved ones leave. They are ceilings: 81 were open on 2026-12-23.
   postgres_sku             = "B_Standard_B1ms"
-  postgres_max_connections = 100
-  postgres_extensions      = ["pg_trgm", "btree_gist", "vector"]
+  postgres_max_connections = 150
+  postgres_extensions      = ["btree_gin", "btree_gist", "pg_trgm", "vector"]
 
   alert_emails = var.alert_emails
   vault_admins = var.founders
