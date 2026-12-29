@@ -85,10 +85,10 @@ and kept in the shared drive.
 8. **The apps.** After the first images are pushed, `apply` with their digests in `images`.
 
 A plan with no changes is how each step ends. A first `apply` can stop on a 403 from a new
-vault, whose permissions take a minute to spread: run it again. **If it stops after writing
-one password secret and before another** (`postgres-admin-password`, `*-role-password`,
-`*-database-url`), the values no longer match and nothing says so until `db-create` or the app
-is refused: rotate that password as below.
+vault, whose permissions take a minute to spread: run it again. **If it stops after setting a
+password and before storing its copy** (the server and `postgres-admin-password`, or
+`*-role-password` and its URLs), the two no longer match and nothing says so until `db-create`
+or the app is refused: rotate that password as below.
 
 ## The database, for a person
 
@@ -156,6 +156,8 @@ its store release.
 - the CRM's registry and spaces named by environment (`PIGROCRM_DATABASE_NAMESPACE`): both
   environments share a server, and today both would open the same databases;
 - pools small enough for the limits of `db_create`;
+- the visitor's address from `X-Client-IP`: App Service writes a port into `X-Forwarded-For`,
+  which no limit per address would match;
 - Vaultwarden on PostgreSQL, with its branding inside the image;
 - PostHog's warehouse fed by a nightly export: its tunnel ends at a server that will be gone.
 

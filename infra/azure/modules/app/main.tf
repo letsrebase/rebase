@@ -129,10 +129,10 @@ resource "azurerm_role_assignment" "runtime_secrets" {
   principal_id         = azurerm_user_assigned_identity.runtime.principal_id
 }
 
-# Only the images under `<product>-<environment>/`: a preview can neither read nor replace
+# Only the images under `<platform>-<product>-<environment>/`: a preview can neither read nor replace
 # what production runs, nor another product's.
 locals {
-  repository_prefix = "${var.product}-${var.environment}/"
+  repository_prefix = "${local.name}/"
   repository_read   = ["content/read", "metadata/read"]
   repository_write  = ["content/read", "content/write", "metadata/read", "metadata/write"]
   own_repositories = {

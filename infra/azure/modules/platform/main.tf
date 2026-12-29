@@ -173,7 +173,7 @@ resource "azurerm_key_vault_secret" "postgres_admin" {
   value_wo_version = local.postgres_password_version
   tags             = local.tags
 
-  depends_on = [azurerm_postgresql_flexible_server.this]
+  depends_on = [azurerm_postgresql_flexible_server.this, azurerm_role_assignment.vault_admins]
 }
 
 resource "azurerm_postgresql_flexible_server_configuration" "extensions" {

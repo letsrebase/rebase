@@ -139,7 +139,13 @@ def pool_jobs(
                     started_at=timestamp(job.get("started_at")),
                 )
                 for job in github.request(scope, path)["jobs"]
-                if logic.is_pool_job(job["labels"], repository, True, repositories, pool_label)
+                if logic.on_pool(
+                    job["labels"],
+                    job.get("runner_name") or "",
+                    repository,
+                    repositories,
+                    pool_label,
+                )
             ]
     return jobs
 

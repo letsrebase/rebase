@@ -180,6 +180,22 @@ class Tick(unittest.TestCase):
     def test_another_pools_runner_is_not_ours(self):
         self.assertEqual(plan([job(runner="ci-runner-1")], power="deallocated").evicted, [])
 
+    def test_shut_down_from_inside_is_deallocated_and_its_job_lost(self):
+        decision = plan(jobs=[job()], power="stopped")
+        self.assertTrue(decision.deallocate)
+        self.assertEqual([lost.id for lost in decision.evicted], [1])
+
+    def test_queued_job_restarts_a_machine_shut_down_from_inside(self):
+        decision = plan(jobs=[job(status="queued", runner="")], power="stopped")
+        self.assertTrue(decision.start)
+        self.assertFalse(decision.deallocate)
+
+    def test_job_that_landed_on_the_machine_without_naming_the_pool(self):
+        plain = ("self-hosted", "linux", "x64")
+        listed = {"Acme/Widgets": {POOL}}
+        self.assertTrue(logic.on_pool(plain, f"{POOL}-acme-1-abc", "Acme/Widgets", listed, POOL))
+        self.assertFalse(logic.on_pool(plain, "vps-1", "Acme/Widgets", listed, POOL))
+
 
 class Rerun(unittest.TestCase):
     def test_evicted_jobs_are_rerun(self):

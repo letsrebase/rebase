@@ -8,7 +8,9 @@ from dataclasses import dataclass
 IDLE_SECONDS = 600
 MAX_RERUNS = 2
 STARTABLE = frozenset({"deallocated", "stopped"})
-EVICTED = frozenset({"deallocating", "deallocated"})
+# `stopped` is a shutdown from inside, which any job can do: the job is lost all the same, and
+# Azure goes on billing the machine until it is deallocated.
+EVICTED = frozenset({"deallocating", "deallocated", "stopped"})
 # The machine asks for a token of this audience; its identity holds no role on Azure's API.
 TOKEN_AUDIENCE = "https://management.azure.com/"
 
@@ -102,6 +104,22 @@ def webhook_action(
     )
 
 
+def on_pool(
+    labels: Collection[str],
+    runner_name: str,
+    repository: str,
+    repositories: Mapping[str, Collection[str]],
+    pool_label: str,
+) -> bool:
+    """Whether a job of a private repository asks for the pool, or already runs on the machine.
+
+    The runners also answer to the plain `self-hosted` labels, so a job can be on the machine
+    without having named the pool: deallocating then would kill it."""
+    return runner_name.startswith(f"{pool_label}-") or is_pool_job(
+        labels, repository, True, repositories, pool_label
+    )
+
+
 def plan_tick(
     *,
     now: float,
@@ -133,7 +151,8 @@ def plan_tick(
     last_active = max(last_active, created_at)
     return Plan(
         start=queued and power in STARTABLE,
-        deallocate=not busy and power == "running" and now - last_active >= IDLE_SECONDS,
+        deallocate=not busy
+        and (power == "stopped" or (power == "running" and now - last_active >= IDLE_SECONDS)),
         last_active=last_active,
         evicted=evicted,
     )
