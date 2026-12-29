@@ -36,18 +36,6 @@ resource "azurerm_key_vault_secret" "webhook" {
   depends_on = [azurerm_role_assignment.vault_admins]
 }
 
-# A placeholder, so that the machine's role has a secret to point at. The real key is set by
-# hand as a new version, which Terraform leaves alone while `value_wo_version` stays.
-resource "azurerm_key_vault_secret" "app_key" {
-  name             = "github-app-private-key"
-  key_vault_id     = azurerm_key_vault.this.id
-  value_wo         = "unset"
-  value_wo_version = 1
-  tags             = local.tags
-
-  depends_on = [azurerm_role_assignment.vault_admins]
-}
-
 resource "azurerm_storage_account" "controller" {
   name                            = var.storage_account_name
   resource_group_name             = azurerm_resource_group.this.name
@@ -114,16 +102,24 @@ resource "azurerm_function_app_flex_consumption" "controller" {
   app_settings = {
     AzureWebJobsStorage__accountName = azurerm_storage_account.controller.name
     CI_POOL_LABEL                    = var.pool_label
-    CI_VM_ID                         = azurerm_linux_virtual_machine.runner.id
-    CI_STATE_URL                     = "${azurerm_storage_account.controller.primary_blob_endpoint}${azurerm_storage_container.this["state"].name}"
-    CI_REPOSITORIES = jsonencode({
-      for repo, names in local.covering : repo => distinct(concat(
-        ["self-hosted", "linux", "x64", var.pool_label],
-        flatten([for name in names : [for label in var.runners[name].labels : lower(label)]]),
-      ))
+    # Spelled out: the machine's cloud-init already depends on this app's hostname.
+    CI_VM_ID           = "${azurerm_resource_group.this.id}/providers/Microsoft.Compute/virtualMachines/${local.vm_name}"
+    CI_TENANT_ID       = data.azurerm_client_config.current.tenant_id
+    CI_VM_PRINCIPAL_ID = azurerm_user_assigned_identity.runner.principal_id
+    CI_RUNNERS = jsonencode({
+      for name, r in var.runners : name => {
+        scope  = "${strcontains(local.paths[name], "/") ? "repos" : "orgs"}/${local.paths[name]}"
+        group  = r.group
+        labels = local.labels[name]
+      }
     })
-    GITHUB_APP_ID          = var.github_app_id
-    GITHUB_APP_PRIVATE_KEY = "@Microsoft.KeyVault(VaultName=${azurerm_key_vault.this.name};SecretName=${azurerm_key_vault_secret.app_key.name})"
+    CI_STATE_URL = "${azurerm_storage_account.controller.primary_blob_endpoint}${azurerm_storage_container.this["state"].name}"
+    CI_REPOSITORIES = jsonencode({
+      for repo, names in local.covering : repo => distinct(flatten([for name in names : local.labels[name]]))
+    })
+    GITHUB_APP_ID = var.github_app_id
+    # Set by hand (README): Terraform never sees the key, and only this app may read it.
+    GITHUB_APP_PRIVATE_KEY = "@Microsoft.KeyVault(VaultName=${azurerm_key_vault.this.name};SecretName=github-app-private-key)"
     GITHUB_WEBHOOK_SECRET  = "@Microsoft.KeyVault(VaultName=${azurerm_key_vault.this.name};SecretName=${azurerm_key_vault_secret.webhook.name})"
   }
 

@@ -1,4 +1,5 @@
-"""Starts the CI machine for queued jobs, deallocates it when idle, reruns what an eviction cost.
+"""Starts the CI machine for queued jobs, deallocates it when idle, reruns what an eviction cost,
+and registers its runners, so that the App's private key never reaches the machine.
 
 Two blobs, `activity` and `started`, are timestamps either function writes and the last one
 wins; `timer.json` is the timer's alone, which Azure runs one at a time.
@@ -7,12 +8,14 @@ wins; `timer.json` is the timer's alone, which Azure runs one at a time.
 import json
 import logging
 import os
+import secrets
 import time
 import urllib.error
 
 import azure.functions as func
+import jwt
 import logic
-from clients import Azure, GitHub, timestamp
+from clients import Azure, GitHub, timestamp, verified_claims
 
 app = func.FunctionApp(http_auth_level=func.AuthLevel.ANONYMOUS)
 
@@ -32,6 +35,52 @@ def start(azure: Azure) -> None:
     azure.write("started", now)
     azure.write("activity", now)
     logging.info("Starting the machine")
+
+
+def app_client() -> GitHub:
+    return GitHub(os.environ["GITHUB_APP_ID"], os.environ["GITHUB_APP_PRIVATE_KEY"])
+
+
+@app.route(route="register", methods=["POST"])
+def register(request: func.HttpRequest) -> func.HttpResponse:
+    """The machine, proving itself with its identity's token, gets a one-job runner."""
+    token = (request.headers.get("authorization") or "").removeprefix("Bearer ")
+    tenant_id = os.environ["CI_TENANT_ID"]
+    try:
+        claims = verified_claims(token, tenant_id)
+    except jwt.PyJWTError as error:
+        logging.warning("Registration refused: %s", error)
+        return func.HttpResponse("bad token", status_code=401)
+    if not logic.is_machine_token(
+        claims,
+        now=time.time(),
+        tenant_id=tenant_id,
+        principal_id=os.environ["CI_VM_PRINCIPAL_ID"],
+    ):
+        logging.warning("Registration refused to %s", claims.get("oid"))
+        return func.HttpResponse("not the machine", status_code=403)
+    runners = json.loads(os.environ["CI_RUNNERS"])
+    owner = request.get_json().get("owner")
+    runner = logic.registration(
+        owner, runners, os.environ["CI_POOL_LABEL"].lower(), secrets.token_hex(4)
+    )
+    if runner is None:
+        return func.HttpResponse("unknown owner", status_code=403)
+    scope, group = runners[owner]["scope"], runners[owner]["group"]
+    github = app_client()
+    if scope.startswith("repos/") and github.request(scope)["private"] is not True:
+        logging.error("%s is public: no runner for it", scope)
+        return func.HttpResponse("public repository", status_code=403)
+    # Every repository and organisation has the Default group, id 1.
+    runner["runner_group_id"] = 1
+    if group:
+        groups = github.request(scope, "/actions/runner-groups?per_page=100")["runner_groups"]
+        runner["runner_group_id"] = next(g["id"] for g in groups if g["name"] == group)
+    reply = github.request(scope, "/actions/runners/generate-jitconfig", "POST", runner)
+    return func.HttpResponse(
+        json.dumps({"encoded_jit_config": reply["encoded_jit_config"]}),
+        mimetype="application/json",
+    )
 
 
 @app.route(route="webhook", methods=["POST"])
@@ -60,8 +109,9 @@ def pool_jobs(
     """Queued and running jobs of the pool in the allowed repositories that are private."""
     jobs = []
     for repository in repositories:
+        scope = f"repos/{repository}"
         try:
-            if github.request(repository)["private"] is not True:
+            if github.request(scope)["private"] is not True:
                 logging.warning("%s is public: ignored", repository)
                 continue
         except urllib.error.HTTPError as error:
@@ -73,7 +123,7 @@ def pool_jobs(
         runs = {
             run["id"]
             for status in ("queued", "in_progress")
-            for run in github.request(repository, f"/actions/runs?status={status}&per_page=100")[
+            for run in github.request(scope, f"/actions/runs?status={status}&per_page=100")[
                 "workflow_runs"
             ]
         }
@@ -88,7 +138,7 @@ def pool_jobs(
                     runner_name=job.get("runner_name") or "",
                     started_at=timestamp(job.get("started_at")),
                 )
-                for job in github.request(repository, path)["jobs"]
+                for job in github.request(scope, path)["jobs"]
                 if logic.is_pool_job(job["labels"], repository, True, repositories, pool_label)
             ]
     return jobs
@@ -101,11 +151,12 @@ def rerun_evicted(github: GitHub, evicted: dict[str, list]) -> bool:
         runs.setdefault((repository, run_id), set()).add(int(job_id))
     reran = False
     for (repository, run_id), lost in runs.items():
+        scope = f"repos/{repository}"
         try:
-            run = github.request(repository, f"/actions/runs/{run_id}")
-            jobs = github.request(
-                repository, f"/actions/runs/{run_id}/jobs?filter=latest&per_page=100"
-            )["jobs"]
+            run = github.request(scope, f"/actions/runs/{run_id}")
+            jobs = github.request(scope, f"/actions/runs/{run_id}/jobs?filter=latest&per_page=100")[
+                "jobs"
+            ]
             decision = logic.rerun_decision(
                 run_status=run["status"],
                 run_conclusion=run["conclusion"],
@@ -116,7 +167,7 @@ def rerun_evicted(github: GitHub, evicted: dict[str, list]) -> bool:
             if decision == "wait":
                 continue
             if decision == "rerun":
-                github.request(repository, f"/actions/runs/{run_id}/rerun-failed-jobs", "POST")
+                github.request(scope, f"/actions/runs/{run_id}/rerun-failed-jobs", "POST")
                 reran = True
                 logging.warning("Reran the jobs %s run %s lost to an eviction", repository, run_id)
         except urllib.error.HTTPError as error:
@@ -131,7 +182,7 @@ def rerun_evicted(github: GitHub, evicted: dict[str, list]) -> bool:
 @app.timer_trigger(schedule="0 */5 * * * *", arg_name="timer")
 def tick(timer: func.TimerRequest) -> None:
     repositories, pool_label, azure = settings()
-    github = GitHub(os.environ["GITHUB_APP_ID"], os.environ["GITHUB_APP_PRIVATE_KEY"])
+    github = app_client()
     power, created_at = azure.vm()
     state = azure.read("timer.json") or {"power": None, "evicted": {}}
     plan = logic.plan_tick(

@@ -77,6 +77,46 @@ class Signature(unittest.TestCase):
         self.assertFalse(logic.verify_signature("", self.BODY, empty))
 
 
+class Registration(unittest.TestCase):
+    TENANT = "tenant"
+    CLAIMS = {
+        "aud": logic.TOKEN_AUDIENCE,
+        "iss": "https://sts.windows.net/tenant/",
+        "oid": "machine",
+        "exp": NOW + 60,
+    }
+    RUNNERS = {"acme": {"labels": ["self-hosted", "linux", "x64", POOL]}}
+
+    def machine(self, **changed):
+        return logic.is_machine_token(
+            self.CLAIMS | changed, now=NOW, tenant_id=self.TENANT, principal_id="machine"
+        )
+
+    def test_the_machine(self):
+        self.assertTrue(self.machine())
+
+    def test_token_of_another_identity(self):
+        self.assertFalse(self.machine(oid="somebody-else"))
+        self.assertFalse(self.machine(oid=None))
+        self.assertFalse(self.machine(iss="https://sts.windows.net/other-tenant/"))
+
+    def test_wrong_audience(self):
+        self.assertFalse(self.machine(aud="https://vault.azure.net"))
+
+    def test_expired(self):
+        self.assertFalse(self.machine(exp=NOW))
+
+    def test_owner_not_allowed(self):
+        for owner in ("elsewhere", None, ["acme"]):
+            self.assertIsNone(logic.registration(owner, self.RUNNERS, POOL, "1"), owner)
+
+    def test_one_runner_of_an_allowed_owner(self):
+        runner = logic.registration("acme", self.RUNNERS, POOL, "1a2b")
+        # The prefix is how an eviction recognises the pool's runners.
+        self.assertEqual(runner["name"], f"{POOL}-acme-1a2b")
+        self.assertEqual(runner["labels"], ["self-hosted", "linux", "x64", POOL])
+
+
 class Webhook(unittest.TestCase):
     def action(self, payload, name="workflow_job"):
         return logic.webhook_action(name, payload, REPOSITORIES, POOL)

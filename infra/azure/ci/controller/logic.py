@@ -9,6 +9,8 @@ IDLE_SECONDS = 600
 MAX_RERUNS = 2
 STARTABLE = frozenset({"deallocated", "stopped"})
 EVICTED = frozenset({"deallocating", "deallocated"})
+# The machine asks for a token of this audience; its identity holds no role on Azure's API.
+TOKEN_AUDIENCE = "https://management.azure.com/"
 
 
 @dataclass(frozen=True)
@@ -36,6 +38,29 @@ def verify_signature(secret: str | None, body: bytes, header: str | None) -> boo
         return False
     expected = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
     return hmac.compare_digest(expected.encode(), header.encode())
+
+
+def is_machine_token(claims: Mapping, *, now: float, tenant_id: str, principal_id: str) -> bool:
+    """Claims of a token whose signature is already verified: is it the machine's own identity?"""
+    return (
+        claims.get("aud") == TOKEN_AUDIENCE
+        and claims.get("iss") == f"https://sts.windows.net/{tenant_id}/"
+        and claims.get("exp", 0) > now
+        and claims.get("oid") == principal_id
+    )
+
+
+def registration(
+    owner: object, runners: Mapping[str, Mapping], pool_label: str, suffix: str
+) -> dict | None:
+    """Body of GitHub's generate-jitconfig for one runner of `owner`, None if not allowed."""
+    if not isinstance(owner, str) or owner not in runners:
+        return None
+    return {
+        "name": f"{pool_label}-{owner}-{suffix}",
+        "labels": list(runners[owner]["labels"]),
+        "work_folder": "_work",
+    }
 
 
 def is_pool_job(

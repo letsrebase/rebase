@@ -167,6 +167,10 @@ locals {
   name     = "rebase-ci"
   location = module.platform.platform.location
   tags     = { managed_by = "terraform", platform = "rebase", product = "ci" }
+  vm_name  = "${local.name}-runner"
+  labels = { for name, r in var.runners : name => distinct(concat(
+    ["self-hosted", "linux", "x64", var.pool_label], sort([for label in r.labels : lower(label)]),
+  )) }
 
   # "org" or "owner/repo", lowercase.
   paths = { for name, r in var.runners : name => lower(trimprefix(r.url, "https://github.com/")) }

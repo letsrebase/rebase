@@ -12,12 +12,11 @@ echo "$RUNNER_SHA256  /opt/actions-runner.tar.gz" | sha256sum -c
 systemctl daemon-reload
 systemctl enable --now gha-imds-block.service gha-prune.timer
 
-for env in /etc/gha-runner/owners/*.env; do
-  owner=$(basename "$env" .env)
-  . "$env"
+for file in /etc/gha-runner/slots/*; do
+  owner=$(basename "$file")
   useradd -m -s /bin/bash -G docker "$owner"
   echo "$owner ALL=(ALL) NOPASSWD:ALL" >"/etc/sudoers.d/gha-$owner"
-  for slot in $(seq "$SLOTS"); do
+  for slot in $(seq "$(<"$file")"); do
     dir=/home/$owner/runner-$slot
     runuser -u "$owner" -- mkdir "$dir"
     runuser -u "$owner" -- tar -xzf /opt/actions-runner.tar.gz -C "$dir"

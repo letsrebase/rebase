@@ -36,13 +36,7 @@ mock_provider "azurerm" {
     }
   }
   mock_resource "azurerm_key_vault" {
-    defaults = {
-      id        = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rebase-ci/providers/Microsoft.KeyVault/vaults/rebase-ci-vault"
-      vault_uri = "https://rebase-ci-vault.vault.azure.net/"
-    }
-  }
-  mock_resource "azurerm_key_vault_secret" {
-    defaults = { resource_versionless_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rebase-ci/providers/Microsoft.KeyVault/vaults/rebase-ci-vault/secrets/x" }
+    defaults = { id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rebase-ci/providers/Microsoft.KeyVault/vaults/rebase-ci-vault" }
   }
   mock_resource "azurerm_virtual_network" {
     defaults = { id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rebase-ci/providers/Microsoft.Network/virtualNetworks/rebase-ci-network" }
@@ -132,8 +126,31 @@ run "the_controller_only_drives_this_machine" {
   }
 
   assert {
-    condition     = azurerm_role_assignment.runner_app_key.scope == azurerm_key_vault_secret.app_key.resource_versionless_id
-    error_message = "The machine reads the App's key only, not the vault."
+    condition     = azurerm_linux_virtual_machine.runner.id == azurerm_function_app_flex_consumption.controller.app_settings["CI_VM_ID"]
+    error_message = "The controller must drive the machine this root creates."
+  }
+}
+
+# Every role assignment of this root: a new one belongs in the list.
+run "the_machine_has_nothing_on_the_vault" {
+  assert {
+    condition = alltrue([
+      for assignment in concat(
+        values(azurerm_role_assignment.vault_admins),
+        [azurerm_role_assignment.controller_storage, azurerm_role_assignment.controller_secrets, azurerm_role_assignment.vm_power],
+      ) : assignment.principal_id != azurerm_user_assigned_identity.runner.principal_id
+    ])
+    error_message = "A job can reach the machine's identity, so that identity must hold no role."
+  }
+
+  assert {
+    condition     = azurerm_function_app_flex_consumption.controller.app_settings["CI_VM_PRINCIPAL_ID"] == azurerm_user_assigned_identity.runner.principal_id
+    error_message = "Only the machine's identity may register runners."
+  }
+
+  assert {
+    condition     = !strcontains(nonsensitive(base64decode(azurerm_linux_virtual_machine.runner.custom_data)), "vault.azure.net")
+    error_message = "Nothing on the machine may go to the vault."
   }
 }
 
@@ -144,15 +161,22 @@ run "labels_and_registration_follow_the_owner" {
   }
 
   assert {
+    condition = [for name, r in jsondecode(azurerm_function_app_flex_consumption.controller.app_settings["CI_RUNNERS"]) : "${name} ${r.scope} ${r.group}"
+    ] == ["acme orgs/acme private-clients", "someone repos/someone/tool "]
+    error_message = "Each owner registers on its organisation or repository, in its group."
+  }
+
+  assert {
     condition = alltrue([
       for path, line in {
-        "/etc/gha-runner/owners/acme.env"              = "API_PATH=\"orgs/acme\""
-        "/etc/gha-runner/owners/someone.env"           = "API_PATH=\"repos/someone/tool\""
-        "/etc/systemd/system/gha-runner-acme@.service" = "KillSignal=SIGKILL"
+        "/etc/gha-runner/pool.env"                        = "REGISTER_URL=\"https://rebase-ci-controller.azurewebsites.net/api/register\""
+        "/etc/gha-runner/slots/someone"                   = "1"
+        "/etc/systemd/system/gha-runner-acme@.service"    = "KillSignal=SIGKILL"
+        "/etc/systemd/system/gha-runner-someone@.service" = "EnvironmentFile=-/run/gha-runner/someone-%i.env"
       } :
       strcontains(one([for f in yamldecode(nonsensitive(base64decode(azurerm_linux_virtual_machine.runner.custom_data))).write_files : f.content if f.path == path]), line)
     ])
-    error_message = "cloud-init must carry each owner's registration target and unit."
+    error_message = "cloud-init must carry the controller's address and each owner's slots and unit."
   }
 }
 

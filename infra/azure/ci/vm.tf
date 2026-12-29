@@ -21,6 +21,7 @@ locals {
       [Service]
       User=${name}
       WorkingDirectory=/home/${name}/runner-%i
+      EnvironmentFile=-/run/gha-runner/${name}-%i.env
       ExecStartPre=+/usr/local/sbin/gha-register ${name} %i
       ExecStart=/home/${name}/runner-%i/run.sh
       Restart=always
@@ -32,15 +33,10 @@ locals {
     UNIT
   }]
 
-  owner_files = [for name, r in var.runners : {
-    path    = "/etc/gha-runner/owners/${name}.env"
-    content = <<-ENV
-      URL="${r.url}"
-      API_PATH="${strcontains(local.paths[name], "/") ? "repos" : "orgs"}/${local.paths[name]}"
-      GROUP="${r.group}"
-      LABELS="${join(",", concat([var.pool_label], sort(r.labels)))}"
-      SLOTS="${r.slots}"
-    ENV
+  # The machine only needs to know how many of each owner: the rest is the controller's.
+  slot_files = [for name, r in var.runners : {
+    path    = "/etc/gha-runner/slots/${name}"
+    content = "${r.slots}\n"
   }]
 
   cloud_config = {
@@ -51,11 +47,8 @@ locals {
         {
           path    = "/etc/gha-runner/pool.env"
           content = <<-ENV
-            POOL="${var.pool_label}"
-            APP_ID="${var.github_app_id}"
             CLIENT_ID="${azurerm_user_assigned_identity.runner.client_id}"
-            VAULT_URI="${azurerm_key_vault.this.vault_uri}"
-            KEY_SECRET="${azurerm_key_vault_secret.app_key.name}"
+            REGISTER_URL="https://${azurerm_function_app_flex_consumption.controller.default_hostname}/api/register"
             RUNNER_VERSION="${var.runner_version}"
             RUNNER_SHA256="${var.runner_sha256}"
           ENV
@@ -104,25 +97,19 @@ locals {
           UNIT
         },
       ],
-      local.owner_files,
+      local.slot_files,
       local.runner_units,
     )
     runcmd = [["/usr/local/sbin/gha-setup"]]
   }
 }
 
+# Holds no role anywhere: its token only tells the controller that the machine is asking.
 resource "azurerm_user_assigned_identity" "runner" {
   name                = "${local.name}-runner"
   location            = local.location
   resource_group_name = azurerm_resource_group.this.name
   tags                = local.tags
-}
-
-# The App's key and nothing else of the vault.
-resource "azurerm_role_assignment" "runner_app_key" {
-  scope                = azurerm_key_vault_secret.app_key.resource_versionless_id
-  role_definition_name = "Key Vault Secrets User"
-  principal_id         = azurerm_user_assigned_identity.runner.principal_id
 }
 
 resource "azurerm_virtual_network" "this" {
@@ -179,8 +166,8 @@ resource "azurerm_network_interface" "runner" {
 
 # A change of `custom_data` (owners, slots, runner release) replaces the machine.
 resource "azurerm_linux_virtual_machine" "runner" {
-  name                  = "${local.name}-runner"
-  computer_name         = "${local.name}-runner"
+  name                  = local.vm_name
+  computer_name         = local.vm_name
   location              = local.location
   resource_group_name   = azurerm_resource_group.this.name
   size                  = var.vm_size
@@ -226,5 +213,5 @@ resource "azurerm_linux_virtual_machine" "runner" {
     ignore_changes = [source_image_reference]
   }
 
-  depends_on = [azurerm_role_assignment.runner_app_key, azurerm_subnet_network_security_group_association.runner]
+  depends_on = [azurerm_subnet_network_security_group_association.runner]
 }

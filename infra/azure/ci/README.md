@@ -12,18 +12,24 @@ A job runs here by asking for the pool's label:
 ```
 GitHub `workflow_job` webhook  ->  function `webhook`  ->  start the VM
 timer, every 5 minutes         ->  function `tick`     ->  start, deallocate, rerun
-VM boot, and after each job    ->  registration token from the GitHub App, key in Key Vault
+VM boot, and after each job    ->  function `register` ->  a one-job runner configuration
 ```
 
 No inbound rule, no SSH, no password. The address is static and only for egress.
 
+The App's private key is in the vault and only the function reads it. The VM's identity
+holds no role: `register` checks its Entra token (signature, issuer, audience, expiry, object
+id) and answers a just-in-time configuration for an owner in `runners`, never a GitHub
+token.
+
 **Docker is shared, so the Unix user per owner is tidiness, not isolation.** Anyone who can
-run a workflow here is root on the machine: they can reach other owners' jobs, the VM's
-identity and therefore the App's private key, and do with it everything the App may do on
-every repository it is installed on. With the `Administration` permission below that
-includes deleting a personal repository. Metadata access is closed to the runner users and
-containers, which stops a script that merely probes for it, not one that wants it. Enrol
-only owners who trust each other that far.
+run a workflow here is root on the machine and can reach other jobs on it and the VM's
+identity. What a hostile job can then get is another runner registration for this pool, not
+the key. Such a runner can take a queued job of any owner in `runners`, secrets included,
+and the identity's token that asks for it can be copied out and used until it expires, up to
+a day. Metadata access is closed to the runner users and containers, which stops a script
+that merely probes for it, not one that wants it. Enrol only owners who trust each other
+that far.
 
 ## The GitHub App, by hand
 
@@ -64,7 +70,7 @@ runners = {
    `az keyvault secret set --vault-name rebase-ci-vault --name github-app-private-key --file app.pem`
 3. The webhook secret, to paste into the App:
    `az keyvault secret show --vault-name rebase-ci-vault --name github-webhook-secret --query value -o tsv`
-4. The controller's code:
+4. The controller's code, without which no runner registers:
    ```
    zip=$(mktemp -d)/controller.zip
    (cd controller && zip -r "$zip" . -x '*__pycache__*')
@@ -73,9 +79,9 @@ runners = {
    ```
    The restart makes it read the two secrets.
 
-Until the key is set the runners retry every 15 seconds and the machine is not
-deallocated. Changing the code is step 4 again. Changing `runners` or the runner release
-**replaces the VM**, killing whatever it runs.
+Until then the runners retry every 15 seconds and the machine is not deallocated. Changing
+the code is step 4 again. Changing `runners` or the runner release **replaces the VM**,
+killing whatever it runs.
 
 ## Looking inside
 
@@ -111,8 +117,8 @@ the same.
   drops a job queued for 24 hours, and nothing falls back to a regular VM.
 - An eviction is only recovered if a tick runs before GitHub fails the lost job.
 - A missed webhook delays a job by up to five minutes.
-- While GitHub refuses the App (key missing, App suspended, rate limit) the machine is
-  never deallocated.
+- While GitHub refuses the App (key missing, App suspended, rate limit) no runner registers
+  and the machine is never deallocated.
 - One page of 100 runs per repository and status, and 100 jobs per run.
 - The disk is one for all jobs: Docker leftovers older than three days are pruned daily.
 - The runner updates itself; `runner_version` only says what a new machine starts from.
