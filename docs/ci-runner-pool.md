@@ -1,8 +1,9 @@
 # The shared self-hosted Actions runner pool
 
-**Live since 2026-09-24.** `62.83.33.29`, a VPS on a rebase-owned hosting account. It is
-the CI/CD server, the second of rebase's two servers (`docs/architecture.md` § Where it
-runs), separate from the Hetzner origin that serves the products. Runner group
+**Live since 2026-09-24.** `62.83.33.29`, a VPS on a founder's own hosting account, not a
+rebase one (see § Who does what). It is the CI/CD server, the second of rebase's two
+servers (`docs/architecture.md` § Where it runs), separate from the Hetzner origin that
+serves the products. Runner group
 `private-clients` (`allows_public_repositories: false`, `visibility: selected`), holding
 `letsrebase/point` today; the Default group, the one `letsrebase/rebase` would fall
 back to if a workflow there ever asked for `self-hosted`, has zero runners
@@ -16,7 +17,7 @@ were deleted after.
 A private, rebase-managed client repository bills hosted-runner minutes on the org's
 GitHub plan; `letsrebase/point` already hit a payment failure that blocked every job
 instantly (2026-09-24). This is the shared pool that replaces hosted runners for
-every private client repository, on its own rebase-owned VPS, never on a machine that
+every private client repository, on a VPS of its own, never on a machine that
 also runs agent sessions or holds credentials for other repositories: a runner
 executes whatever a workflow file in the target repository says, and a shared box is
 the wrong place to put that next to everything else here.
@@ -31,9 +32,11 @@ down and then ignoring.
 
 ## Who does what
 
-Lorenzo provisioned the VPS himself, on a rebase-owned hosting account rather than
-his personal one (his call, 2026-09-24). Everything from first SSH onward is
-REB-422.
+Lorenzo provisioned the VPS himself on 2026-09-24. It was meant to sit on a rebase-owned
+hosting account, but the account it is on is his own: the provider bills him, not the
+company (checked 2026-12-18). Leaving that provider is planned in REB-1226, which moves
+Point's CI to a machine on the company's own account and cancels this VPS. Everything from
+first SSH onward is REB-422.
 
 ## Sizing: what was ordered versus what this needs
 
