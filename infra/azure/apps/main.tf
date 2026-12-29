@@ -95,6 +95,9 @@ locals {
   }
 
   # What every nightly dump shares. Each product has its own bucket and key pair (r2.tf).
+  # The backup image is PostgreSQL's own with our scripts: unless told, it starts a server.
+  backup_command = "/bin/bash /scripts/backup-loop.sh"
+
   backup = {
     BACKUP_S3_ENDPOINT = "https://${var.backup.r2_account_id}.r2.cloudflarestorage.com"
     BACKUP_CERT_B64    = var.backup.cert_b64

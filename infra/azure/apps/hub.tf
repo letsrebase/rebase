@@ -143,8 +143,9 @@ module "hub_site" {
     },
     each.key != "production" ? {} : {
       backup = {
-        image = each.value["backup"]
-        port  = 8003
+        image   = each.value["backup"]
+        command = local.backup_command
+        port    = 8003
         env = toset(concat(keys(local.backup), local.backup_secrets, [
           "BACKUP_AT", "BACKUP_BUCKET", "BACKUP_HEAD_SQL", "BACKUP_NAME", "PGDATABASE", "PGHOST", "PGPASSWORD", "PGUSER",
         ]))

@@ -76,7 +76,9 @@ and kept in the shared drive.
 
    Encryption keys and session secrets keep their value, or connected mailboxes break and
    everybody is signed out. A name under `secrets` with no secret behind it reaches the
-   container as the literal text `@Microsoft.KeyVault(...)`.
+   container as the literal text `@Microsoft.KeyVault(...)`. **Anybody can guess that text**,
+   so a webhook secret or a signing key left unseeded is an open door: every name first, then
+   the images.
 7. **The GitHub Environments.** The output `github_variables` of `apps/`; none is a secret.
    The deploy signs in with GitHub's own token, and any branch may name an environment in a
    workflow, so each environment is first restricted to what releases it (Settings,
