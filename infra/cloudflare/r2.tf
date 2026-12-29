@@ -1,10 +1,13 @@
-# Cloudflare R2 in the account letsrebase.com lived in before 2026-12-23, until REB-922
-# moves the buckets to the company account (see providers.tf): the private buckets the backup services
+# Cloudflare R2 in the company account, beside the letsrebase.com zone since 2026-12-23
+# (REB-922; the buckets were in the account the zone lived in before, and their objects
+# were copied over): the private buckets the backup services
 # write to, one per project so a project's key pair reaches only its own backups. The
-# buckets are Vaultwarden's (REB-648) and the hub's (REB-716); the hub's holds the nightly
-# dumps of Documenso's database (REB-715), of the hub's own (REB-717) and of PigroCRM's whole
-# server (INFRA-A-07), each under its own prefix. Not a record of the zone, so it needs an account-level token (see
-# providers.tf and README.md) on top of the DNS one.
+# buckets are Vaultwarden's (REB-648), the hub's (REB-716) and PigroCRM's; the hub's holds
+# the nightly dumps of Documenso's database (REB-715) and of the hub's own (REB-717), each
+# under its own prefix, and PigroCRM's holds the dumps of its whole server (INFRA-A-07)
+# under `pigrocrm/`. Those were in the hub's bucket until 2026-12-29 (REB-922), which let
+# either project's key read the other's backups. Not a record of the zone, so it needs an
+# account-level token (see providers.tf and README.md) on top of the DNS one.
 #
 # A bucket is private by construction: it has no public domain and no `r2.dev` access,
 # and what lands in it is already an encrypted envelope (projects/vaultwarden/scripts/
@@ -12,19 +15,27 @@
 # any server. The S3 access key pair a backup service uploads with is made in the
 # Cloudflare dashboard (R2, Manage API tokens, Create Account API token), scoped to that
 # one bucket with Object Read and Write (delete is what the bucket locks below take away); it is a secret, so it is an Environment secret of
-# `vaultwarden-production` or `hub-production` and not an output of this file.
+# `vaultwarden-production`, `hub-production` or `pigrocrm-production` and not an output of
+# this file.
 
 resource "cloudflare_r2_bucket" "rebase_vaultwarden_backup" {
-  provider   = cloudflare.previous
-  account_id = var.previous_account_id
+  provider   = cloudflare.rebase
+  account_id = var.rebase_account_id
   name       = "rebase-vaultwarden-backup"
   location   = "weur"
 }
 
 resource "cloudflare_r2_bucket" "rebase_hub_backup" {
-  provider   = cloudflare.previous
-  account_id = var.previous_account_id
+  provider   = cloudflare.rebase
+  account_id = var.rebase_account_id
   name       = "rebase-hub-backup"
+  location   = "weur"
+}
+
+resource "cloudflare_r2_bucket" "rebase_pigrocrm_backup" {
+  provider   = cloudflare.rebase
+  account_id = var.rebase_account_id
+  name       = "rebase-pigrocrm-backup"
   location   = "weur"
 }
 
@@ -34,8 +45,8 @@ resource "cloudflare_r2_bucket" "rebase_hub_backup" {
 # per prefix: an object under a prefix no rule names is never deleted, so a new prefix
 # needs its own rule here.
 resource "cloudflare_r2_bucket_lifecycle" "rebase_vaultwarden_backup" {
-  provider    = cloudflare.previous
-  account_id  = var.previous_account_id
+  provider    = cloudflare.rebase
+  account_id  = var.rebase_account_id
   bucket_name = cloudflare_r2_bucket.rebase_vaultwarden_backup.name
   rules = [
     {
@@ -55,8 +66,8 @@ resource "cloudflare_r2_bucket_lifecycle" "rebase_vaultwarden_backup" {
 }
 
 resource "cloudflare_r2_bucket_lifecycle" "rebase_hub_backup" {
-  provider    = cloudflare.previous
-  account_id  = var.previous_account_id
+  provider    = cloudflare.rebase
+  account_id  = var.rebase_account_id
   bucket_name = cloudflare_r2_bucket.rebase_hub_backup.name
   rules = [
     {
@@ -85,6 +96,30 @@ resource "cloudflare_r2_bucket_lifecycle" "rebase_hub_backup" {
         }
       }
     },
+    # PigroCRM's dumps written here before 2026-12-29 stay until they expire: the lock
+    # below forbids deleting them sooner. Drop this rule and the matching lock rule once
+    # `pigrocrm/` is empty in this bucket.
+    {
+      id      = "expire-pigrocrm-after-90-days"
+      enabled = true
+      conditions = {
+        prefix = "pigrocrm/"
+      }
+      delete_objects_transition = {
+        condition = {
+          max_age = 7776000
+          type    = "Age"
+        }
+      }
+    },
+  ]
+}
+
+resource "cloudflare_r2_bucket_lifecycle" "rebase_pigrocrm_backup" {
+  provider    = cloudflare.rebase
+  account_id  = var.rebase_account_id
+  bucket_name = cloudflare_r2_bucket.rebase_pigrocrm_backup.name
+  rules = [
     {
       id      = "expire-pigrocrm-after-90-days"
       enabled = true
@@ -108,8 +143,8 @@ resource "cloudflare_r2_bucket_lifecycle" "rebase_hub_backup" {
 # or overwrite the off-host copies. The lifecycle rules above still expire an object at ninety
 # days, after the lock. A lock rule is per prefix, like the lifecycle's.
 resource "cloudflare_r2_bucket_lock" "rebase_vaultwarden_backup" {
-  provider    = cloudflare.previous
-  account_id  = var.previous_account_id
+  provider    = cloudflare.rebase
+  account_id  = var.rebase_account_id
   bucket_name = cloudflare_r2_bucket.rebase_vaultwarden_backup.name
   rules = [
     {
@@ -125,8 +160,8 @@ resource "cloudflare_r2_bucket_lock" "rebase_vaultwarden_backup" {
 }
 
 resource "cloudflare_r2_bucket_lock" "rebase_hub_backup" {
-  provider    = cloudflare.previous
-  account_id  = var.previous_account_id
+  provider    = cloudflare.rebase
+  account_id  = var.rebase_account_id
   bucket_name = cloudflare_r2_bucket.rebase_hub_backup.name
   rules = [
     {
@@ -147,6 +182,23 @@ resource "cloudflare_r2_bucket_lock" "rebase_hub_backup" {
         max_age_seconds = 2592000
       }
     },
+    {
+      id      = "retain-pigrocrm-30-days"
+      enabled = true
+      prefix  = "pigrocrm/"
+      condition = {
+        type            = "Age"
+        max_age_seconds = 2592000
+      }
+    },
+  ]
+}
+
+resource "cloudflare_r2_bucket_lock" "rebase_pigrocrm_backup" {
+  provider    = cloudflare.rebase
+  account_id  = var.rebase_account_id
+  bucket_name = cloudflare_r2_bucket.rebase_pigrocrm_backup.name
+  rules = [
     {
       id      = "retain-pigrocrm-30-days"
       enabled = true
