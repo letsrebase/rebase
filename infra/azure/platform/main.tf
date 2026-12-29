@@ -1,0 +1,147 @@
+# rebase's own platform: what its products share, the container registry, and the budget.
+
+terraform {
+  required_version = ">= 1.11"
+
+  backend "azurerm" {
+    key = "platform.tfstate"
+  }
+
+  required_providers {
+    azurerm = {
+      source  = "hashicorp/azurerm"
+      version = "~> 5.16"
+    }
+  }
+}
+
+provider "azurerm" {
+  features {}
+  subscription_id                 = var.subscription_id
+  resource_provider_registrations = "none"
+  resource_providers_to_register = [
+    "Microsoft.ContainerRegistry",
+    "Microsoft.DBforPostgreSQL",
+    "Microsoft.Insights",
+    "Microsoft.KeyVault",
+    "Microsoft.ManagedIdentity",
+    "Microsoft.Network",
+    "Microsoft.OperationalInsights",
+    "Microsoft.Web",
+  ]
+}
+
+variable "subscription_id" {
+  description = "Subscription everything lives in. Not a secret."
+  type        = string
+}
+
+variable "name" {
+  description = "Platform name, the prefix of everything on it."
+  type        = string
+  default     = "rebase"
+}
+
+variable "registry_name" {
+  description = "Container registry name: global, letters and digits only."
+  type        = string
+}
+
+variable "founders" {
+  description = "Object ids of the people who may read the platform's secrets, name to id."
+  type        = map(string)
+}
+
+variable "alert_emails" {
+  description = "Who receives the alerts, name to address."
+  type        = map(string)
+}
+
+variable "monthly_budget" {
+  description = "Expected spend of the whole subscription in a month, in its currency. The alerts are at 50%, 80% and 100% of it, and at 100% of the forecast."
+  type        = number
+  default     = 150
+}
+
+variable "budget_start" {
+  description = "First day of the first month the budget counts, e.g. 2027-02-01T00:00:00Z."
+  type        = string
+}
+
+variable "ops_image" {
+  description = "Maintenance shell, by digest. Null on the first apply, before the registry holds it."
+  type        = string
+  default     = null
+}
+
+module "platform" {
+  source = "../modules/platform"
+
+  name        = var.name
+  tags        = { product = "platform" }
+  registry_id = azurerm_container_registry.this.id
+
+  # Production and previews on one plan. A plan loses about 1.1 GB to Azure whatever its
+  # size, so one B3 (7 GB) holds more than two B2.
+  plan_sku = "B3"
+
+  postgres_sku             = "B_Standard_B1ms"
+  postgres_max_connections = 100
+  postgres_extensions      = ["pg_trgm", "btree_gist", "vector"]
+
+  alert_emails = var.alert_emails
+  vault_admins = var.founders
+  ops_image    = var.ops_image
+}
+
+resource "azurerm_resource_group" "registry" {
+  name     = "${var.name}-registry"
+  location = "swedencentral"
+  tags     = { managed_by = "terraform", product = "platform" }
+}
+
+# One registry for public and private repositories: App Service pulls with its own identity,
+# where GitHub's registry would need a person's token for every private image.
+resource "azurerm_container_registry" "this" {
+  name                = var.registry_name
+  resource_group_name = azurerm_resource_group.registry.name
+  location            = azurerm_resource_group.registry.location
+  sku                 = "Basic"
+  admin_enabled       = false
+  tags                = { managed_by = "terraform", product = "platform" }
+}
+
+resource "azurerm_consumption_budget_subscription" "this" {
+  name            = "monthly"
+  subscription_id = "/subscriptions/${var.subscription_id}"
+  amount          = var.monthly_budget
+  time_grain      = "Monthly"
+
+  time_period {
+    start_date = var.budget_start
+  }
+
+  dynamic "notification" {
+    for_each = { half = [50, "Actual"], most = [80, "Actual"], all = [100, "Actual"], forecast = [100, "Forecasted"] }
+    content {
+      enabled        = true
+      operator       = "GreaterThanOrEqualTo"
+      threshold      = notification.value[0]
+      threshold_type = notification.value[1]
+      contact_emails = values(var.alert_emails)
+    }
+  }
+}
+
+output "platform" {
+  description = "Input of every app on this platform."
+  value       = module.platform.platform
+}
+
+output "registry" {
+  description = "Registry id and login server."
+  value = {
+    id           = azurerm_container_registry.this.id
+    login_server = azurerm_container_registry.this.login_server
+  }
+}
