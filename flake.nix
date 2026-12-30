@@ -570,6 +570,7 @@
                 machine.succeed("curl -fsS http://localhost/community | grep -Fi 'rebase'")
                 machine.succeed("curl -fsS http://localhost/privacy >/dev/null")
                 machine.succeed("curl -fsS http://localhost/terms >/dev/null")
+                machine.succeed("curl -fsS http://localhost/startup >/dev/null")
                 machine.succeed("curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' http://localhost/termini | grep -Fx '301 http://localhost/terms'")
                 machine.succeed("curl -fsS http://localhost/pitch >/dev/null")
                 machine.succeed("curl -fsS http://localhost/company >/dev/null")
@@ -1436,6 +1437,7 @@
                       "= /talks/technical-interviews" = page "talks/technical-interviews.html";
                       "= /privacy" = page "privacy.html";
                       "= /terms" = page "terms.html";
+                      "= /startup" = page "startup.html";
                       "= /termini" = {
                         return = "301 /terms";
                         extraConfig = "absolute_redirect off;";

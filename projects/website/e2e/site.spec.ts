@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 
-const PAGES = ['/', '/pigrocrm', '/privacy', '/terms', '/pitch', '/company', '/talks/technical-interviews'] as const
+const PAGES = ['/', '/pigrocrm', '/privacy', '/terms', '/startup', '/pitch', '/company', '/talks/technical-interviews'] as const
 const BUDGET_BYTES = 40 * 1024
 // The hosts these pages may ever talk to besides their own: the ChatGPT Ads measurement
 // SDK and PostHog. "May ever" is the whole subtlety -- `consent.js` injects both only
@@ -626,7 +626,7 @@ test.describe('the path map, as production serves it', () => {
     expect(response.status()).toBe(200)
     expect(response.headers()['content-type']).toBe('text/xml; charset=utf-8')
     const built = readFileSync(new URL('../dist/sitemap.xml', import.meta.url), 'utf-8')
-    for (const path of ['/', '/pigrocrm', '/privacy', '/terms']) {
+    for (const path of ['/', '/pigrocrm', '/privacy', '/terms', '/startup']) {
       expect(built).toContain(`<loc>https://letsrebase.com${path}</loc>`)
     }
     // /pitch is noindex and stays out of the sitemap, the point of REB-110.
@@ -668,7 +668,7 @@ test.describe('the path map, as production serves it', () => {
 // either page fails here instead of in a visitor's hand.
 test.describe('the policy pages on a phone', () => {
   for (const width of [360, 390]) {
-    for (const path of ['/privacy', '/terms'] as const) {
+    for (const path of ['/privacy', '/terms', '/startup'] as const) {
       test(`${path} does not scroll sideways at ${width}px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 844 })
         await page.goto(path, { waitUntil: 'networkidle' })
@@ -704,13 +704,13 @@ test.describe('Accedi finds a session already there', () => {
     }
   })
 
-  test('/privacy and /terms, signed in as a member: Accedi still finds it, with no notice to answer first', async ({
+  test('/privacy, /terms and /startup, signed in as a member: Accedi still finds it, with no notice to answer first', async ({
     page,
   }) => {
     await page.route('**/api/hub/me', (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ role: 'member' }) }),
     )
-    for (const path of ['/privacy', '/terms'] as const) {
+    for (const path of ['/privacy', '/terms', '/startup'] as const) {
       await page.goto(path, { waitUntil: 'networkidle' })
       await expect(page.locator('a[href="/hub/me"]')).toHaveText('Accedi')
     }

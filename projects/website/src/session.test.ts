@@ -162,6 +162,7 @@ describe('who loads it', () => {
     'pigrocrm.html': readFileSync(join(__dirname, 'pigrocrm.html'), 'utf-8'),
     'privacy.html': readFileSync(join(__dirname, 'privacy.html'), 'utf-8'),
     'terms.html': readFileSync(join(__dirname, 'terms.html'), 'utf-8'),
+    'startup.html': readFileSync(join(__dirname, 'startup.html'), 'utf-8'),
   }
 
   it.each(Object.keys(pages) as (keyof typeof pages)[])(
