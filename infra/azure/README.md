@@ -37,13 +37,14 @@ month.
 | Container registry | 5 | 5 |
 | Rividi's Redis (`letsrebase/point`) | 11 | 0, a container beside its API |
 | Rividi's videos, about 100 GB | 2 | 2 |
-| CI machine on Spot, about 80 hours | 8 | 8 |
-| **Total** | **90** | **77** |
+| CI machine on Spot, about 80 hours | 10 | 10 |
+| **Total** | **92** | **79** |
 
 **Memory is what decides the plan.** It leaves about 5.9 GB. Measured on 2026-12-30, these
 products take about 2 GB in production and 1 GB in their previews; Rividi with its staging
 is estimated at 2 GB. A deploy runs the old and the new version together. So a preview is
-stopped when nobody uses it, and the load test comes before production moves. If it fails,
+stopped when nobody uses it (every night, REB-1214; an `apply` starts it again until the
+next one), and the load test comes before production moves. If it fails,
 `plan_id` gives Rividi a B2 of its own, 24 EUR.
 
 **What was compared and left out**, on the same prices:
@@ -51,7 +52,7 @@ stopped when nobody uses it, and the load test comes before production moves. If
 - PostgreSQL in a container: 40 to 45 EUR on Container Apps, since a disk it can use needs a
   private network and that alone is 23. On a small machine 9, with backups, updates and
   faults on us.
-- Everything on one machine of 8 GB: 65 EUR, or 44 and 33 with a commitment of one or three
+- Everything on one machine of 8 GB with a 128 GB disk: 65 EUR, or 44 and 33 with a commitment of one or three
   years, CI excluded. Credits do not pay for a commitment, so the time to ask again is when
   they end.
 - Previews on Container Apps: the same 23 EUR of network, asleep or not.

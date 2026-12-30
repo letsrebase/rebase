@@ -133,13 +133,13 @@ terraform fmt -check && terraform validate && terraform test
 
 ## Cost
 
-About 106 running hours a month, in EUR:
+About 80 running hours a month, what `letsrebase/point` used in December 2026, in EUR:
 
 | | |
 |---|---|
-| VM, Spot, 106 h at 0.0327 | 3.47 |
+| VM, Spot, 80 h at 0.0327 | 2.62 |
 | Disk, 64 GB Standard SSD | 4.38 |
 | Static address, billed all 730 h at 0.0046 | 3.36 |
-| **Total** | **11.21** |
+| **Total** | **10.36** |
 
 Function, storage, vault and logs are cents at this volume.
