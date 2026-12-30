@@ -176,7 +176,7 @@ The English identifier is the usual English rendering; the Italian term is kept 
 | iscrizione | signup |  |
 | match | match | Already English |
 | contratto quadro | framework_agreement | `quadro` is `framework` (`framework.py` exists) |
-| contratto di collaborazione (a compenso fisso mensile) | retainer | A framework agreement whose `contract_terms` (`ContractTerms`) carry a `monthly_fee` for a number of `months`: the text reads it as `contratto.a_canone`. Its term is `starts_on`/`ends_on` with `auto_renewal`, its notice `notice_days` or `notice_months`, its payment terms `payment_days` with `payment_end_of_month`, and its `ambito` is `scope` |
+| contratto di collaborazione (a compenso fisso mensile) | retainer | A framework agreement or an engagement letter whose `contract_terms` (`ContractTerms`) carry a `monthly_fee` for a number of `months`: the text reads it as `contratto.a_canone`. Its term is `starts_on`/`ends_on` with `auto_renewal` (an agreement's only; a letter's dates are its engagement's), its notice `notice_days` or `notice_months`, its payment terms `payment_days` with `payment_end_of_month`, and its `ambito` is `scope` |
 | lettera di incarico | engagement_letter | `lettera` is `letter`, `incarico` is `engagement` |
 | incarico | engagement | The CRM's name for the hub's match with a freelancer (REB-976): table `engagements`, `EngagementService`, `/api/engagements`, MCP `create_engagement`, module `collaborators`. Not the engagements door (`rebase_engagements`, `/api/rebase/engagements`), which sets up a freelancer's own space |
 | rappresentante legale | legal_representative | The person who signs for a legal entity (REB-1018): column `legal_entities.legal_representative`, template key `emittente.rappresentante` |

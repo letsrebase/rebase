@@ -52,8 +52,8 @@ def contracts_check(settings: Settings) -> int:
             continue
         try:
             compiled = compile_text(seed_body(seed), _CHECK_SCOPE)
-            rendered = typeset(compiled, "Emittente", settings, signing=True)
-            blanks = signature_blanks(compiled, "Emittente", settings, signing=True)
+            rendered = typeset(compiled, "Emittente", settings)
+            blanks = signature_blanks(compiled, "Emittente", settings)
         except DomainError as exc:
             print(f"{seed.file}: {exc.message}", file=sys.stderr)
             failed = True

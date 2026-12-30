@@ -52,10 +52,16 @@ def _decimal(name: str, value: float | str | None) -> Decimal | None:
 
 
 def preview_letter(
-    context: McpContext, engagement_id: str, variables: dict[str, str | None] | None
+    context: McpContext,
+    engagement_id: str,
+    variables: dict[str, str | None] | None,
+    contract_terms: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     found = LetterService(context.session, context.storage).preview_letter(
-        _required_uuid("engagement_id", engagement_id), variables or {}, context.actor
+        _required_uuid("engagement_id", engagement_id),
+        variables or {},
+        context.actor,
+        ContractTerms.model_validate(contract_terms) if contract_terms is not None else None,
     )
     return found.model_dump(mode="json")
 

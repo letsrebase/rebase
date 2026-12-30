@@ -289,10 +289,11 @@ def preview_engagement_letter(
     settings: SettingsDep,
 ) -> LetterPreview:
     """The engagement's letter as it would be written now, from the space's template for its
-    regime, with no client price in it. Nothing is stored; `blank` lists the fields the page
-    prints as blank lines and `draft` says the text itself is still a draft."""
+    regime, with no client price in it and `contract_terms` for a fixed monthly retainer.
+    Nothing is stored; `blank` lists the fields the page prints as blank lines and `draft` says
+    the text itself is still a draft."""
     return LetterService(session, storage, settings).preview_letter(
-        engagement_id, data.variables, actor
+        engagement_id, data.variables, actor, data.contract_terms
     )
 
 
@@ -311,7 +312,7 @@ def preview_engagement_letter_pdf(
 ) -> Response:
     """The PDF of `.../letter/preview`."""
     preview = LetterService(session, storage, settings).preview_letter(
-        engagement_id, data.variables, actor
+        engagement_id, data.variables, actor, data.contract_terms
     )
     return Response(content=preview.pdf, media_type="application/pdf")
 
@@ -330,9 +331,10 @@ def create_engagement_letter(
     settings: SettingsDep,
 ) -> LetterRead:
     """Writes the engagement's letter as a document of the freelancer. Once per engagement, while
-    it is a draft, from a final text and the freelancer's complete tax data."""
+    it is a draft, from a final text and the freelancer's complete tax data; `contract_terms`
+    makes it a fixed monthly retainer."""
     return LetterService(session, storage, settings).create_letter(
-        engagement_id, data.variables, actor
+        engagement_id, data.variables, actor, data.contract_terms
     )
 
 

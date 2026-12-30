@@ -275,6 +275,15 @@ class LetterRequest(BaseModel):
         max_length=LETTER_VARIABLES_MAX,
         description="Free-text fields of the template, by name; a field left out prints as a blank",
     )
+    contract_terms: ContractTerms | None = Field(
+        default=None,
+        description=(
+            "Makes the letter a fixed monthly retainer: `monthly_fee` and `months` (matching the "
+            "engagement's dates), and the notice, the payment term and the scope when they differ "
+            "from the engagement's. No dates or renewal; the engagement names no client, since "
+            "rebase is the only committente and the clients go in the scope"
+        ),
+    )
 
 
 class LetterPreview(BaseModel):

@@ -162,7 +162,8 @@ class DocumentFromTemplate(BaseModel):
 
     A framework agreement or engagement letter template writes an unsigned draft of the
     freelancer (`customer_id`, or the freelancer of `engagement_id` for a letter) that is never
-    sent for signature; `contract_terms` is read by a framework agreement only."""
+    sent for signature; `contract_terms` are a framework agreement's own terms, or a letter's
+    fixed monthly retainer."""
 
     template_id: UUID
     customer_id: UUID | None = None
@@ -175,7 +176,9 @@ class DocumentFromTemplate(BaseModel):
         default=None,
         description=(
             "A framework agreement's own terms: a fixed monthly retainer, the term and whether it "
-            "renews, the notice, the payment term and the scope; framework agreements only"
+            "renews, the notice, the payment term and the scope. On an engagement letter, only a "
+            "fixed monthly retainer: `monthly_fee` and `months`, with the notice, the payment "
+            "term and the scope if they differ from the engagement's"
         ),
     )
     # The legal entity the document speaks for when it is not its owner's: a contract's register

@@ -40,6 +40,16 @@ RETAINER = T.ContractTerms(
     payment_end_of_month=True,
     scope="attività per Acme e altri clienti di rebase",
 )
+# A letter's retainer: no dates (they are the engagement's) and no renewal.
+LETTER_RETAINER = T.ContractTerms(
+    monthly_fee=Decimal("7080.00"),
+    months=12,
+    notice_months=1,
+    payment_days=60,
+    payment_end_of_month=True,
+    scope="attività per Acme e altri clienti di rebase",
+)
+YEAR_2027 = {"deal_id": None, "starts_on": dt.date(2027, 1, 1), "ends_on": dt.date(2027, 12, 31)}
 SIGNATURE_WORDS = ("firmato elettronicamente", "Documento emesso da")
 
 
@@ -102,7 +112,7 @@ def test_a_retainer_preview_for_a_flat_rate_freelancer_prints_its_terms_and_no_s
         assert printed in text, printed
     for absent in ("tariffa giornaliera", "al netto dell'IVA", "entro 60 giorni dal ricevimento"):
         assert absent not in text, absent
-    # Nobody signed or issued a preview: the issuer's block is a pair of labelled blanks.
+    # Nobody signed or issued a preview: the issuer's block is a pair of blank lines.
     for signature in SIGNATURE_WORDS:
         assert signature not in text and signature not in words
     assert {"luogo firma", "firma rebase", "firma professionista"} <= set(preview.blank)
@@ -219,6 +229,111 @@ def test_terms_are_refused_by_a_text_that_cannot_print_them(
             who.id, None, ADMIN, T.ContractTerms(notice_days=60)
         )
     assert db_session.scalars(select(Document).where(Document.customer_id == who.id)).all() == []
+
+
+# ---- a letter's retainer -------------------------------------------------------------------------
+
+
+@needs_binaries
+def test_a_retainer_letter_is_written_read_back_and_signed_with_its_terms(
+    db_session: Session, world: World
+) -> None:
+    who = world.freelancer(supplier_kind="flat_rate")
+    engagement = world.engagement(who, **YEAR_2027)
+    preview = world.letters.preview_letter(
+        engagement.id, {"attivita": "Sviluppo"}, ADMIN, LETTER_RETAINER
+    )
+    assert (preview.kind, preview.text_version) == ("engagement_letter", "1.4")
+    text = _plain(preview.markdown)
+    for printed in (
+        "affidato e pagato da rebase, che ne è il solo committente",
+        "**Ambito e Clienti:** attività per Acme e altri clienti di rebase.",
+        "7.080,00 € al mese, per 12 mesi: 84.960,00 € in tutto",
+        "60 giorni data fattura fine mese",
+        "con 1 mese di preavviso",
+        "**Regime forfettario.**",
+        "- **Inizio:** 1° gennaio 2027.",
+        "- **Fine:** 31 dicembre 2027.",
+    ):
+        assert printed in text, printed
+    for absent in ("450,00 €", "Consuntivazione", "Rendiconto e", *SIGNATURE_WORDS):
+        assert absent not in text, absent
+
+    stored = world.letters.create_letter(engagement.id, {}, ADMIN, LETTER_RETAINER)
+    document = db_session.get(Document, stored.document.id)
+    assert document is not None
+    version = _first_version(db_session, document.id)
+    assert version.variables is not None
+    assert T.stored_terms(version.variables) == LETTER_RETAINER
+    # The copy that leaves reads the retainer back from the letter it was written as.
+    copy = world.letters.render_for_signing(
+        document, ADMIN, framework_signed_on=dt.date(2026, 12, 30)
+    )
+    signing_text = _plain(copy.rendered.markdown)
+    assert "7.080,00 € al mese" in signing_text and "firmato elettronicamente" in signing_text
+    assert T.stored_terms(copy.variables) == LETTER_RETAINER
+
+
+@needs_binaries
+def test_a_retainer_letter_draft_comes_from_create_document_from_template(
+    db_session: Session, world: World
+) -> None:
+    who = world.freelancer()
+    engagement = world.engagement(who, **YEAR_2027)
+    template = world.final_template("engagement_letter", "ordinary")
+    read = _documents(world).create_from_template(
+        DocumentFromTemplate(
+            template_id=template.id,
+            engagement_id=engagement.id,
+            title="Lettera 2027 (bozza)",
+            contract_terms=LETTER_RETAINER,
+        ),
+        ADMIN,
+    )
+    version = _first_version(db_session, read.id)
+    assert T.stored_terms(version.variables) == LETTER_RETAINER
+    text = _plain(version.markdown_source or "")
+    assert "Compenso, IVA esclusa | 7.080,00 € al mese" in text
+
+
+def test_a_letter_takes_terms_only_as_a_retainer_that_fits_its_engagement(world: World) -> None:
+    who = world.freelancer()
+    fitting = world.engagement(who, **YEAR_2027)
+
+    def refused(match: str, engagement_id: object, terms: T.ContractTerms) -> None:
+        with pytest.raises(ValidationFailed, match=match):
+            world.letters.preview_letter(engagement_id, {}, ADMIN, terms)  # type: ignore[arg-type]
+
+    refused("solo per un compenso fisso mensile", fitting.id, T.ContractTerms(notice_months=1))
+    refused(
+        "date di una lettera",
+        fitting.id,
+        LETTER_RETAINER.model_copy(update={"starts_on": dt.date(2027, 1, 1)}),
+    )
+    refused(
+        "non si rinnova", fitting.id, LETTER_RETAINER.model_copy(update={"auto_renewal": False})
+    )
+    refused("coprono 12 mesi", fitting.id, LETTER_RETAINER.model_copy(update={"months": 6}))
+    # The committente of a retainer is rebase: an engagement that names a client is refused.
+    with_client = world.engagement(
+        who, starts_on=dt.date(2027, 1, 1), ends_on=dt.date(2027, 12, 31)
+    )
+    refused("affidato e pagato da rebase", with_client.id, LETTER_RETAINER)
+    # It never waits for the clients' payment.
+    on_collection = world.engagement(
+        who,
+        **YEAR_2027,
+        payment_rule="on_collection",
+        payment_days=None,
+        payment_end_of_month=False,
+        collection_days=15,
+    )
+    refused(
+        "non aspetta il pagamento",
+        on_collection.id,
+        LETTER_RETAINER.model_copy(update={"payment_days": None, "payment_end_of_month": False}),
+    )
+    world.letters.preview_letter(on_collection.id, {}, ADMIN, LETTER_RETAINER)
 
 
 # ---- drafts through create_document_from_template ----------------------------------------------
@@ -354,8 +469,9 @@ def test_a_draft_refuses_what_does_not_fit_its_template(db_session: Session, wor
     refused("engagement_id", template_id=framework.id, engagement_id=engagement.id)
     refused("customer_id", template_id=framework.id)
     refused("deal_id", template_id=framework.id, customer_id=who.id, deal_id=world.deal_id)
+    # A letter's dates are its engagement's: the agreement's term is not a letter's.
     refused(
-        "contract_terms",
+        "date di una lettera",
         template_id=letter.id,
         engagement_id=engagement.id,
         contract_terms=RETAINER,

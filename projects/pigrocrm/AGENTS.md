@@ -773,8 +773,11 @@ migration 0099), null on every other document. A letter or a framework agreement
 the one-live-agreement index, of `SigningService.read` and of the organization merge. A framework agreement's own fee, term,
 notice, payment terms and scope (`ContractTerms`, `core/collaborators/terms.py`) are stored in its version's variables under
 `contract_terms`, and the text picks its retainer clauses on the flag `contratto.a_canone`, never on a printed value (the
-engine's blank sentinel is truthy). Only the copy that leaves for signature prints «firmato elettronicamente» and «Documento
-emesso da ... il ...»; every other copy prints the unsigned block. `PIGROCRM_DOCUMENSO_URL` and `PIGROCRM_DOCUMENSO_API_TOKEN` together switch
+engine's blank sentinel is truthy). An engagement letter takes the same terms only as a fixed monthly retainer
+(`LetterService._letter_terms`: fee and months matching the engagement's dates, no client, the clients in the scope), and
+its retainer branch derogates from articles 5.4, 6, 7.4 and 10.2 of the agreement; the engagement's `fee_unit` stays day,
+hour or flat. Only the copy that leaves for signature prints «firmato elettronicamente» and «Documento emesso da ... il
+...»; every other copy prints the unsigned block, and no copy prints a field's name on a blank line. `PIGROCRM_DOCUMENSO_URL` and `PIGROCRM_DOCUMENSO_API_TOKEN` together switch
 signing on, `PIGROCRM_DOCUMENSO_WEBHOOK_SECRET` the root route `POST /api/documenso/webhook`; empty (the compose default) the
 app boots as before, a send answers 503 `signing_unavailable`, and a letter is downloaded, signed by hand and its PDF uploaded
 (`upload_signed_copy`, a person's act). A new envelope's `externalId` is `<tenant id>:<document id>` (`root:` for the root

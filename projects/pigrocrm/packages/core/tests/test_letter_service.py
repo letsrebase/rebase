@@ -160,7 +160,7 @@ def test_an_engagements_letter_renders_with_its_facts_and_no_client_price(world:
     assert (preview.kind, preview.letter_type, preview.text_version) == (
         "engagement_letter",
         "ordinary",
-        "1.3",
+        "1.4",
     )
     assert preview.draft is False and preview.number == engagement.letter_number
     assert preview.pdf.startswith(b"%PDF-")
@@ -255,7 +255,7 @@ def test_a_stored_letter_is_a_document_of_the_freelancer_written_once(
     )
     assert (document.letter_type, document.text_version, document.current_version) == (
         "ordinary",
-        "1.3",
+        "1.4",
         1,
     )
     assert stored.number == engagement.letter_number and engagement.letter_number in document.title

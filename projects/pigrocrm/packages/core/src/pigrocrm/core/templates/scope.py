@@ -7,6 +7,7 @@ the English fields and renames the *keys* it hands to the renderer through `ital
 A field that is not listed keeps its name (`email`, `logo_key`).
 """
 
+from collections.abc import Mapping
 from typing import Any
 
 # The fields a party (a customer or a legal entity) has in common.
@@ -59,6 +60,13 @@ TAX_KEYS: dict[str, str] = {
 def italian_keys(data: dict[str, Any], keys: dict[str, str]) -> dict[str, Any]:
     """`data` with the top-level keys renamed through `keys`."""
     return {keys.get(name, name): value for name, value in data.items()}
+
+
+def english_keys(data: Mapping[str, Any], keys: dict[str, str]) -> dict[str, Any]:
+    """`italian_keys` undone: a scope already renamed through `keys` with its English field
+    names back, for code that reads a party the way the schemas name it."""
+    english = {italian: name for name, italian in keys.items()}
+    return {english.get(name, name): value for name, value in data.items()}
 
 
 def seat(

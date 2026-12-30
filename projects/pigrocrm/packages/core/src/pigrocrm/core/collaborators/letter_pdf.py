@@ -1,17 +1,25 @@
 """A letter's text, compiled and typeset: the engine's Markdown, pandoc, the markers, Typst.
 
-The texts print a field the data leave empty as a blank line labelled with its name, so the same
-file is both the template and the printable form (the hub's rule, moved unchanged). The engine
-fails on a path it cannot resolve, so `fill_blanks` first gives every field the text reads that
-the scope leaves empty a sentinel made of letters and digits, which pandoc passes through
-untouched; after pandoc each sentinel becomes `#field("label");`. A proposal still to be decided,
-`[[text]]`, becomes a highlighted `#proposal[...]` and is refused once the text is final.
+The texts print a field the data leave empty as a clean blank line, so the same file is both the
+template and the printable form (the hub's rule). The line carries no label: the field's name is
+laid out to size it and never drawn, and the names of the fields left blank are `RenderedLetter.
+blank`, which the app shows beside the document. The engine fails on a path it cannot resolve, so
+`compile_text` first gives every field the text reads that the scope leaves empty a sentinel made
+of letters and digits, which pandoc passes through untouched; after pandoc each sentinel becomes
+`#field("label");`. A proposal still to be decided, `[[text]]`, becomes a highlighted
+`#proposal[...]` and is refused once the text is final.
 
 `signature_blanks` compiles the same source and asks `typst query` for every `<signature-blank>`
 the template left behind: the page and the box, in points from the page's top-left corner, of each
 blank the signing site fills (the freelancer's signature and the date of signing). It moved here
 with the renderer (collaborators design § 1, «Signature blanks»); sending for signature is a later
 card.
+
+The page is the invoice's: the letter includes `header-invoice.typ.template`, filled through
+`invoices.pdf.build_invoice_header` from the issuing legal entity, so a contract opens on the same
+emitter block, in the same Inter, with the same footer as the proforma of the same legal entity.
+The query is handed the same fonts and the same header as the compile, or the boxes it reports
+would not be where the PDF draws them.
 """
 
 import json
@@ -30,10 +38,11 @@ from pigrocrm.core.collaborators.letters import (
 )
 from pigrocrm.core.config import Settings
 from pigrocrm.core.errors import ValidationFailed
+from pigrocrm.core.invoices.pdf import build_invoice_header, emitter_lines
 from pigrocrm.core.render.diagnostics import translate_typst_failure
 from pigrocrm.core.render.pdf import (
     ASSETS_DIR,
-    MAIN_FONT,
+    FONTS_DIR,
     MAX_DIAGNOSTIC_BYTES,
     MAX_INTERMEDIATE_BYTES,
     MAX_PDF_BYTES,
@@ -49,6 +58,7 @@ from pigrocrm.core.templates.ast import EachNode, IfNode, Node, VariableNode
 from pigrocrm.core.templates.escaping import escape_for
 from pigrocrm.core.templates.parser import parse_template
 from pigrocrm.core.templates.renderer import render_template
+from pigrocrm.core.templates.scope import LEGAL_ENTITY_KEYS, english_keys
 
 ENTITY = "letter"
 LETTER_TEMPLATE = ASSETS_DIR / "letter.typ.template"
@@ -144,7 +154,7 @@ def _yaml_safe(value: Any) -> Any:
 
 def compile_text(body: str, scope: Mapping[str, Any]) -> Compiled:
     """The text's Markdown with `scope` filled in. A field the scope leaves empty (or does not
-    have) prints as a sentinel, which `typeset` turns into a labelled blank line.
+    have) prints as a sentinel, which `typeset` turns into a blank line.
 
     The front matter is YAML, where the engine's Markdown escaping would be an error (a backslash
     in a double-quoted string), so its fields are escaped for YAML and the rest of the text for
@@ -184,8 +194,26 @@ def _count_proposals(typst: str) -> tuple[int, int]:
     return typst.count(_PROPOSAL_OPEN), typst.count(_PROPOSAL_CLOSE)
 
 
+def letter_header(issuer: str, emitter: Mapping[str, Any] | None = None) -> str:
+    """The invoice's page and emitter block for a letter: `issuer` is the name it prints and
+    `emitter` the issuing legal entity as the letter's scope holds it (`emittente`, the names
+    `LegalEntityService.as_template_values` gives it), from which the lines under the name are
+    written exactly as an invoice writes them. Without `emitter` the block is the name alone.
+
+    The regime is the legal entity's own `tax_regime`, since a letter has no fiscal snapshot;
+    the logo is not drawn, since a letter's compile carries no media."""
+    party = english_keys(emitter or {}, LEGAL_ENTITY_KEYS)
+    lines = emitter_lines(party, regime=str(party.get("tax_regime") or ""))
+    return build_invoice_header({"emittente": {**lines, "ragione_sociale": issuer}})
+
+
 def _typst_source(
-    compiled: Compiled, issuer: str, workdir: Path, settings: Settings, *, signing: bool
+    compiled: Compiled,
+    issuer: str,
+    workdir: Path,
+    settings: Settings,
+    *,
+    emitter: Mapping[str, Any] | None,
 ) -> tuple[Path, list[str]]:
     """pandoc's Typst with every blank filled and every proposal marked: the path, and the
     fields left blank."""
@@ -193,6 +221,8 @@ def _typst_source(
     draft = front["status"] == "draft"
     source = workdir / "source.md"
     source.write_text(compiled.markdown, encoding="utf-8")
+    header = workdir / "header.typ"
+    header.write_text(letter_header(issuer, emitter), encoding="utf-8")
     intermediate = workdir / "letter.typ"
     with RENDER_SLOTS:
         pandoc = run_tool(
@@ -204,17 +234,14 @@ def _typst_source(
                 "--standalone",
                 "--template",
                 str(LETTER_TEMPLATE),
+                # The invoice's palette, emitter block, margins and footer, filled for the issuer.
+                "--include-in-header",
+                str(header),
                 # The articles are `##`, under a title that comes from the front matter.
                 "--shift-heading-level-by=-1",
                 "--wrap=preserve",
                 "-V",
                 f"draft={'true' if draft else 'false'}",
-                "-V",
-                f"forsigning={'true' if signing else 'false'}",
-                "-V",
-                f"issuer={escape_for('typst', issuer)}",
-                "-V",
-                f"mainfont={MAIN_FONT}",
                 "-o",
                 str(intermediate),
                 str(source),
@@ -272,14 +299,15 @@ def typeset(
     issuer: str,
     settings: Settings,
     *,
-    signing: bool = False,
     temp_root: Path | None = None,
+    emitter: Mapping[str, Any] | None = None,
 ) -> RenderedLetter:
-    """The PDF of a compiled letter. `signing` asks for the copy that goes out for signature:
-    the labels under the blanks the signing site fills are laid out and not drawn."""
+    """The PDF of a compiled letter. `emitter` is the issuing legal entity for the block at the
+    top of the first page (`letter_header`). The copy that leaves for signature is typeset the same
+    way: no blank draws its label, so the signature and the date never sit on one."""
     workdir = Path(tempfile.mkdtemp(prefix="pigrocrm-letter-", dir=temp_root))
     try:
-        intermediate, blank = _typst_source(compiled, issuer, workdir, settings, signing=signing)
+        intermediate, blank = _typst_source(compiled, issuer, workdir, settings, emitter=emitter)
         output = workdir / "letter.pdf"
         with RENDER_SLOTS:
             result = run_tool(
@@ -290,6 +318,8 @@ def typeset(
                     str(workdir),
                     "--creation-timestamp",
                     PDF_CREATION_TIMESTAMP,
+                    "--font-path",
+                    str(FONTS_DIR),
                     str(intermediate),
                     str(output),
                 ],
@@ -323,14 +353,15 @@ def signature_blanks(
     issuer: str,
     settings: Settings,
     *,
-    signing: bool = True,
     temp_root: Path | None = None,
+    emitter: Mapping[str, Any] | None = None,
 ) -> list[SignatureBlank]:
     """Where the blanks the signing site fills sit on the page: the same source as `typeset`,
-    queried instead of compiled."""
+    queried instead of compiled. `emitter` must be the one `typeset` was given: the block at
+    the top of the first page moves everything under it."""
     workdir = Path(tempfile.mkdtemp(prefix="pigrocrm-letter-", dir=temp_root))
     try:
-        intermediate, _blank = _typst_source(compiled, issuer, workdir, settings, signing=signing)
+        intermediate, _blank = _typst_source(compiled, issuer, workdir, settings, emitter=emitter)
         try:
             queried = subprocess.run(
                 [
@@ -338,6 +369,8 @@ def signature_blanks(
                     "query",
                     "--root",
                     str(workdir),
+                    "--font-path",
+                    str(FONTS_DIR),
                     "--field",
                     "value",
                     "--format",
@@ -394,6 +427,7 @@ __all__ = [
     "RenderedLetter",
     "SignatureBlank",
     "compile_text",
+    "letter_header",
     "signature_blanks",
     "typeset",
 ]

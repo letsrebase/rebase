@@ -4,8 +4,8 @@ collaborators design § 2; the hub's `signing.py`, `signing_admin.py`, REB-387).
 `send_engagement` is «send for signature». At most one document leaves at a time: the framework
 agreement when the freelancer has none active (the letter waits for it, `pending`), else the
 letter. A document is typeset again as it leaves (`LetterService.render_for_signing`): the parties
-as they are today, the day it leaves in the issuer's blank, the labels under the signing blanks
-left undrawn. Documenso gets the PDF with the freelancer as its one signer, and PigroCRM mails the
+as they are today, the day it leaves in the issuer's blank, every blank a clean line with no
+label on it. Documenso gets the PDF with the freelancer as its one signer, and PigroCRM mails the
 link itself, one mail per document. **Only the freelancer signs**: the issuer's blank prints who
 issued the document and when, and nothing asks the issuer for a signature. A text that is still a
 draft never leaves, whatever the environment. If Documenso refuses or does not answer, the

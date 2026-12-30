@@ -155,7 +155,8 @@ def register(mcp: MCPServer, context: McpContext, guard: Callable[..., Any]) -> 
         A framework agreement or engagement letter template writes an unsigned draft, never
         sent for signature: the agreement takes the freelancer's `customer_id`, the letter its
         `engagement_id`. An agreement's `contract_terms`: `monthly_fee` and `months` for a fixed
-        retainer, `auto_renewal` false for a fixed term, notice in days or months (pro rata).
+        retainer, `auto_renewal` false for a fixed term, notice in days or months (pro rata). A
+        letter's: a retainer only.
         """
         return documents.create_from_template(
             context,

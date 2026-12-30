@@ -42,6 +42,7 @@ def test_without_terms_the_scope_says_what_the_text_always_said() -> None:
     assert scope["preavviso"] == "30 giorni"
     assert scope["termine_pagamento"] == "30 giorni data fattura fine mese"
     assert scope["termine_concordato"] is False and scope["con_ambito"] is False
+    assert scope["con_preavviso"] is False
     assert T.contract_scope(None, receipt=True)["termine_pagamento"] == (
         "30 giorni data ricevuta fine mese"
     )
@@ -56,7 +57,7 @@ def test_a_retainer_prints_its_fee_term_notice_payment_and_scope() -> None:
     assert scope["durata"] == "dal 01/01/2027 al 31/12/2027"
     assert (scope["data_inizio"], scope["data_fine"]) == ("01/01/2027", "31/12/2027")
     assert scope["rinnovo_automatico"] is False
-    assert scope["preavviso"] == "1 mese"
+    assert scope["preavviso"] == "1 mese" and scope["con_preavviso"] is True
     assert scope["termine_pagamento"] == "60 giorni data fattura fine mese"
     assert scope["termine_concordato"] is True
     # The text closes the sentence itself: the scope's own last period is dropped.

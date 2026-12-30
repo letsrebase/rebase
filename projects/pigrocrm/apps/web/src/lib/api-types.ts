@@ -1300,7 +1300,8 @@ export interface paths {
          *     queue is complexity that does not pay for itself today (spec 6). A framework agreement
          *     or engagement letter template writes an unsigned draft of the freelancer, never sent for
          *     signature: `customer_id` names the freelancer, `engagement_id` the engagement of a
-         *     letter, and `contract_terms` a framework agreement's own terms.
+         *     letter, and `contract_terms` a framework agreement's own terms or a letter's fixed monthly
+         *     retainer.
          */
         post: operations["create_from_template_api_documents_from_template_post"];
         delete?: never;
@@ -5894,8 +5895,9 @@ export interface paths {
         /**
          * Preview Engagement Letter
          * @description The engagement's letter as it would be written now, from the space's template for its
-         *     regime, with no client price in it. Nothing is stored; `blank` lists the fields the page
-         *     prints as blank lines and `draft` says the text itself is still a draft.
+         *     regime, with no client price in it and `contract_terms` for a fixed monthly retainer.
+         *     Nothing is stored; `blank` lists the fields the page prints as blank lines and `draft` says
+         *     the text itself is still a draft.
          */
         post: operations["preview_engagement_letter_api_engagements__engagement_id__letter_preview_post"];
         delete?: never;
@@ -5936,7 +5938,8 @@ export interface paths {
         /**
          * Create Engagement Letter
          * @description Writes the engagement's letter as a document of the freelancer. Once per engagement, while
-         *     it is a draft, from a final text and the freelancer's complete tax data.
+         *     it is a draft, from a final text and the freelancer's complete tax data; `contract_terms`
+         *     makes it a fixed monthly retainer.
          */
         post: operations["create_engagement_letter_api_engagements__engagement_id__letter_post"];
         delete?: never;
@@ -11382,7 +11385,8 @@ export interface components {
          *
          *     A framework agreement or engagement letter template writes an unsigned draft of the
          *     freelancer (`customer_id`, or the freelancer of `engagement_id` for a letter) that is never
-         *     sent for signature; `contract_terms` is read by a framework agreement only.
+         *     sent for signature; `contract_terms` are a framework agreement's own terms, or a letter's
+         *     fixed monthly retainer.
          */
         DocumentFromTemplate: {
             /**
@@ -11399,7 +11403,7 @@ export interface components {
              * @description The engagement an engagement letter draft is written for; letters only
              */
             engagement_id?: string | null;
-            /** @description A framework agreement's own terms: a fixed monthly retainer, the term and whether it renews, the notice, the payment term and the scope; framework agreements only */
+            /** @description A framework agreement's own terms: a fixed monthly retainer, the term and whether it renews, the notice, the payment term and the scope. On an engagement letter, only a fixed monthly retainer: `monthly_fee` and `months`, with the notice, the payment term and the scope if they differ from the engagement's */
             contract_terms?: components["schemas"]["ContractTerms"] | null;
             /** Legal Entity Id */
             legal_entity_id?: string | null;
@@ -16376,6 +16380,8 @@ export interface components {
             variables?: {
                 [key: string]: string | null;
             };
+            /** @description Makes the letter a fixed monthly retainer: `monthly_fee` and `months` (matching the engagement's dates), and the notice, the payment term and the scope when they differ from the engagement's. No dates or renewal; the engagement names no client, since rebase is the only committente and the clients go in the scope */
+            contract_terms?: components["schemas"]["ContractTerms"] | null;
         };
         /** LinkRequest */
         LinkRequest: {

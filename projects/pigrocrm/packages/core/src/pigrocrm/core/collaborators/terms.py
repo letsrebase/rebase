@@ -10,6 +10,10 @@ of the scope that `contract_scope` builds and prints the clauses that fit: a ret
 daily rate, the monthly «Rendiconto» and the approvals invoicing waited for, and the duty to accept
 or offer nothing; a fixed term without renewal replaces the twelve months renewed by themselves.
 
+An engagement letter reads the same root for one case, a fixed monthly retainer: the fee and its
+months, and the notice, the payment term and the scope when they differ from the engagement's
+(`LetterService._letter_terms` says what else it refuses).
+
 The terms are stored with the document version they were printed in (`TERMS_KEY` in its
 `variables`), never on a table of their own: the document is the record of what was agreed, and
 the copy that leaves for signature and a regenerated version read them back from there.
@@ -261,10 +265,12 @@ def payment_words(terms: ContractTerms | None, *, receipt: bool) -> str:
 
 
 def contract_scope(terms: ContractTerms | None, *, receipt: bool = False) -> dict[str, Any]:
-    """The `contratto` root of a framework agreement's scope. A clause is chosen by a flag the
-    text tests (`a_canone`, `rinnovo_automatico`, `termine_concordato`, `con_ambito`) and never by
-    the value it prints: the renderer gives a printed field left empty a placeholder, which an
-    `{{#if}}` on the same path would read as true."""
+    """The `contratto` root of a framework agreement's or an engagement letter's scope. A clause
+    is chosen by a flag the text tests (`a_canone`, `rinnovo_automatico`, `con_preavviso`,
+    `termine_concordato`, `con_ambito`) and never by the value it prints: the renderer gives a
+    printed field left empty a placeholder, which an `{{#if}}` on the same path would read as
+    true. `con_preavviso` is a letter's: an agreement prints its notice, default or not, and a
+    letter prints its own only when the terms set one."""
     checked = check_terms(terms) if terms is not None else None
     fee = checked.monthly_fee if checked is not None else None
     months = checked.months if checked is not None else None
@@ -281,6 +287,8 @@ def contract_scope(terms: ContractTerms | None, *, receipt: bool = False) -> dic
         "data_fine": term_date(checked.ends_on) if checked and checked.ends_on else None,
         "rinnovo_automatico": checked.auto_renewal if checked is not None else True,
         "preavviso": notice_words(checked),
+        "con_preavviso": checked is not None
+        and (checked.notice_days is not None or checked.notice_months is not None),
         "termine_pagamento": payment_words(checked, receipt=receipt),
         "termine_concordato": checked is not None and checked.payment_days is not None,
         "ambito": scope_text,

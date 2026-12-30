@@ -18,12 +18,20 @@ the lifecycle of a signed letter are the next card.
 A framework agreement may set **its own terms** (`terms.py`: a fixed monthly retainer, its term and
 whether it renews, the notice, the payment term, the scope), which the text reads under `contratto`
 and which are stored with the version they were printed in; a text that does not read a term it is
-given is refused rather than silently printing its default. `professionista.forfettario` tells a
-text the freelancer is on the flat-rate regime, so it prints neither VAT nor withholding.
+given is refused rather than silently printing its default. An **engagement letter** takes the same
+terms for one case only, a **fixed monthly retainer** (`_letter_terms`): the monthly fee and its
+months, with the notice, the payment term and the scope if they differ from the engagement's. Its
+dates are the engagement's, so the months must match them, and its only committente is rebase, so
+the engagement names no client (the clients are the scope). The engagement's own fee unit is still
+a day, an hour or a lump sum: what the CRM bills and forecasts does not know the retainer yet.
+`professionista.forfettario` tells a text the freelancer is on the flat-rate regime, so it prints
+neither VAT nor withholding.
 
 Only the copy that leaves for signature (`render_for_signing`) fills the issuer's signature block
 («firmato elettronicamente», «Documento emesso da ... il ...»): a preview, a stored letter and a
-**draft** print the block as labelled blanks, since nobody has signed or issued them. A draft
+**draft** print the block as clean blank lines, since nobody has signed or issued them; no copy
+prints a field's name on a blank. The issuer's representative is the legal entity's
+`legal_representative` (`emittente.rappresentante`), and a blank line when it holds none. A draft
 (`create_draft`, behind `create_document_from_template` on a letter template) is a letter written
 to be read: it may come from a text still in draft and leave blanks, it is never sent for
 signature, and it stands in no live letter's way (`signature_state = 'draft'`).
@@ -61,6 +69,7 @@ from pigrocrm.core.collaborators.schemas import (
     LetterRead,
 )
 from pigrocrm.core.collaborators.terms import (
+    PAYMENT_DAYS_MAX,
     SCOPE_ROOT,
     TERMS_KEY,
     ContractTerms,
@@ -135,15 +144,21 @@ class LetterService:
     # ---- previews ---------------------------------------------------------------------------
 
     def preview_letter(
-        self, engagement_id: UUID, variables: Mapping[str, str | None], actor: Actor
+        self,
+        engagement_id: UUID,
+        variables: Mapping[str, str | None],
+        actor: Actor,
+        terms: ContractTerms | None = None,
     ) -> LetterPreview:
         """The engagement's letter as it would be written now, from the space's active template
-        of its regime. Not stored; blank where the engagement or the freelancer lack a fact."""
+        of its regime, with the retainer `terms` it would carry. Not stored; blank where the
+        engagement or the freelancer lack a fact."""
         actor.require_admin("preview_engagement")
         engagement, freelancer = self._engagement(engagement_id)
         template = self._template(letters.ENGAGEMENT_LETTER, engagement.letter_type)
+        terms = self._checked_terms(template, engagement, terms)
         return self._preview(
-            template, engagement.letter_type, freelancer, engagement, variables, actor
+            template, engagement.letter_type, freelancer, engagement, variables, actor, terms
         )
 
     def preview_framework_agreement(
@@ -166,10 +181,15 @@ class LetterService:
     # ---- stored letters -----------------------------------------------------------------------
 
     def create_letter(
-        self, engagement_id: UUID, variables: Mapping[str, str | None], actor: Actor
+        self,
+        engagement_id: UUID,
+        variables: Mapping[str, str | None],
+        actor: Actor,
+        terms: ContractTerms | None = None,
     ) -> LetterRead:
         """Writes the engagement's letter as a document of its freelancer: from a final text, the
-        freelancer's tax data complete, and once (a second letter for an engagement is refused)."""
+        freelancer's tax data complete, and once (a second letter for an engagement is refused).
+        `terms` makes it a fixed monthly retainer (`_letter_terms`)."""
         actor.require_admin("create_engagement_letter")
         engagement, freelancer = self._engagement(engagement_id, lock=True)
         if engagement.state != "draft":
@@ -189,6 +209,7 @@ class LetterService:
             engagement,
             variables,
             actor,
+            terms,
         )
 
     def create_framework_agreement(
@@ -221,13 +242,14 @@ class LetterService:
         """A framework agreement, a retainer contract or an engagement letter written from
         `template` as an unsigned draft of the freelancer: `create_document_from_template` on a
         letter template. The text may still be a draft (the page says so) and a missing fact
-        prints as a blank, as in a preview; the signature block prints as labelled blanks. A draft
+        prints as a blank, as in a preview; the signature block prints as blank lines. A draft
         is never sent for signature and stands in no live letter's way, so the freelancer's real
         framework agreement and the engagement's real letter are written as before.
 
         A framework agreement is the freelancer's (`customer_id`) and reads `contract_terms`; an
-        engagement letter is written for `engagement_id`, whose freelancer owns it, and the draft
-        itself never carries the engagement (a letter that does is the one that leaves)."""
+        engagement letter is written for `engagement_id`, whose freelancer owns it, reads
+        `contract_terms` only as a fixed monthly retainer (`_letter_terms`), and the draft itself
+        never carries the engagement (a letter that does is the one that leaves)."""
         actor.require_admin("create_letter_draft")
         kind = template.type
         if data.deal_id is not None or data.legal_entity_id is not None:
@@ -246,13 +268,6 @@ class LetterService:
                     "engagement_id",
                     "una lettera di incarico si scrive per un incarico",
                     expected="engagement_id",
-                )
-            if data.contract_terms is not None:
-                raise ValidationFailed(
-                    ENTITY,
-                    "contract_terms",
-                    "i termini del contratto valgono per un contratto quadro, non per una lettera",
-                    expected="un template di contratto quadro",
                 )
             engagement, freelancer = self._engagement(data.engagement_id)
             if data.customer_id is not None and data.customer_id != freelancer.id:
@@ -288,7 +303,7 @@ class LetterService:
                 f"questo documento del regime «{regime}»",
                 expected=f"un template del regime {regime}",
             )
-        terms = self._terms_for(template, data.contract_terms)
+        terms = self._checked_terms(template, engagement, data.contract_terms)
         variables = self._text_values(data.variables)
         custom_fields = self.ctx.validated_custom(data.custom_fields or {})
         freelancer_id, engagement_id = freelancer.id, (engagement.id if engagement else None)
@@ -341,13 +356,12 @@ class LetterService:
         self, document: Document, actor: Actor, *, framework_signed_on: dt.date | None
     ) -> "SigningCopy":
         """The document as it leaves for signature (`SigningService.dispatch`): written again from
-        the space's active text of its kind and regime with the parties as they are today, the day
-        it leaves in the issuer's blank (`Documento emesso da ... il ...`) and the labels under
-        the blanks the signing site fills laid out and not drawn (`signing=True`). The fields the
-        administrator wrote when the letter was stored, and a framework agreement's own terms, are
-        read back from its first version. A text still in draft never leaves, and neither does a
-        draft document. Nothing is stored and nothing commits: the caller holds the row locks and
-        keeps them until the envelope exists.
+        the space's active text of its kind and regime with the parties as they are today and the
+        day it leaves in the issuer's blank (`Documento emesso da ... il ...`). The fields the
+        administrator wrote when the letter was stored, and the terms the document was written
+        with, are read back from its first version. A text still in draft never leaves, and
+        neither does a draft document. Nothing is stored and nothing commits: the caller holds the
+        row locks and keeps them until the envelope exists.
 
         `framework_signed_on` is the day the agreement the letter stands on was signed, printed in
         the letter's subtitle; a framework agreement has none."""
@@ -386,11 +400,8 @@ class LetterService:
             for key in REFERRER_FIELDS
             if isinstance(value := (written or {}).get(key), str)
         }
-        # The terms the agreement was written with, which the text that leaves must still read.
-        terms = self._terms_for(
-            template,
-            stored_terms(written) if document.type == letters.FRAMEWORK_AGREEMENT else None,
-        )
+        # The terms the document was written with, which the text that leaves must still read.
+        terms = self._checked_terms(template, engagement, stored_terms(written))
         scope, legal_entity_id = self._scope(
             freelancer,
             engagement,
@@ -403,11 +414,12 @@ class LetterService:
             signing=True,
         )
         compiled = compile_text(template.body_markdown, scope)
-        issuer = scope["emittente"].get("ragione_sociale") or ""
+        emitter = scope["emittente"]
+        issuer = emitter.get("ragione_sociale") or ""
         return SigningCopy(
             template=template,
-            rendered=typeset(compiled, issuer, self.ctx.settings, signing=True),
-            blanks=signature_blanks(compiled, issuer, self.ctx.settings, signing=True),
+            rendered=typeset(compiled, issuer, self.ctx.settings, emitter=emitter),
+            blanks=signature_blanks(compiled, issuer, self.ctx.settings, emitter=emitter),
             variables=self._stored_variables(scope, terms),
             legal_entity_id=UUID(legal_entity_id),
         )
@@ -555,11 +567,87 @@ class LetterService:
                 )
         return dict(variables)
 
+    @classmethod
+    def _checked_terms(
+        cls, template: Template, engagement: Engagement | None, terms: ContractTerms | None
+    ) -> ContractTerms | None:
+        """`terms` as `template` can print them: an engagement letter's checked against its
+        engagement first (`_letter_terms`), then every kind's against what the text reads."""
+        if terms is not None and template.type == letters.ENGAGEMENT_LETTER:
+            terms = cls._letter_terms(engagement, terms)
+        return cls._terms_for(template, terms)
+
+    @staticmethod
+    def _letter_terms(engagement: Engagement | None, terms: ContractTerms) -> ContractTerms:
+        """The terms an engagement letter accepts: a fixed monthly retainer and nothing else. The
+        monthly fee and its months are required; the notice, the payment term and the scope may
+        replace the engagement's. The dates are the engagement's and a letter does not renew, so
+        the months must match the engagement's dates when both ends are known. The committente of
+        a retainer is rebase alone: an engagement that names a client is refused, since the
+        letter would not print it, and the clients go in the scope instead."""
+        if engagement is None:
+            raise ValidationFailed(
+                "contract_terms",
+                "engagement_id",
+                "i termini di una lettera valgono per il suo incarico",
+                expected="engagement_id",
+            )
+        if terms.monthly_fee is None:
+            raise ValidationFailed(
+                "contract_terms",
+                "monthly_fee",
+                "una lettera di incarico prende i termini solo per un compenso fisso mensile: "
+                "compenso, preavviso e pagamento di un incarico a giornata, a ore o a corpo sono "
+                "quelli dell'incarico e i campi del testo",
+                expected="monthly_fee e months",
+            )
+        if terms.starts_on is not None or terms.ends_on is not None:
+            raise ValidationFailed(
+                "contract_terms",
+                "starts_on" if terms.starts_on is not None else "ends_on",
+                "le date di una lettera sono quelle del suo incarico: cambiale sull'incarico",
+                expected="nessuna data nei termini della lettera",
+            )
+        if not terms.auto_renewal:
+            raise ValidationFailed(
+                "contract_terms",
+                "auto_renewal",
+                "una lettera di incarico non si rinnova: finisce alla data di fine dell'incarico",
+                expected="auto_renewal omesso",
+            )
+        if engagement.client_organization_id is not None:
+            raise ValidationFailed(
+                "contract_terms",
+                "client_organization_id",
+                "un incarico a compenso fisso mensile è affidato e pagato da rebase: l'incarico "
+                "non ha un cliente, né un deal o un contratto che lo indichi, e i clienti si "
+                "scrivono nell'ambito (scope)",
+                expected="un incarico senza cliente",
+            )
+        if terms.payment_days is None and engagement.collection_days is not None:
+            # The letter's retainer does not wait for the clients (its section 1), so it prints
+            # neither the engagement's pay-on-collection term nor its clause.
+            raise ValidationFailed(
+                "contract_terms",
+                "payment_days",
+                "un compenso fisso mensile non aspetta il pagamento dei Clienti: indica il "
+                "termine di pagamento della lettera",
+                expected=f"1..{PAYMENT_DAYS_MAX}",
+            )
+        # The engagement's dates checked with the fee's months, then left out again: the text
+        # prints the engagement's own.
+        check_terms(
+            terms.model_copy(
+                update={"starts_on": engagement.starts_on, "ends_on": engagement.ends_on}
+            )
+        )
+        return terms
+
     @staticmethod
     def _terms_for(template: Template, terms: ContractTerms | None) -> ContractTerms | None:
         """`terms`, checked, when `template` reads every one of them; a text that does not (one
-        written before the terms existed, an occasional one, an engagement letter) would print
-        its own defaults instead, so it is refused and names the term it cannot print."""
+        written before the terms existed, an occasional one) would print its own defaults
+        instead, so it is refused and names the term it cannot print."""
         if terms is None:
             return None
         check_terms(terms)
@@ -607,7 +695,7 @@ class LetterService:
 
         The issuer's signature block («firmato elettronicamente», «Documento emesso da ... il
         ...») is filled only for the copy that leaves for signature (`signing`): every other copy
-        is unsigned and prints the block as labelled blanks."""
+        is unsigned and prints the block as blank lines."""
         legal_entity_id = self.ctx.legal_entity_of(freelancer)
         issuer_values = self.ctx.legal_entity.as_template_values(actor, legal_entity_id)[
             "emittente"
@@ -742,11 +830,13 @@ class LetterService:
             freelancer, engagement, variables, actor, terms=terms, regime=regime
         )
         compiled = compile_text(template.body_markdown, scope)
-        issuer = scope["emittente"].get("ragione_sociale") or ""
+        emitter = scope["emittente"]
+        issuer = emitter.get("ragione_sociale") or ""
         # Everything the render reads is read; end the transaction before the compile, which takes
         # seconds and must not hold a pooled connection while it does.
         self.session.commit()
-        return template, typeset(compiled, issuer, self.ctx.settings), scope, legal_entity_id
+        rendered = typeset(compiled, issuer, self.ctx.settings, emitter=emitter)
+        return template, rendered, scope, legal_entity_id
 
     def _preview(
         self,
@@ -809,7 +899,7 @@ class LetterService:
         # compile, not after it.
         text = self._template(kind, regime)
         letters.refuse_draft(text.body_markdown, text.name)
-        terms = self._terms_for(text, terms)
+        terms = self._checked_terms(text, engagement, terms)
         engagement_id = engagement.id if engagement else None
         freelancer_id, number = freelancer.id, (engagement.letter_number if engagement else None)
         template, rendered, scope, legal_entity_id = self._render(
