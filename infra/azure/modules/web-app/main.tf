@@ -44,12 +44,6 @@ variable "platform" {
   })
 }
 
-variable "plan_id" {
-  description = "Plan to run on instead of the platform's shared one. Moving an app off a crowded plan is this line."
-  type        = string
-  default     = null
-}
-
 variable "settings" {
   description = "Plain values, by setting name."
   type        = map(string)
@@ -168,7 +162,7 @@ resource "azapi_resource" "site" {
     kind = "app,linux,container"
     properties = {
       enabled                   = var.enabled
-      serverFarmId              = coalesce(var.plan_id, var.platform.plan_id)
+      serverFarmId              = var.platform.plan_id
       virtualNetworkSubnetId    = var.platform.apps_subnet_id
       httpsOnly                 = true
       clientAffinityEnabled     = false

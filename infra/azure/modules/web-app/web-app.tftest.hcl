@@ -62,17 +62,6 @@ run "a_container_sees_only_what_it_asks_for" {
   }
 }
 
-run "a_plan_of_its_own_is_one_line" {
-  command = plan
-  variables {
-    plan_id = "own-plan"
-  }
-  assert {
-    condition     = azapi_resource.site.body.properties.serverFarmId == "own-plan"
-    error_message = "plan_id must win over the shared plan."
-  }
-}
-
 run "two_containers_on_one_port" {
   command = plan
   variables {

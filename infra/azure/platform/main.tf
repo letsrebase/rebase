@@ -60,7 +60,7 @@ variable "alert_emails" {
 variable "monthly_budget" {
   description = "Expected spend of the whole subscription in a month, in its currency. The alerts are at 50%, 80% and 100% of it, and at 100% of the forecast."
   type        = number
-  default     = 150
+  default     = 120
 }
 
 variable "budget_start" {
@@ -81,16 +81,15 @@ module "platform" {
   tags        = { product = "platform" }
   registry_id = azurerm_container_registry.this.id
 
-  # Production and previews on one plan, Rividi's included. A plan loses about 1.1 GB to
-  # Azure whatever its size, so one B3 (7 GB) holds more than two B2.
-  plan_sku = "B3"
+  # Production and previews on one plan, rebase's products only. Azure keeps about 1.1 GB of
+  # it whatever its size: B2 leaves 2.4 GB, B3 5.9 GB, and changing one for the other is this line.
+  plan_sku = "B2"
 
-  # The limits of db_create add up to 75 here, 44 in the founder-owned products' roots and 60
-  # in Rividi's, under the 185 that 15 reserved ones leave. The CRM's request role is made by the app and
-  # has no limit of its own. 81 were open in all on 2026-12-23.
+  # The limits of db_create add up to 75, under the 135 that 15 reserved connections leave.
+  # The CRM's request role is made by the app and has no limit of its own.
   postgres_sku             = "B_Standard_B1ms"
-  postgres_max_connections = 200
-  postgres_extensions      = ["btree_gin", "btree_gist", "pg_trgm", "unaccent", "vector"]
+  postgres_max_connections = 150
+  postgres_extensions      = ["btree_gist", "pg_trgm"]
 
   alert_emails = var.alert_emails
   vault_admins = var.founders

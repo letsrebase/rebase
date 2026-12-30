@@ -17,7 +17,8 @@ the origin (`docs/architecture.md` § Where it runs) until each name moves.
 
 One app is `modules/app` (resource group, vault, identities), `modules/database` and
 `modules/web-app` (one main container and its sidecars). A product in another repository
-keeps its own root there and finds the platform by name with `modules/platform-lookup`. A
+keeps its own root there, and either declares a platform of its own with `modules/platform`
+or finds an existing one by name with `modules/platform-lookup`. A
 client's site that is only files is `modules/static-site`.
 
 **A Web App's sidecars share `localhost`**, so ports differ inside an app, only the main
@@ -32,20 +33,26 @@ month.
 
 | | EUR a month | When the startup credits end |
 |---|---|---|
-| App Service B3, every production app and every preview | 47 | 47 |
-| PostgreSQL B1ms with 32 GB | 17 | 15, with a one-year commitment |
-| Container registry | 5 | 5 |
-| Rividi's Redis (`letsrebase/point`) | 11 | 0, a container beside its API |
-| Rividi's videos, about 100 GB | 2 | 2 |
+| rebase: App Service B2, every production app and every preview | 24 | 24 |
+| rebase: PostgreSQL B1ms with 32 GB | 17 | 15, with a one-year commitment |
+| Container registry, for rebase and Rividi | 5 | 5 |
+| Rividi, on a platform of its own (`letsrebase/point`) | 54 | 41, with its Redis beside the API and the same commitment |
 | CI machine on Spot, about 80 hours | 10 | 10 |
-| **Total** | **92** | **79** |
+| **Total** | **110** | **95** |
 
-**Memory is what decides the plan.** It leaves about 5.9 GB. Measured on 2026-12-30, these
-products take about 2 GB in production and 1 GB in their previews; Rividi with its staging
-is estimated at 2 GB. A deploy runs the old and the new version together. So a preview is
-stopped when nobody uses it (every night, REB-1214; an `apply` starts it again until the
-next one), and the load test comes before production moves. If it fails,
-`plan_id` gives Rividi a B2 of its own, 24 EUR.
+Three platforms, on purpose: rebase's here, Rividi's in its own repository, and one for the
+founder-owned products, not described yet and not counted above. A fault, a restore or a
+busy hour of one never reaches another. One shared platform would cost 92 EUR with
+everything on it.
+
+**Memory is what decides the plan.** B2 leaves about 2.4 GB. Measured on 2026-12-30, the
+hub, the website, the CRM, Documenso and Vaultwarden take 1.5 GB in production and 0.5 GB in
+their previews, databases excluded. A deploy runs the old and the new version together, and
+the CRM alone is 0.9 GB: that fills the plan with the previews asleep, and does not fit with
+them awake. So a preview is stopped
+when nobody uses it (every night, REB-1214; an `apply` starts it again until the next one),
+and the load test comes before production moves. If it fails, `plan_sku` becomes B3, 23 EUR
+more, and nothing moves.
 
 **What was compared and left out**, on the same prices:
 
@@ -58,8 +65,8 @@ next one), and the load test comes before production moves. If it fails,
 - Previews on Container Apps: the same 23 EUR of network, asleep or not.
 - CI on Container Apps, without Docker: 15 to 20 EUR.
 
-To grow: `plan_workers` for a second instance, once no app has an unguarded timer; `plan_id`
-on one app to give it a plan of its own; `postgres_sku` for the database. Each is one line.
+To grow: `plan_sku` for a bigger plan, `plan_workers` for a second instance, once no app has
+an unguarded timer, `postgres_sku` for the database. Each is one line.
 
 ## Signing in
 
@@ -153,11 +160,11 @@ from Terraform".
 | 4 | Production's containers run there with a copy of the data, for three days | memory, connections and CPU credits are written down, and B3 and B1ms are confirmed or changed |
 | 5 | A restore is proven, from R2 and from Azure's own backups | one space of the CRM, the hub and the vault came back |
 | 6 | Documenso, then the website and the hub, then the CRM | each has been quiet for two days before the next |
-| 7 | The founder-owned products, from their own repositories | |
+| 7 | The founder-owned products, from their own repositories, to a platform of their own | |
 | 8 | Vaultwarden, last | it holds what every other step needs |
 | 9 | The origin is switched off after 14 quiet days | |
 
-Rividi moves on its own days, onto this platform (`letsrebase/point`, `infra/azure` and
+Rividi moves on its own days, onto its own platform (`letsrebase/point`, `infra/azure` and
 `docs/adr/0012`), after its store release.
 
 **What the apps need first.** The roots are written for this state, not for today's:
