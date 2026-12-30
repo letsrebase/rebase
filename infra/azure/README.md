@@ -43,7 +43,7 @@ month.
 One platform per owner, on purpose: rebase's here, Rividi's in its own repository, one for
 the founder-owned products and one for Vera, the last two not described yet and not counted
 above. A fault, a restore or a
-busy hour of one never reaches another. One shared platform would cost 92 EUR with
+busy hour of one never reaches another. One shared platform would cost 87 EUR with
 everything on it.
 
 **Memory is what decides the plan.** B2 leaves about 2.4 GB. Measured on 2026-12-30, the
@@ -106,7 +106,8 @@ and kept in the shared drive.
    workflow, so each environment is first restricted to what releases it (Settings,
    Environments, Deployment branches and tags): the tag `<project>-v*` for production, `main`
    for a preview.
-8. **The apps.** After the first images are pushed, `apply` with their digests in `images`.
+8. **The apps.** Push the first images, make each new package public on its page (a private
+   repository's stay private), then `apply` with their digests in `images`.
 
 A plan with no changes is how each step ends. A first `apply` can stop on a 403 from a new
 vault, whose permissions take a minute to spread: run it again. **If it stops after setting a
