@@ -34,7 +34,6 @@ export const PAGES: Readonly<Record<string, string>> = {
   '/talks/technical-interviews': '/talks/technical-interviews.html',
   '/privacy': '/privacy.html',
   '/terms': '/terms.html',
-  '/startup': '/startup.html',
 }
 
 /** `location = <path> { return 301 <to>; }`. nginx's `return` drops the query string

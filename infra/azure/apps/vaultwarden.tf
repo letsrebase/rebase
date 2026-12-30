@@ -4,7 +4,9 @@
 locals {
   vaultwarden_settings = {
     # Attachments, sends and the keys that keep everybody signed in.
-    DATA_FOLDER         = "/home/data"
+    DATA_FOLDER = "/home/data"
+    # Its own default is 10, over the 5 of its role, one of which is for the backup.
+    DATABASE_MAX_CONNS  = "4"
     DOMAIN              = "https://vault.letsrebase.com"
     INVITATIONS_ALLOWED = "true"
     INVITATION_ORG_NAME = "Rebase Password Manager"
@@ -34,7 +36,6 @@ module "vaultwarden" {
   product      = "vault"
   environment  = "production"
   platform     = module.platform.platform
-  registry_id  = data.azurerm_container_registry.this.id
   vault_admins = var.founders
   github       = { subject_prefix = local.repository, environment = "vaultwarden-production" }
 }

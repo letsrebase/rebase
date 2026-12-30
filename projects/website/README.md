@@ -1,11 +1,10 @@
 # website
 
 letsrebase.com: the public site. Today that is the rebase landing at `/` and the
-two policy pages (`/privacy`, `/terms`), with the company data a startup innovativa has
-to publish at `/startup`; it is called `website` rather than `landing`
+two policy pages (`/privacy`, `/terms`); it is called `website` rather than `landing`
 because it is expected to grow past those.
 
-Eight HTML pages, eight scripts, four stylesheets. No React, no Tailwind, no router.
+Seven HTML pages, eight scripts, four stylesheets. No React, no Tailwind, no router.
 That absence is the requirement rather than an omission: this is the first page a
 visitor loads, and it does not drag an application bundle behind it. The build takes
 about 300 milliseconds. Anything added here should keep that true.
@@ -30,7 +29,6 @@ pnpm --filter website lint
 | `src/pigrocrm.html` | `/pigrocrm` | PigroCRM's own page (ORB-159): one door into rebase beside a drawn Claude conversation, the four things inside, the guide, the closing box. Its own `pigrocrm.css` on top of `landing.css` |
 | `src/privacy.html` | `/privacy` | Privacy notice |
 | `src/terms.html` | `/terms` | Terms |
-| `src/startup.html` | `/startup` | The data art. 25 c. 12 DL 179/2012 asks a startup innovativa to publish (REB-1237), one table row per item, linked from the home's footer. The comment above the table names the document behind each value: update the page when a filing changes one, and at the yearly confirmation of the requirements |
 | `src/pitch.html` | `/pitch` | The pitch deck, nineteen slides with keyboard, swipe and wheel navigation; shared by link, `noindex`. Its own stylesheet, `pitch.css`; its pictures under `src/pitch/`; its script, `deck.js`, shared with the page below |
 | `src/company.html` | `/company` | The deck for companies hiring a freelancer (REB-553): fifteen slides on the same stage, `pitch.css` and `deck.js`, the numbers, the selection, the day rates, the three services with a price each, the team builder, the talent cloud; shared by link, `noindex`. Its own picture under `src/company/` |
 | `src/talks/technical-interviews.html` | `/talks/technical-interviews` | The deck of the talk *Technical interviews are useless in the AI era* (REB-1172), Ivan Sala and Lorenzo Fiore at AI Socratic, November 2026: nineteen slides in English on the same stage, `pitch.css` and `deck.js`, plus two full-colour slide styles of its own; shared by link, `noindex`. Two segments deep, so it names its files from the root (`/pitch.css`) |
@@ -94,7 +92,7 @@ and change the other: `path-map-plugin.test.ts` reads `nginx.conf` and fails unt
 have.
 
 `robots.txt` (REB-109), `sitemap.xml` (REB-110) and `llms.txt` (REB-701) are a third
-kind of build output, next to the pages and the hashed assets:
+kind of build output, next to the six pages and the hashed assets:
 `src/path-map-plugin.ts`'s own `writeBundle` hook writes them straight into `dist/`,
 since none has an HTML input in `vite.config.ts` to build it from. `GENERATED_PATHS` in
 that file lists them, and is where the next file made this way goes. The same hook
@@ -112,7 +110,7 @@ domande» needs no other edit; a new fact in a JSON-LD block needs the page to s
 first.
 
 Search Console's domain property for `letsrebase.com` is owned by the team's Google
-accounts; the sitemap is submitted there. Only the five pages in the sitemap are
+accounts; the sitemap is submitted there. Only the four pages in the sitemap are
 meant to be indexed: `/pitch` and `/company` say `noindex`, the hub's SPA says
 `noindex` on every route, and PigroCRM's host answers `Disallow: /`.
 
