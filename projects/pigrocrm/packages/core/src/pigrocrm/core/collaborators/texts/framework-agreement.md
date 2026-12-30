@@ -1,8 +1,8 @@
 ---
-title: Contratto quadro
-subtitle: Le regole di ogni lavoro che un membro della community svolge tramite rebase
-version: "1.1"
-date: 9 novembre 2026
+title: "{{#if contratto.a_canone}}Contratto di collaborazione{{else}}Contratto quadro{{/if}}"
+subtitle: "{{#if contratto.a_canone}}Una collaborazione continuativa a compenso fisso mensile tramite rebase{{else}}Le regole di ogni lavoro che un membro della community svolge tramite rebase{{/if}}"
+version: "1.2"
+date: 30 dicembre 2026
 status: final
 ---
 
@@ -26,7 +26,14 @@ engineer, CTO e fractional CTO che lavorano in proprio. Quando un'azienda cerca 
 queste figure, rebase le presenta i membri adatti e, se l'azienda lo chiede, assume il
 lavoro a proprio nome e ne affida l'esecuzione a un membro.
 
-B. Il Professionista lavora in proprio, con partita IVA, ha l'esperienza e
+{{#if contratto.a_canone}}B. Il Professionista lavora in proprio, con partita IVA, ha l'esperienza e
+l'organizzazione per svolgere le attività descritte nel Contratto ed è membro della community.
+
+C. Le Parti vogliono regolare una collaborazione continuativa, per un periodo determinato e
+a compenso fisso mensile, nell'ambito descritto all'articolo 2.
+
+D. Il compenso è un importo fisso mensile, che non dipende dalle giornate o dalle ore
+lavorate.{{else}}B. Il Professionista lavora in proprio, con partita IVA, ha l'esperienza e
 l'organizzazione per svolgere le attività che accetterà ed è membro della community.
 
 C. Le Parti vogliono fissare una volta sola le regole che valgono per ogni lavoro che il
@@ -34,7 +41,7 @@ Professionista svolgerà tramite rebase. Ogni lavoro sarà descritto in una lett
 incarico, con il cliente, le attività, i tempi e i numeri.
 
 D. Il compenso di ogni lavoro è concordato con il Professionista a partire dalla
-tariffa giornaliera che lui stesso chiede.
+tariffa giornaliera che lui stesso chiede.{{/if}}
 
 Tutto ciò premesso, le Parti convengono quanto segue.
 
@@ -43,24 +50,32 @@ Tutto ciò premesso, le Parti convengono quanto segue.
 Nel Contratto le parole che seguono, scritte con l'iniziale maiuscola, hanno questo
 significato.
 
-- **Contratto**: questo contratto quadro, con l'Allegato A. Ogni Lettera di incarico
-  firmata lo integra per il proprio Incarico.
+- **Contratto**: {{#if contratto.a_canone}}questo contratto, con l'Allegato A e le eventuali
+  Lettere di incarico che lo integrano.{{else}}questo contratto quadro, con l'Allegato A. Ogni
+  Lettera di incarico firmata lo integra per il proprio Incarico.{{/if}}
 - **Cliente**: l'azienda o l'ente per cui rebase svolge il lavoro affidato al
   Professionista.
 - **Azienda presentata**: un'azienda o un ente a cui rebase presenta il Professionista,
   per email o nell'Area riservata, anche se poi l'Incarico non nasce. Un Cliente è
   sempre anche un'Azienda presentata.
-- **Incarico**: un singolo lavoro che il Professionista svolge per un Cliente tramite
-  rebase.
+- **Incarico**: {{#if contratto.a_canone}}le attività che il Professionista svolge
+  nell'Ambito, per un Cliente o per rebase.
+- **Ambito**: le attività e i Clienti indicati all'articolo 2.2.
+- **Lettera di incarico**: l'eventuale accordo scritto, anche per email, che fissa
+  condizioni particolari di un Incarico, per esempio il coordinamento con un Cliente o
+  il trattamento di dati personali. Non serve per svolgere le attività dell'Ambito.
+- **Compenso**: il compenso fisso mensile che rebase paga al Professionista secondo
+  l'articolo 5.{{else}}un singolo lavoro che il Professionista svolge per un Cliente
+  tramite rebase.
 - **Lettera di incarico**: il documento che descrive un Incarico e ne fissa le
   condizioni particolari.
 - **Compenso**: quanto rebase paga al Professionista per un Incarico, a giornata, a ora
-  o a corpo, come indicato nella Lettera di incarico.
+  o a corpo, come indicato nella Lettera di incarico.{{/if}}
 - **Area riservata**: la sezione di letsrebase.com/hub a cui il Professionista accede
   con il proprio account.
-- **Rendiconto**: il riepilogo mensile delle giornate o delle ore lavorate su un
+{{#if contratto.a_canone}}{{else}}- **Rendiconto**: il riepilogo mensile delle giornate o delle ore lavorate su un
   Incarico.
-- **Lavori**: tutto ciò che il Professionista realizza per un Incarico: codice,
+{{/if}}- **Lavori**: tutto ciò che il Professionista realizza per un Incarico: codice,
   documentazione, progetti, analisi, configurazioni e ogni altro materiale.
 - **Informazioni riservate**: ciò che il Professionista viene a sapere per un Incarico e
   che non è pubblico, comprese le informazioni tecniche e commerciali del Cliente e di
@@ -68,13 +83,18 @@ significato.
 
 ## 2. Oggetto
 
-2.1 Il Contratto regola tutti gli Incarichi che rebase propone al Professionista e che
+{{#if contratto.a_canone}}2.1 Con il Contratto il Professionista mette a disposizione di rebase la propria
+attività professionale per le attività dell'Ambito, per tutta la durata del Contratto, e
+rebase gli paga il Compenso fisso mensile dell'articolo 5.
+
+2.2 L'Ambito della collaborazione è: {{contratto.ambito}}.{{else}}2.1 Il Contratto regola tutti gli Incarichi che rebase propone al Professionista e che
 il Professionista accetta. Le condizioni di ciascun Incarico sono nella sua Lettera di
-incarico.
+incarico.{{#if contratto.con_ambito}} Gli Incarichi riguardano in particolare:
+{{contratto.ambito}}.{{/if}}
 
 2.2 Il Contratto non obbliga rebase a proporre Incarichi, né il Professionista ad
 accettarli. Il Professionista può rifiutare una proposta senza spiegarne il motivo e
-senza conseguenze sulla sua partecipazione alla community.
+senza conseguenze sulla sua partecipazione alla community.{{/if}}
 
 2.3 Non c'è esclusiva, in nessuna delle due direzioni. Il Professionista può lavorare
 per chiunque, anche tramite altre piattaforme o altri intermediari, e rebase può
@@ -84,7 +104,23 @@ verso un singolo Cliente vale solo se la Lettera di incarico lo prevede espressa
 2.4 Se una Lettera di incarico dice qualcosa di diverso dal Contratto, vale la Lettera
 di incarico, solo per quell'Incarico e solo sul punto che deroga espressamente.
 
-## 3. Come nasce un Incarico
+{{#if contratto.a_canone}}## 3. Come si assegnano le attività
+
+3.1 rebase indica al Professionista per iscritto, anche per email o nell'Area riservata,
+le attività dell'Ambito da svolgere e i Clienti per cui svolgerle. Il Professionista le
+organizza in autonomia, secondo l'articolo 4.
+
+3.2 Le attività dell'Ambito non richiedono una Lettera di incarico. Un lavoro fuori
+dall'Ambito si svolge solo se entrambe le Parti lo accettano per iscritto, anche per
+email, con le condizioni che concordano.
+
+3.3 Quando rebase gli presenta un'azienda, il Professionista le dichiara entro sette
+giorni se ha lavorato con quell'azienda, in qualunque forma, nei 24 mesi precedenti.
+Serve all'articolo 12.
+
+3.4 Una modifica del Contratto (Ambito, durata, Compenso) vale solo se entrambe le Parti
+la accettano per iscritto, anche per email. Se un Cliente chiede al Professionista
+attività fuori dall'Ambito, il Professionista le segnala a rebase prima di svolgerle.{{else}}## 3. Come nasce un Incarico
 
 3.1 rebase propone l'Incarico al Professionista per iscritto, per email o nell'Area
 riservata, indicando almeno il Cliente, le attività, i tempi previsti e il Compenso.
@@ -101,7 +137,7 @@ all'articolo 12.
 3.4 Una modifica a un Incarico in corso (attività, durata, impegno, Compenso)
 vale solo se entrambe le Parti la accettano per iscritto, anche per email. Se il
 Cliente chiede al Professionista attività diverse o ulteriori, il Professionista le
-segnala a rebase prima di svolgerle, perché vanno concordate con il Cliente e pagate.
+segnala a rebase prima di svolgerle, perché vanno concordate con il Cliente e pagate.{{/if}}
 
 ## 4. Autonomia
 
@@ -112,7 +148,7 @@ alcun rapporto di lavoro subordinato.
 
 4.2 Il Professionista organizza autonomamente la propria attività: tempi, luogo e
 strumenti. Si coordina con il Cliente solo secondo le modalità stabilite di comune
-accordo nella Lettera di incarico, per esempio un incontro di allineamento o giornate in
+accordo{{#if contratto.a_canone}}, anche per email{{else}} nella Lettera di incarico{{/if}}, per esempio un incontro di allineamento o giornate in
 sede concordate. Né il Cliente né rebase gli impongono orari o esercitano su di lui un
 potere direttivo o disciplinare.
 
@@ -129,7 +165,20 @@ in loro nome.
 
 ## 5. Compenso
 
-5.1 Il Professionista indica a rebase la tariffa giornaliera che chiede, nell'Area
+{{#if contratto.a_canone}}5.1 Per la collaborazione rebase paga al Professionista un compenso fisso di
+{{contratto.compenso_mensile}} al mese, per {{contratto.mesi}}, pari a
+{{contratto.compenso_totale}} in tutto. Il Compenso non dipende dalle giornate o dalle
+ore lavorate né dal numero delle attività svolte.
+
+5.2 Il Compenso non cambia per tutta la durata del Contratto, salvo un accordo scritto
+secondo l'articolo 3.4.
+
+5.3 Le condizioni economiche che rebase concorda con i Clienti sono accordi separati tra
+rebase e ciascun Cliente, e non modificano il Compenso.
+
+5.4 Il Compenso matura mese per mese. Per un mese in cui il Contratto vale solo in parte,
+perché inizia o finisce durante il mese, il Compenso si paga in proporzione ai giorni di
+calendario in cui il Contratto vale.{{else}}5.1 Il Professionista indica a rebase la tariffa giornaliera che chiede, nell'Area
 riservata o quando riceve una proposta. Il Compenso di ogni Incarico è concordato con lui
 a partire da quella tariffa ed è indicato nella Lettera di incarico.
 
@@ -143,17 +192,37 @@ tra rebase e il Cliente, e non modificano il Compenso.
 giornata vale otto ore; le frazioni di giornata si pagano in proporzione, fino a una
 giornata per ciascun giorno di calendario. Il lavoro nei giorni festivi o fuori dalla
 fascia 8-20 si svolge solo se il Professionista è d'accordo, e si paga come indica la
-Lettera di incarico.
+Lettera di incarico.{{/if}}
 
-5.5 Il Compenso è al netto dell'IVA, se dovuta. La rivalsa previdenziale, se il
-Professionista la applica, è compresa nel Compenso.
+{{#if professionista.forfettario}}5.5 Il Professionista applica il regime forfettario: ogni sua prestazione è
+un'operazione effettuata ai sensi dell'art. 1, commi 54-89, L. 190/2014 e s.m.i., non
+soggetta a IVA né a ritenuta d'acconto. Il Compenso è quindi l'importo che rebase gli paga
+per intero, senza IVA e senza ritenuta. La rivalsa previdenziale, se il Professionista la
+applica, è compresa nel Compenso.{{else}}5.5 Il Compenso è al netto dell'IVA, se dovuta. La rivalsa previdenziale, se il
+Professionista la applica, è compresa nel Compenso.{{/if}}
 
 5.6 Le spese (viaggi, trasferte, licenze) sono rimborsate solo se rebase le ha
 autorizzate per iscritto prima che siano sostenute, e se sono documentate in fattura.
 Il tempo di viaggio non è tempo di lavoro, salvo che la Lettera di incarico dica
 altrimenti.
 
-## 6. Rendiconto e fattura
+{{#if contratto.a_canone}}## 6. Fattura
+
+6.1 Alla fine di ogni mese il Professionista emette a rebase fattura elettronica per il
+Compenso del mese, con i dati e il codice destinatario indicati in apertura. La fattura
+non dipende da rendiconti, da approvazioni di rebase o dei Clienti, né da altri termini
+di verifica.
+
+6.2 Se rebase lo chiede, il Professionista le invia un breve riepilogo delle attività
+svolte nel mese. Il riepilogo serve solo a informare rebase e i Clienti e non condiziona
+la fattura né il Compenso.
+
+{{#if professionista.forfettario}}6.3 Ogni fattura riporta la dicitura «Operazione effettuata ai sensi dell'art. 1, commi
+54-89, L. 190/2014 e s.m.i., non soggetta a IVA né a ritenuta d'acconto». rebase non
+applica la ritenuta d'acconto, come prevede l'articolo 1, comma 67, della stessa legge.
+Il Professionista avvisa subito rebase per iscritto se esce dal regime forfettario, e
+da quel momento le fatture seguono il nuovo regime.{{else}}6.3 rebase opera la ritenuta d'acconto quando la legge la prevede. Il Professionista
+indica nell'Area riservata il proprio regime fiscale e lo tiene aggiornato.{{/if}}{{else}}## 6. Rendiconto e fattura
 
 6.1 Per gli Incarichi a giornata o a ora, entro il terzo giorno lavorativo di ogni mese
 il Professionista invia a rebase il Rendiconto del mese precedente, nell'Area riservata
@@ -171,38 +240,48 @@ dati e il codice destinatario indicati in apertura, per il Compenso del mese. Pe
 Lettera di incarico, dopo che il Cliente ha accettato i risultati o, se non arriva una
 contestazione motivata, dieci giorni lavorativi dopo la consegna.
 
-6.4 rebase opera la ritenuta d'acconto quando la legge la prevede. Il Professionista
-indica nell'Area riservata il proprio regime fiscale e lo tiene aggiornato.
+{{#if professionista.forfettario}}6.4 Il Professionista applica il regime forfettario e ogni fattura riporta la dicitura
+«Operazione effettuata ai sensi dell'art. 1, commi 54-89, L. 190/2014 e s.m.i., non
+soggetta a IVA né a ritenuta d'acconto»: rebase non applica la ritenuta d'acconto, come
+prevede l'articolo 1, comma 67, della stessa legge. Il Professionista avvisa subito
+rebase per iscritto se esce dal regime forfettario, e lo indica nell'Area
+riservata.{{else}}6.4 rebase opera la ritenuta d'acconto quando la legge la prevede. Il Professionista
+indica nell'Area riservata il proprio regime fiscale e lo tiene aggiornato.{{/if}}{{/if}}
 
 ## 7. Pagamento
 
-7.1 rebase paga ogni fattura con bonifico a 30 giorni data fattura fine mese, salvo che
-la Lettera di incarico indichi un altro termine, e in ogni caso entro 60 giorni dal
-ricevimento della fattura, come prevede l'articolo 3 della legge 81/2017.
+{{#if contratto.a_canone}}7.1 rebase paga ogni fattura con bonifico a {{contratto.termine_pagamento}}{{#if contratto.termine_concordato}}.{{else}}, e in
+ogni caso entro 60 giorni dal ricevimento della fattura, come prevede l'articolo 3 della
+legge 81/2017.{{/if}}{{else}}7.1 rebase paga ogni fattura con bonifico a {{contratto.termine_pagamento}}, salvo che
+la Lettera di incarico indichi un altro termine{{#if contratto.termine_concordato}}.{{else}}, e in ogni caso entro 60 giorni dal
+ricevimento della fattura, come prevede l'articolo 3 della legge 81/2017.{{/if}}{{/if}}
 
 <!-- REB-979: the sentence on a letter that waits for the client was written on 2026-11-09 and awaits the overall legal review of the contracts. -->
 
-7.2 Il pagamento al Professionista non dipende dal pagamento del Cliente: se il Cliente
+{{#if contratto.a_canone}}7.2 Il pagamento al Professionista non dipende dal pagamento dei Clienti: se un Cliente
+paga in ritardo o non paga, il rischio è di rebase.{{else}}7.2 Il pagamento al Professionista non dipende dal pagamento del Cliente: se il Cliente
 paga in ritardo o non paga, il rischio è di rebase. La Lettera di incarico può però
 legare il termine di pagamento a quello del Cliente, indicando che rebase paga un certo
 numero di giorni dopo che il Cliente ha saldato rebase per lo stesso lavoro: anche in quel
 caso rebase paga entro 60 giorni dal ricevimento della fattura (articolo 7.1) e il
-rischio resta di rebase.
+rischio resta di rebase.{{/if}}
 
 7.3 Sulle somme pagate in ritardo maturano gli interessi di mora previsti dal decreto
 legislativo 231/2002.
 
-7.4 rebase può sospendere il pagamento solo della parte di Compenso che il Cliente ha
+{{#if contratto.a_canone}}{{else}}7.4 rebase può sospendere il pagamento solo della parte di Compenso che il Cliente ha
 contestato per iscritto, e solo per il tempo necessario a chiarire la contestazione. Ne
 informa il Professionista per iscritto, con i motivi. La parte non contestata si paga
 alla scadenza.
 
-## 8. Come si lavora
+{{/if}}## 8. Come si lavora
 
-8.1 Il Professionista svolge l'Incarico con la diligenza e la competenza che la natura
+{{#if contratto.a_canone}}8.1 Il Professionista svolge le attività dell'Ambito con la diligenza e la competenza
+che la natura della prestazione richiede (articolo 1176 del codice civile). Si impegna a
+lavorare bene, non a garantire un risultato.{{else}}8.1 Il Professionista svolge l'Incarico con la diligenza e la competenza che la natura
 della prestazione richiede (articolo 1176 del codice civile). Negli Incarichi a
 giornata o a ora si impegna a lavorare bene, non a garantire un risultato; negli
-Incarichi a corpo risponde dei risultati descritti nella Lettera di incarico.
+Incarichi a corpo risponde dei risultati descritti nella Lettera di incarico.{{/if}}
 
 8.2 Il Professionista rispetta le regole del Cliente sulla sicurezza informatica,
 sull'accesso ai sistemi e sui luoghi di lavoro che il Cliente o rebase gli comunicano.
@@ -226,21 +305,34 @@ corrispondente.
 
 ## 9. Durata e recesso dal Contratto
 
-9.1 Il Contratto dura 12 mesi dalla firma e si rinnova automaticamente per periodi di 12
-mesi, salvo disdetta di una delle Parti comunicata almeno 30 giorni prima della scadenza,
-come dice l'articolo 17.2.
+9.1 Il Contratto dura {{contratto.durata}}{{#if contratto.rinnovo_automatico}} e si rinnova automaticamente per periodi di 12
+mesi, salvo disdetta di una delle Parti comunicata almeno {{contratto.preavviso}} prima della scadenza,
+come dice l'articolo 17.2.{{else}}. Alla scadenza cessa senza bisogno di disdetta e non si
+rinnova automaticamente: un rinnovo vale solo se le Parti lo concordano per
+iscritto.{{/if}}
 
 9.2 Ciascuna Parte può recedere dal Contratto in qualunque momento con un preavviso di
-30 giorni, comunicato come dice l'articolo 17.2.
+{{contratto.preavviso}}, comunicato come dice l'articolo 17.2.{{#if contratto.a_canone}} Il Compenso è dovuto fino
+all'ultimo giorno di preavviso, in proporzione ai giorni di calendario (articolo
+5.4).{{/if}}
 
-9.3 Il recesso dal Contratto non chiude gli Incarichi in corso, che continuano fino alla
+{{#if contratto.a_canone}}{{else}}9.3 Il recesso dal Contratto non chiude gli Incarichi in corso, che continuano fino alla
 loro fine con le regole del Contratto, salvo che chi recede receda anche dall'Incarico
 secondo l'articolo 10.
 
-## 10. Recesso da un Incarico
+{{/if}}{{#if contratto.a_canone}}## 10. Fine del Contratto
+
+10.1 Quando il Contratto finisce, per qualunque ragione, il Professionista ha diritto al
+Compenso maturato fino all'ultimo giorno, in proporzione ai giorni di calendario
+(articolo 5.4); nessuna Parte deve altro all'altra per il solo fatto della fine del
+Contratto.
+
+10.2 Il Professionista consegna il lavoro fatto fino a quel momento e, se rebase lo
+chiede, dedica al passaggio di consegne fino a due giornate entro l'ultimo giorno del
+Contratto, comprese nel Compenso.{{else}}## 10. Recesso da un Incarico
 
 10.1 Ciascuna Parte può recedere da un Incarico con il preavviso indicato nella Lettera
-di incarico o, se la Lettera non lo indica, con 30 giorni di preavviso.
+di incarico o, se la Lettera non lo indica, con {{contratto.preavviso}} di preavviso.
 
 10.2 Se il Cliente interrompe il progetto, rebase può chiudere l'Incarico prima che
 scada il preavviso dell'articolo 10.1, pagando al Professionista il Compenso delle
@@ -257,7 +349,7 @@ al Compenso per tutto il lavoro svolto fino all'ultimo giorno e, nel caso dell'a
 10.2, a quello del preavviso mancante; nessuna Parte deve altro all'altra per il solo
 fatto della chiusura. Il Professionista consegna il lavoro
 fatto fino a quel momento e, se rebase lo chiede, dedica al passaggio di consegne fino
-a due giornate, pagate.
+a due giornate, pagate.{{/if}}
 
 ## 11. Risoluzione
 
@@ -300,7 +392,7 @@ dall'articolo 3.3.
 12.4 Se il Professionista lavora con un'Azienda presentata senza passare da rebase e
 senza averlo detto, deve a rebase la percentuale dell'articolo 12.2 su tutti gli importi
 fatturati a quell'azienda nel periodo dell'articolo 12.1, più una penale pari a
-tre volte il Compenso medio mensile dell'ultimo Incarico presso quell'azienda, e
+{{#if contratto.a_canone}}tre volte il Compenso mensile{{else}}tre volte il Compenso medio mensile dell'ultimo Incarico presso quell'azienda{{/if}}, e
 comunque non inferiore a 5.000 euro, salvo il maggior danno.
 
 12.5 A sua volta rebase, per tutta la durata del Contratto e nei 12 mesi successivi, non
@@ -369,8 +461,9 @@ Professionista.
 Contratto.
 
 15.2 Per i danni causati con colpa lieve, la responsabilità del Professionista verso
-rebase non supera, per ciascun Incarico, il Compenso complessivo previsto dalla Lettera
-di incarico o, se l'Incarico dura più di 12 mesi, il Compenso dei suoi primi 12 mesi. Il
+rebase non supera{{#if contratto.a_canone}} il Compenso complessivo previsto dal Contratto o, se il
+Contratto dura più di 12 mesi, il Compenso dei suoi primi 12 mesi{{else}}, per ciascun Incarico, il Compenso complessivo previsto dalla Lettera
+di incarico o, se l'Incarico dura più di 12 mesi, il Compenso dei suoi primi 12 mesi{{/if}}. Il
 limite non vale per il dolo e la colpa grave (articolo 1229 del codice civile), né per
 le violazioni degli articoli 12, 13 e 16 e dell'Allegato A.
 
@@ -451,14 +544,16 @@ Secondo gli articoli 1341 e 1342 del codice civile, il Professionista approva
 specificamente queste clausole:
 
 - 4.4, divieto di farsi sostituire o di affidare il lavoro ad altri;
-- 7.4, sospensione del pagamento della parte di Compenso contestata dal Cliente;
-- 9.1, rinnovo automatico del Contratto ogni 12 mesi;
-- 9.2, recesso di rebase dal Contratto con 30 giorni di preavviso;
-- 10.1, 10.2 e 10.3, recesso di rebase da un Incarico, anche prima della fine del
+{{#if contratto.a_canone}}{{else}}- 7.4, sospensione del pagamento della parte di Compenso contestata dal Cliente;
+{{/if}}{{#if contratto.rinnovo_automatico}}- 9.1, rinnovo automatico del Contratto ogni 12 mesi;
+{{/if}}- 9.2, recesso di rebase dal Contratto con {{contratto.preavviso}} di preavviso;
+{{#if contratto.a_canone}}- 10.1, esclusione di ogni altra somma, compreso il mancato guadagno, alla fine del
+  Contratto;
+{{else}}- 10.1, 10.2 e 10.3, recesso di rebase da un Incarico, anche prima della fine del
   preavviso e durante il periodo di verifica;
 - 10.4, esclusione di ogni altra somma, compreso il mancato guadagno, alla chiusura di un
   Incarico;
-- 11.1, risoluzione di diritto per le violazioni elencate;
+{{/if}}- 11.1, risoluzione di diritto per le violazioni elencate;
 - 12.1, 12.2 e 12.4, limiti al lavoro diretto con le Aziende presentate, percentuale
   dovuta e penale;
 - 15.3, obbligo di tenere indenne rebase;

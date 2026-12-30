@@ -47,6 +47,7 @@ from sqlalchemy.orm import Session
 from pigrocrm.core.activities.service import ActivityService
 from pigrocrm.core.actor import Actor
 from pigrocrm.core.collaborators import frameworks, letters
+from pigrocrm.core.collaborators import terms as contract_terms
 from pigrocrm.core.collaborators.forecast import EngagementForecastService
 from pigrocrm.core.collaborators.letter_service import LetterService
 from pigrocrm.core.collaborators.letters import ENGAGEMENT_LETTER, FRAMEWORK_AGREEMENT
@@ -65,6 +66,7 @@ from pigrocrm.core.collaborators.signing_words import (
     NO_SIGNER_EMAIL,
     cancel_reason,
 )
+from pigrocrm.core.collaborators.terms import ContractTerms
 from pigrocrm.core.config import Settings, get_settings
 from pigrocrm.core.db import today_local
 from pigrocrm.core.documenso.client import (
@@ -76,7 +78,7 @@ from pigrocrm.core.documenso.client import (
     fields_from_blanks,
     outcome_from_envelope,
 )
-from pigrocrm.core.documents.models import Document
+from pigrocrm.core.documents.models import Document, DocumentVersion
 from pigrocrm.core.errors import (
     Conflict,
     DocumensoFailed,
@@ -536,11 +538,19 @@ class SigningService:
         zone = self.settings.timezone
         signed_on = frameworks.local_day(document.signed_at, zone)
         active = frameworks.is_active(document)
-        renewal = (
-            frameworks.next_renewal(signed_on, today_local(self.settings))
-            if active and signed_on is not None
-            else None
-        )
+        renewal: dt.date | None = None
+        last_notice: dt.date | None = None
+        if active and signed_on is not None:
+            today = today_local(self.settings)
+            terms = self._terms_of(document)
+            if terms is None:
+                renewal = frameworks.next_renewal(signed_on, today)
+                last_notice = frameworks.last_notice_day(renewal)
+            else:
+                # The agreement's own term and notice; none for one that does not renew.
+                renewal = contract_terms.next_renewal(terms, signed_on, today)
+                if renewal is not None:
+                    last_notice = contract_terms.last_notice_day(terms, renewal)
         return SignatureRead(
             document_id=document.id,
             kind=document.type,
@@ -557,8 +567,20 @@ class SigningService:
             signed_by_hand=state in ("signed", "notice_served") and document.envelope_id is None,
             active=active,
             renewal=renewal,
-            last_notice_day=frameworks.last_notice_day(renewal) if renewal is not None else None,
+            last_notice_day=last_notice,
         )
+
+    def _terms_of(self, document: Document) -> ContractTerms | None:
+        """The terms a framework agreement was written with, kept by its first version."""
+        if document.type != FRAMEWORK_AGREEMENT:
+            return None
+        written = self.session.scalars(
+            select(DocumentVersion.variables)
+            .where(DocumentVersion.document_id == document.id)
+            .order_by(DocumentVersion.number)
+            .limit(1)
+        ).first()
+        return contract_terms.stored_terms(written)
 
     # ---- admin: refresh, resend, cancel, notice ------------------------------------------------
 
@@ -859,13 +881,15 @@ class SigningService:
         ).first()
 
     def _documents_of(self, engagement_id: UUID, freelancer_id: UUID) -> list[Document]:
-        """The engagement's letter and the freelancer's framework agreements: what a send says."""
+        """The engagement's letter and the freelancer's framework agreements: what a send says. A
+        draft is written to be read and never sent, so a send says nothing of it."""
         return list(
             self.session.scalars(
                 select(Document)
                 .where(
                     Document.customer_id == freelancer_id,
                     Document.deleted_at.is_(None),
+                    Document.signature_state.is_distinct_from("draft"),
                     (Document.engagement_id == engagement_id)
                     | (Document.type == FRAMEWORK_AGREEMENT),
                 )

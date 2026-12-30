@@ -14,6 +14,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from pigrocrm.core.collaborators.models import OBJECTION_MAX_LENGTH, ROLE_MAX_LENGTH
+from pigrocrm.core.collaborators.terms import ContractTerms
 from pigrocrm.core.documents.schemas import DocumentRead
 from pigrocrm.core.validation import SafeStr
 
@@ -305,13 +306,21 @@ class LetterRead(BaseModel):
 
 
 class FrameworkAgreementRequest(BaseModel):
-    """Which regime a framework agreement is written for. Omitted, it follows the freelancer's
-    fiscal kind: `occasional` for an occasional freelancer, `ordinary` otherwise."""
+    """Which regime a framework agreement is written for, and the terms it sets for itself.
+    `letter_type` omitted follows the freelancer's fiscal kind: `occasional` for an occasional
+    freelancer, `ordinary` otherwise. `contract_terms` omitted keeps the text's defaults."""
 
     model_config = ConfigDict(extra="forbid")
 
     letter_type: SafeStr | None = Field(
         default=None, max_length=KIND_MAX_LENGTH, description="ordinary | occasional"
+    )
+    contract_terms: ContractTerms | None = Field(
+        default=None,
+        description=(
+            "A fixed monthly retainer, the term and whether it renews, the notice, the payment "
+            "term and the scope; only a text that reads them accepts them"
+        ),
     )
 
 
@@ -425,14 +434,18 @@ class EngagementDaysReport(BaseModel):
 
 # ---- signature (design § 2, REB-1019) -------------------------------------------------------
 
-SignatureState = Literal["generated", "pending", "sent", "signed", "cancelled", "notice_served"]
+# `draft` is a letter written to be read and never sent (`LetterService.create_draft`).
+SignatureState = Literal[
+    "generated", "pending", "sent", "signed", "cancelled", "notice_served", "draft"
+]
 
 
 class SignatureRead(BaseModel):
     """Where a framework agreement or a letter stands once it has left: its state, when it went
     out and was signed, why it was cancelled, and whether the signed PDF is stored. A framework
     agreement says whether it is active and the next renewal and last day for a notice (the twelve
-    months of article 9.1); the signing link is a capability and is never in a read."""
+    months of article 9.1, or the term and notice it was written with; none for one that does not
+    renew); the signing link is a capability and is never in a read."""
 
     document_id: UUID
     kind: str = Field(description="framework_agreement | engagement_letter")

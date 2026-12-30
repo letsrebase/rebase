@@ -1,12 +1,14 @@
 """The texts the hub rendered, as templates of the `collaborators` module (collaborators design § 1,
 «The documents», and § 7).
 
-The seven texts in `texts/` are the hub's own, byte for byte, in their hub form (flat hyphenated
-keys, `{{se key}}` conditionals): the framework agreements and engagement letters of REB-387 and
-REB-687 with the pay-after-the-client clause of REB-979 (framework 1.1, letter 1.2) unchanged, and
-the freelancer NDA and the company's general terms and proposal of REB-689. `convert_hub_text`
-(`letters.HUB_KEY_MAP`) turns each into the CRM engine's dotted keys when it is seeded; the import
-at the cutover runs the same function over whatever the hub's texts say by then.
+The seven texts in `texts/` came from the hub in its form (flat hyphenated keys, `{{se key}}`
+conditionals): the framework agreements and engagement letters of REB-387 and REB-687 with the
+pay-after-the-client clause of REB-979, and the freelancer NDA and the company's general terms and
+proposal of REB-689. Since the hub stopped carrying them they are the CRM's own: the ordinary
+framework agreement (1.2) reads its own terms (`terms.py`: a fixed monthly retainer, its term, its
+notice, its payment term and its scope) and, with the ordinary letter (1.3), the flat-rate regime
+of the freelancer; both keep the engine's dotted keys and `{{#if}}` blocks as they are, which
+`convert_hub_text` (`letters.HUB_KEY_MAP`) leaves untouched while it still converts the hub's keys.
 
 Seeding follows the rest of the space's defaults: a text is written only while the space has none
 of its kind, so an admin who edited or deleted one never finds the original back.
@@ -37,9 +39,12 @@ from pigrocrm.core.templates.service import TemplateService
 TEXTS = Path(__file__).resolve().parent / "texts"
 
 # The roots the engine's scope fills by itself for these texts: the space's legal entity, the
-# freelancer, the client, the engagement and the signature blocks. Everything else a text reads at
-# the top level is a field the admin writes for each letter.
-SCOPE_ROOTS = frozenset({"emittente", "professionista", "cliente", "incarico", "firma", "oggi"})
+# freelancer, the client, the engagement, the framework agreement's own terms (`terms.py`) and the
+# signature blocks. Everything else a text reads at the top level is a field the admin writes for
+# each letter.
+SCOPE_ROOTS = frozenset(
+    {"emittente", "professionista", "cliente", "incarico", "contratto", "firma", "oggi"}
+)
 
 
 @dataclass(frozen=True)

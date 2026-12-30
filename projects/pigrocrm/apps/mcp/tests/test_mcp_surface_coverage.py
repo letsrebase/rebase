@@ -1279,6 +1279,10 @@ _COVERED_OR_HUMAN: dict[Method, str] = {
     ("LetterService", "create_framework_agreement"): (
         "REB-1018: same as `create_letter`, for the freelancer's framework agreement"
     ),
+    ("LetterService", "create_draft"): (
+        "the unsigned draft of a framework agreement, a retainer contract or an engagement letter: "
+        "the body of `create_document_from_template` on a letter template, which an agent calls"
+    ),
     ("LetterService", "freelancer"): (
         "REB-1019: the freelancer's organization row, read by the signing service for the letter "
         "it sends: a lookup inside `send_engagement_for_signature`, no act of its own"

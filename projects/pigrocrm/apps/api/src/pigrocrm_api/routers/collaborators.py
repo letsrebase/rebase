@@ -347,9 +347,10 @@ def preview_framework_agreement(
     storage: StorageDep,
     settings: SettingsDep,
 ) -> LetterPreview:
-    """The freelancer's framework agreement as it would be written now. Nothing is stored."""
+    """The freelancer's framework agreement as it would be written now, with the terms it would
+    set for itself. Nothing is stored."""
     return LetterService(session, storage, settings).preview_framework_agreement(
-        freelancer_id, data.letter_type, actor
+        freelancer_id, data.letter_type, actor, data.contract_terms
     )
 
 
@@ -366,10 +367,10 @@ def create_framework_agreement(
     storage: StorageDep,
     settings: SettingsDep,
 ) -> LetterRead:
-    """Writes the freelancer's framework agreement as a document. It hangs on no engagement; a
-    freelancer holds one of each regime."""
+    """Writes the freelancer's framework agreement as a document, with the terms it sets for
+    itself. It hangs on no engagement; a freelancer holds one of each regime."""
     return LetterService(session, storage, settings).create_framework_agreement(
-        freelancer_id, data.letter_type, actor
+        freelancer_id, data.letter_type, actor, data.contract_terms
     )
 
 

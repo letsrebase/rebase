@@ -1,8 +1,8 @@
 ---
 title: Lettera di incarico
 subtitle: "n. {{numero}}, secondo il Contratto quadro firmato il {{data-contratto-quadro}}"
-version: "1.2"
-date: 9 novembre 2026
+version: "1.3"
+date: 30 dicembre 2026
 status: final
 ---
 
@@ -49,7 +49,7 @@ quadro). Il coordinamento qui sopra è stabilito di comune accordo ed è il solo
 | Voce                          | Condizione                                                       |
 |-------------------------------|------------------------------------------------------------------|
 | Modalità                      | {{modalita}}                                                     |
-| Compenso, IVA esclusa         | {{compenso}} {{unita}}                                           |
+| {{#if professionista.forfettario}}Compenso{{else}}Compenso, IVA esclusa{{/if}} | {{compenso}} {{unita}}                                           |
 | Lavoro festivo o fuori fascia | {{lavoro-extra}}                                                 |
 | Spese                         | {{spese}}                                                        |
 | Pagamento                     | {{termine-pagamento}}                                            |
@@ -58,7 +58,11 @@ quadro). Il coordinamento qui sopra è stabilito di comune accordo ed è il solo
 Il Compenso è concordato a partire dalla tariffa giornaliera che il Professionista ha
 chiesto (articolo 5 del Contratto quadro). Il Professionista invia il Rendiconto e
 fattura a rebase come dice l'articolo 6 del Contratto quadro.
-
+{{#if professionista.forfettario}}
+**Regime forfettario.** Il Professionista applica il regime forfettario: il Compenso è
+un'operazione effettuata ai sensi dell'art. 1, commi 54-89, L. 190/2014 e s.m.i., non
+soggetta a IVA né a ritenuta d'acconto, e rebase lo paga per intero.
+{{/if}}
 <!-- REB-979: the pay-on-collection clause was written on 2026-11-09 and awaits the overall legal review of the contracts. -->
 
 {{se giorni-incasso}}

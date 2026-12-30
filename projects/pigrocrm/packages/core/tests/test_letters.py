@@ -143,9 +143,10 @@ def test_every_text_converts_parses_and_keeps_no_flat_key(seed) -> None:  # type
 def test_the_texts_carry_the_versions_and_the_collection_clause_unchanged() -> None:
     by_file = {seed.file: seed_body(seed) for seed in SEEDS}
     versions = {name: letters.front_matter(body) for name, body in by_file.items()}
-    # Framework 1.1 and letter 1.2 carry the pay-after-the-client clause of REB-979.
-    assert versions["framework-agreement"]["version"] == "1.1"
-    assert versions["engagement-letter"]["version"] == "1.2"
+    # Framework 1.2 and letter 1.3 carry the pay-after-the-client clause of REB-979, and read
+    # the agreement's own terms and the flat-rate regime.
+    assert versions["framework-agreement"]["version"] == "1.2"
+    assert versions["engagement-letter"]["version"] == "1.3"
     assert versions["engagement-letter"]["status"] == "final"
     assert versions["freelancer-nda"]["status"] == "draft"
     letter = by_file["engagement-letter"]
@@ -221,7 +222,7 @@ def test_a_letter_typesets_with_the_fee_the_term_and_blank_lines_for_what_is_mis
     compiled = compile_text(_letter_text(), _scope())
     rendered = typeset(compiled, "rebase S.r.l.", Settings())
     assert rendered.pdf.startswith(b"%PDF-")
-    assert rendered.version == "1.2" and rendered.draft is False
+    assert rendered.version == "1.3" and rendered.draft is False
     words = " ".join(_words(rendered.pdf).split())
     assert "450,00 €" in words and "30 giorni data fattura fine mese" in words
     assert "Ada Lovelace" in words and "Mario Rossi" in words and "Acme S.r.l." in words

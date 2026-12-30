@@ -19,6 +19,7 @@ from pigrocrm.core.collaborators.schemas import (
 )
 from pigrocrm.core.collaborators.service import EngagementService, FreelancerService
 from pigrocrm.core.collaborators.signing import SigningService
+from pigrocrm.core.collaborators.terms import ContractTerms
 from pigrocrm.core.documenso.client import signing_configured
 from pigrocrm.core.errors import SigningUnavailable, ValidationFailed
 from pigrocrm_mcp.context import McpContext
@@ -60,10 +61,16 @@ def preview_letter(
 
 
 def preview_framework_agreement(
-    context: McpContext, freelancer_id: str, letter_type: str | None
+    context: McpContext,
+    freelancer_id: str,
+    letter_type: str | None,
+    contract_terms: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     found = LetterService(context.session, context.storage).preview_framework_agreement(
-        _required_uuid("freelancer_id", freelancer_id), letter_type, context.actor
+        _required_uuid("freelancer_id", freelancer_id),
+        letter_type,
+        context.actor,
+        ContractTerms.model_validate(contract_terms) if contract_terms is not None else None,
     )
     return found.model_dump(mode="json")
 

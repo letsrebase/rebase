@@ -160,7 +160,7 @@ def test_an_engagements_letter_renders_with_its_facts_and_no_client_price(world:
     assert (preview.kind, preview.letter_type, preview.text_version) == (
         "engagement_letter",
         "ordinary",
-        "1.2",
+        "1.3",
     )
     assert preview.draft is False and preview.number == engagement.letter_number
     assert preview.pdf.startswith(b"%PDF-")
@@ -255,7 +255,7 @@ def test_a_stored_letter_is_a_document_of_the_freelancer_written_once(
     )
     assert (document.letter_type, document.text_version, document.current_version) == (
         "ordinary",
-        "1.2",
+        "1.3",
         1,
     )
     assert stored.number == engagement.letter_number and engagement.letter_number in document.title
@@ -291,9 +291,12 @@ def test_a_stored_letter_needs_the_freelancers_tax_data_and_a_draft_engagement(
 
 def test_the_administrators_fields_cannot_shadow_what_the_records_say(world: World) -> None:
     engagement = world.engagement(world.freelancer())
-    for name in ("emittente", "professionista", "incarico", "firma", "cliente"):
+    for name in ("emittente", "professionista", "incarico", "firma", "cliente", "contratto"):
         with pytest.raises(ValidationFailed, match="dall'incarico"):
             world.letters.preview_letter(engagement.id, {name: "falso"}, ADMIN)
+    # The terms of a framework agreement are given as terms, never typed as a field.
+    with pytest.raises(ValidationFailed, match="contract_terms"):
+        world.letters.preview_letter(engagement.id, {"contract_terms": "falso"}, ADMIN)
     with pytest.raises(ValidationFailed, match="minuscole"):
         world.letters.preview_letter(engagement.id, {"Periodo-Verifica": "x"}, ADMIN)
     with pytest.raises(ValidationFailed, match="caratteri"):
@@ -332,7 +335,7 @@ def test_a_framework_agreement_hangs_on_the_freelancer_and_a_regime_has_one(
     assert (preview.kind, preview.letter_type, preview.text_version) == (
         "framework_agreement",
         "ordinary",
-        "1.1",
+        "1.2",
     )
     assert "Ada Lovelace" in preview.markdown and "Mario Rossi" in preview.markdown
 

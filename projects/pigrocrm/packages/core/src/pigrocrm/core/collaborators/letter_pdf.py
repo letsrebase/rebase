@@ -148,7 +148,13 @@ def compile_text(body: str, scope: Mapping[str, Any]) -> Compiled:
 
     The front matter is YAML, where the engine's Markdown escaping would be an error (a backslash
     in a double-quoted string), so its fields are escaped for YAML and the rest of the text for
-    Markdown."""
+    Markdown.
+
+    Every field the text prints gets its sentinel, in either branch of an `{{#if}}`; only the ones
+    the render kept are blanks, so a field of a clause the text leaves out (a retainer's monthly
+    fee in an agreement paid letter by letter) is neither listed as blank nor taken for one pandoc
+    lost. A clause is chosen by a flag and never by the value it prints, since the sentinel makes
+    an empty value read as true."""
     body = body.replace("[[", _PROPOSAL_OPEN).replace("]]", _PROPOSAL_CLOSE)
     nodes = parse_template(body)
     filled: dict[str, Any] = {
@@ -165,7 +171,8 @@ def compile_text(body: str, scope: Mapping[str, Any]) -> Compiled:
     markdown = render_template(head, _yaml_safe(filled), context="plain") + render_template(
         rest, filled
     )
-    return Compiled(markdown, labels, check_front_matter(markdown))
+    printed = {sentinel: label for sentinel, label in labels.items() if sentinel in markdown}
+    return Compiled(markdown, printed, check_front_matter(markdown))
 
 
 def _typst_string(text: str) -> str:

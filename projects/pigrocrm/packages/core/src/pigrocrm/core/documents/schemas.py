@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from pigrocrm.core.collaborators.terms import ContractTerms
 from pigrocrm.core.db import CURSOR_MAX_LENGTH, SortDirection, SortSpec, SortWhitelist
 from pigrocrm.core.documents.models import Document
 from pigrocrm.core.validation import SafeStr
@@ -157,11 +158,26 @@ class DocumentPage(BaseModel):
 
 
 class DocumentFromTemplate(BaseModel):
-    """One call: pick a template, fill its variables, get a document with a PDF."""
+    """One call: pick a template, fill its variables, get a document with a PDF.
+
+    A framework agreement or engagement letter template writes an unsigned draft of the
+    freelancer (`customer_id`, or the freelancer of `engagement_id` for a letter) that is never
+    sent for signature; `contract_terms` is read by a framework agreement only."""
 
     template_id: UUID
     customer_id: UUID | None = None
     deal_id: UUID | None = None
+    engagement_id: UUID | None = Field(
+        default=None,
+        description="The engagement an engagement letter draft is written for; letters only",
+    )
+    contract_terms: ContractTerms | None = Field(
+        default=None,
+        description=(
+            "A framework agreement's own terms: a fixed monthly retainer, the term and whether it "
+            "renews, the notice, the payment term and the scope; framework agreements only"
+        ),
+    )
     # The legal entity the document speaks for when it is not its owner's: a contract's register
     # signs as the contract's legal entity, which a customer moved since no longer shares.
     legal_entity_id: UUID | None = None

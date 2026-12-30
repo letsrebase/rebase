@@ -138,6 +138,7 @@ export const PAYLOAD_KEY_LABELS: Record<string, string> = {
   kind: 'Tipo',
   engagement_id: 'Incarico',
   letter_type: 'Regime della lettera',
+  draft: 'Bozza non firmata',
   signature_state: 'Stato della firma',
   envelope_id: 'Busta di firma',
   envelope_item_id: 'File della busta di firma',

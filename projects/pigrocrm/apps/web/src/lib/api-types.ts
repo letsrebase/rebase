@@ -1297,7 +1297,10 @@ export interface paths {
         /**
          * Create From Template
          * @description Renders synchronously: a few pages compose in well under a second, and a job
-         *     queue is complexity that does not pay for itself today (spec 6).
+         *     queue is complexity that does not pay for itself today (spec 6). A framework agreement
+         *     or engagement letter template writes an unsigned draft of the freelancer, never sent for
+         *     signature: `customer_id` names the freelancer, `engagement_id` the engagement of a
+         *     letter, and `contract_terms` a framework agreement's own terms.
          */
         post: operations["create_from_template_api_documents_from_template_post"];
         delete?: never;
@@ -5953,7 +5956,8 @@ export interface paths {
         put?: never;
         /**
          * Preview Framework Agreement
-         * @description The freelancer's framework agreement as it would be written now. Nothing is stored.
+         * @description The freelancer's framework agreement as it would be written now, with the terms it would
+         *     set for itself. Nothing is stored.
          */
         post: operations["preview_framework_agreement_api_freelancers__freelancer_id__framework_agreement_preview_post"];
         delete?: never;
@@ -5973,8 +5977,8 @@ export interface paths {
         put?: never;
         /**
          * Create Framework Agreement
-         * @description Writes the freelancer's framework agreement as a document. It hangs on no engagement; a
-         *     freelancer holds one of each regime.
+         * @description Writes the freelancer's framework agreement as a document, with the terms it sets for
+         *     itself. It hangs on no engagement; a freelancer holds one of each regime.
          */
         post: operations["create_framework_agreement_api_freelancers__freelancer_id__framework_agreement_post"];
         delete?: never;
@@ -10414,6 +10418,66 @@ export interface components {
             status: "draft" | "active" | "terminated" | "expired";
         };
         /**
+         * ContractTerms
+         * @description What a framework agreement sets for itself instead of its text's defaults. Every field left
+         *     out keeps the default: twelve months from the signature renewed by themselves, thirty days'
+         *     notice, payment at thirty days end of month, a fee agreed letter by letter.
+         */
+        ContractTerms: {
+            /**
+             * Monthly Fee
+             * @description A fixed monthly retainer in euro: the fee no longer depends on days or hours worked, and invoicing waits for no report or approval
+             */
+            monthly_fee?: number | string | null;
+            /**
+             * Months
+             * @description How many months the retainer is paid for; required with it
+             */
+            months?: number | null;
+            /**
+             * Starts On
+             * @description First day of the agreement
+             */
+            starts_on?: string | null;
+            /**
+             * Ends On
+             * @description Last day of the agreement
+             */
+            ends_on?: string | null;
+            /**
+             * Auto Renewal
+             * @description false: the agreement ends at its term and does not renew
+             * @default true
+             */
+            auto_renewal: boolean;
+            /**
+             * Notice Days
+             * @description Notice either party gives to withdraw, in days
+             */
+            notice_days?: number | null;
+            /**
+             * Notice Months
+             * @description Notice either party gives to withdraw, in months
+             */
+            notice_months?: number | null;
+            /**
+             * Payment Days
+             * @description Payment term, days from invoice
+             */
+            payment_days?: number | null;
+            /**
+             * Payment End Of Month
+             * @description The payment term counts from the end of the invoice's month
+             * @default false
+             */
+            payment_end_of_month: boolean;
+            /**
+             * Scope
+             * @description What the work covers, naming its clients or projects
+             */
+            scope?: string | null;
+        };
+        /**
          * ContractUpdate
          * @description A partial patch of everything `ContractCreate` writes except the customer, which
          *     a contract never changes. `status` is absent: it moves through `ContractStateChange`
@@ -11315,6 +11379,10 @@ export interface components {
         /**
          * DocumentFromTemplate
          * @description One call: pick a template, fill its variables, get a document with a PDF.
+         *
+         *     A framework agreement or engagement letter template writes an unsigned draft of the
+         *     freelancer (`customer_id`, or the freelancer of `engagement_id` for a letter) that is never
+         *     sent for signature; `contract_terms` is read by a framework agreement only.
          */
         DocumentFromTemplate: {
             /**
@@ -11326,6 +11394,13 @@ export interface components {
             customer_id?: string | null;
             /** Deal Id */
             deal_id?: string | null;
+            /**
+             * Engagement Id
+             * @description The engagement an engagement letter draft is written for; letters only
+             */
+            engagement_id?: string | null;
+            /** @description A framework agreement's own terms: a fixed monthly retainer, the term and whether it renews, the notice, the payment term and the scope; framework agreements only */
+            contract_terms?: components["schemas"]["ContractTerms"] | null;
             /** Legal Entity Id */
             legal_entity_id?: string | null;
             /** Title */
@@ -11561,7 +11636,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "generated" | "pending" | "sent" | "signed" | "cancelled" | "notice_served";
+            state: "generated" | "pending" | "sent" | "signed" | "cancelled" | "notice_served" | "draft";
             /** Customer */
             customer: string | null;
             /** Start */
@@ -13798,8 +13873,9 @@ export interface components {
         };
         /**
          * FrameworkAgreementRequest
-         * @description Which regime a framework agreement is written for. Omitted, it follows the freelancer's
-         *     fiscal kind: `occasional` for an occasional freelancer, `ordinary` otherwise.
+         * @description Which regime a framework agreement is written for, and the terms it sets for itself.
+         *     `letter_type` omitted follows the freelancer's fiscal kind: `occasional` for an occasional
+         *     freelancer, `ordinary` otherwise. `contract_terms` omitted keeps the text's defaults.
          */
         FrameworkAgreementRequest: {
             /**
@@ -13807,6 +13883,8 @@ export interface components {
              * @description ordinary | occasional
              */
             letter_type?: string | null;
+            /** @description A fixed monthly retainer, the term and whether it renews, the notice, the payment term and the scope; only a text that reads them accepts them */
+            contract_terms?: components["schemas"]["ContractTerms"] | null;
         };
         /** FreelancerAvailability */
         FreelancerAvailability: {
@@ -20585,7 +20663,8 @@ export interface components {
          * @description Where a framework agreement or a letter stands once it has left: its state, when it went
          *     out and was signed, why it was cancelled, and whether the signed PDF is stored. A framework
          *     agreement says whether it is active and the next renewal and last day for a notice (the twelve
-         *     months of article 9.1); the signing link is a capability and is never in a read.
+         *     months of article 9.1, or the term and notice it was written with; none for one that does not
+         *     renew); the signing link is a capability and is never in a read.
          */
         SignatureRead: {
             /**
@@ -20610,7 +20689,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "generated" | "pending" | "sent" | "signed" | "cancelled" | "notice_served";
+            state: "generated" | "pending" | "sent" | "signed" | "cancelled" | "notice_served" | "draft";
             /** Sent At */
             sent_at: string | null;
             /** Signed At */
