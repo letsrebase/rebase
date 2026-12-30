@@ -117,66 +117,6 @@ code {
   overflow-wrap: anywhere;
 }
 
-/* The one table of the site, on startup.html: a row per item the law lists, the item on
-   the left and what was filed on the right. On a phone each row stacks, since the company
-   purpose is a page of text and half a phone's width would make it three. */
-.facts {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: start;
-}
-
-.facts :is(th, td) {
-  padding-block: 0.75rem;
-  border-top-width: 2px;
-  text-align: start;
-  vertical-align: top;
-}
-
-.facts th {
-  padding-inline-end: 1.5rem;
-  font-weight: 500;
-}
-
-.facts th:first-child {
-  width: 34%;
-}
-
-/* One size and one ink for every value, whether the cell is a line or paragraphs. */
-.facts :is(p, li) {
-  font-size: inherit;
-  color: inherit;
-}
-
-.facts :is(p, ol) + :is(p, ol) {
-  margin-top: 0.75rem;
-}
-
-.facts ol {
-  padding-inline-start: 1.5rem;
-}
-
-.facts li + li {
-  margin-top: 0.5rem;
-}
-
-@media (max-width: 40rem) {
-  .facts thead {
-    display: none;
-  }
-
-  .facts :is(th:first-child, td) {
-    display: block;
-    width: auto;
-    padding-inline-end: 0;
-  }
-
-  .facts td {
-    padding-top: 0;
-    border-top-width: 0;
-  }
-}
-
 /* --- Header: the brand and one link, both real controls on the field. */
 .top {
   display: flex;
@@ -235,7 +175,7 @@ footer .quiet-link + .quiet-link {
 }
 
 /* What an Italian srl has to show on its site (art. 2250 c.c., art. 35 DPR 633/72):
-   one quiet line under the footer links, on every page that carries this stylesheet.
+   one quiet line under the footer links, on the four pages that carry this stylesheet.
    The two decks put the same line on their closing slide. It is plain text, so it
    wraps at the spaces and never forces a sideways scroll on a phone. On the home page
    the footer sits on the field, so the line carries the page's own ground behind it,

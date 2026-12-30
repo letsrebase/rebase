@@ -10,7 +10,7 @@ doing.
 
 ## No framework, and that is the requirement
 
-No React, no Tailwind, no router, no CSS framework. Eight HTML pages, eight scripts,
+No React, no Tailwind, no router, no CSS framework. Seven HTML pages, eight scripts,
 four stylesheets, and a build that takes about 300 milliseconds. This is the first
 thing a visitor loads and it must not drag an application bundle behind it. A dependency
 added here has to justify itself against that, and "the CRM already uses it" is not a
@@ -49,7 +49,7 @@ silently thinner site.
 
 `src/landing.css`, `src/landing.js` and the three `landing-*.test.ts` files are named
 after the landing page, `index.html`, which is PigroCRM's own page and shares its
-stylesheet with `/privacy`, `/terms` and `/startup`. The **project** was renamed from `landing` to
+stylesheet with `/privacy` and `/terms`. The **project** was renamed from `landing` to
 `website` on 2026-09-09 because it is the whole site; the page inside it did not go
 anywhere. The community page, `src/community.*`, is gone (REB-72): `/community`
 301s to `/` now, and its older name `/orbiters` is a 404 since 2026-10-20 (REB-670).
