@@ -84,13 +84,7 @@ variable "vault_admins" {
 }
 
 variable "ops_image" {
-  description = "Image of the maintenance shell (infra/azure/ops), by digest. Null leaves the shell out, which is right until the registry holds it."
-  type        = string
-  default     = null
-}
-
-variable "registry_id" {
-  description = "Container registry the maintenance shell is pulled from."
+  description = "Image of the maintenance shell (infra/azure/ops), by digest, public. Null leaves the shell out, which is right until the image exists."
   type        = string
   default     = null
 }

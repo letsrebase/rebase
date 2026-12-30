@@ -8,7 +8,7 @@ the origin (`docs/architecture.md` § Where it runs) until each name moves.
 | Directory | What it declares | Applied by |
 |---|---|---|
 | `bootstrap/` | the storage account that holds every state file | a founder, once |
-| `platform/` | the network, the App Service plan, PostgreSQL, the logs, the alerts, the registry, the budget | a founder |
+| `platform/` | the network, the App Service plan, PostgreSQL, the logs, the alerts, the budget | a founder |
 | `apps/` | the hub with the website, the CRM, Documenso, Vaultwarden | a founder |
 | `ci/` | the machine private repositories run CI on, and what wakes it | a founder |
 | `modules/` | what the roots above are made of, and what other repositories use by commit | nobody |
@@ -35,10 +35,10 @@ month.
 |---|---|---|
 | rebase: App Service B2, every production app and every preview | 24 | 24 |
 | rebase: PostgreSQL B1ms with 32 GB | 17 | 15, with a one-year commitment |
-| Container registry, for rebase and Rividi | 5 | 5 |
+| Images, in GitHub's registry | 0 | 0 |
 | Rividi, on a platform of its own (`letsrebase/point`) | 54 | 41, with its Redis beside the API and the same commitment |
 | CI machine on Spot, about 80 hours | 10 | 10 |
-| **Total** | **110** | **95** |
+| **Total** | **105** | **90** |
 
 One platform per owner, on purpose: rebase's here, Rividi's in its own repository, one for
 the founder-owned products and one for Vera, the last two not described yet and not counted
@@ -83,11 +83,10 @@ and kept in the shared drive.
    `backend.hcl` in each root. Then add `backend "azurerm" { key = "bootstrap.tfstate" }` to
    its `terraform` block and `terraform init -migrate-state -backend-config=backend.hcl`.
 2. **The platform.** In `platform/`: `init -backend-config=backend.hcl`, `apply`.
-3. **The shell.** `az acr login --name <registry>`, then `docker build` and `docker push` of
-   `infra/azure/ops` as `<registry>.azurecr.io/ops:1`, then `apply` again with `ops_image`
-   set to the digest it printed. The registry gives permissions per repository: whoever
-   pushes needs the role "Container Registry Repository Writer". Not `az acr build`: its
-   runs are paused for subscriptions on free credits.
+3. **The shell.** `docker build` and `docker push` of `infra/azure/ops` as
+   `ghcr.io/letsrebase/azure-ops:1`, signed in to `ghcr.io` with a token that may write
+   packages. A new package is private: make it public on its page. Then `apply` again with
+   `ops_image` set to the digest it printed.
 4. **The ground under each app.** In `apps/`, with `images` empty.
 5. **The databases.** `az webapp ssh --resource-group rebase-platform --name rebase-ops`,
    then the commands of the output `db_create`, one by one. Safe to repeat.
@@ -114,6 +113,28 @@ vault, whose permissions take a minute to spread: run it again. **If it stops af
 password and before storing its copy** (the server and `postgres-admin-password`, or
 `*-role-password` and its URLs), the two no longer match and nothing says so until `db-create`
 or the app is refused: rotate that password as below.
+
+## The images
+
+They are in GitHub's registry (`ghcr.io`), pushed by each repository's own workflow with the
+token GitHub gives it. Images are free there, storage and traffic, and [GitHub promises a
+month's notice](https://docs.github.com/en/billing/concepts/product-billing/github-packages)
+before that changes.
+
+**rebase's are public**, like the code they are built from, so Azure pulls them with no
+account. Nothing private may enter one, a build argument included.
+
+**A private repository's need an account to pull them.** GitHub's registry accepts only a
+classic token, which reads every package its owner can read. So the token belongs to an
+account made for this, a member of nothing, with read access to those packages. It has the
+scope `read:packages` and no expiry: an expired one is noticed when an app restarts and
+cannot come back. `modules/web-app` takes it as `registry_username` and `registry_token`:
+
+```sh
+TF_VAR_registry_token=... terraform apply
+```
+
+Terraform hands it to Azure and writes it nowhere, so every `apply` needs it.
 
 ## The database, for a person
 

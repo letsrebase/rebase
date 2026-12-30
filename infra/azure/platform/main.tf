@@ -1,4 +1,4 @@
-# rebase's own platform: what its products share, the container registry, and the budget.
+# rebase's own platform: what its products share, and the budget.
 
 terraform {
   required_version = ">= 1.11"
@@ -20,7 +20,6 @@ provider "azurerm" {
   subscription_id                 = var.subscription_id
   resource_provider_registrations = "none"
   resource_providers_to_register = [
-    "Microsoft.ContainerRegistry",
     "Microsoft.DBforPostgreSQL",
     "Microsoft.Insights",
     "Microsoft.KeyVault",
@@ -40,11 +39,6 @@ variable "name" {
   description = "Platform name, the prefix of everything on it."
   type        = string
   default     = "rebase"
-}
-
-variable "registry_name" {
-  description = "Container registry name: global, letters and digits only."
-  type        = string
 }
 
 variable "founders" {
@@ -69,7 +63,7 @@ variable "budget_start" {
 }
 
 variable "ops_image" {
-  description = "Maintenance shell, by digest. Null on the first apply, before the registry holds it."
+  description = "Maintenance shell, by digest. Null until the image is pushed."
   type        = string
   default     = null
 }
@@ -77,9 +71,8 @@ variable "ops_image" {
 module "platform" {
   source = "../modules/platform"
 
-  name        = var.name
-  tags        = { product = "platform" }
-  registry_id = azurerm_container_registry.this.id
+  name = var.name
+  tags = { product = "platform" }
 
   # Production and previews on one plan, rebase's products only. Azure keeps about 1.1 GB of
   # it whatever its size: B2 leaves 2.4 GB, B3 5.9 GB, and changing one for the other is this line.
@@ -94,25 +87,6 @@ module "platform" {
   alert_emails = var.alert_emails
   vault_admins = var.founders
   ops_image    = var.ops_image
-}
-
-resource "azurerm_resource_group" "registry" {
-  name     = "${var.name}-registry"
-  location = "swedencentral"
-  tags     = { managed_by = "terraform", product = "platform" }
-}
-
-# One registry for public and private repositories: App Service pulls with its own identity,
-# where GitHub's registry would need a person's token for every private image.
-resource "azurerm_container_registry" "this" {
-  name                = var.registry_name
-  resource_group_name = azurerm_resource_group.registry.name
-  location            = azurerm_resource_group.registry.location
-  sku                 = "Basic"
-  admin_enabled       = false
-  # Permissions per repository, so that each environment reaches its own images only.
-  role_assignment_mode = "AbacRepositoryPermissions"
-  tags                 = { managed_by = "terraform", product = "platform" }
 }
 
 resource "azurerm_consumption_budget_subscription" "this" {
@@ -140,12 +114,4 @@ resource "azurerm_consumption_budget_subscription" "this" {
 output "platform" {
   description = "Input of every app on this platform."
   value       = module.platform.platform
-}
-
-output "registry" {
-  description = "Registry id and login server."
-  value = {
-    id           = azurerm_container_registry.this.id
-    login_server = azurerm_container_registry.this.login_server
-  }
 }

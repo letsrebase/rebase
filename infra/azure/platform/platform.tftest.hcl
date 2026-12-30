@@ -8,7 +8,6 @@ mock_provider "azurerm" {
 
 variables {
   subscription_id = "00000000-0000-0000-0000-000000000000"
-  registry_name   = "rebaseregistry"
   founders        = { one = "00000000-0000-0000-0000-000000000004" }
   alert_emails    = { one = "someone@example.com" }
   budget_start    = "2027-02-01T00:00:00Z"
@@ -20,10 +19,6 @@ run "first_apply_has_no_shell" {
   assert {
     condition     = module.platform.vault_name == "rebase-platform"
     error_message = "The vault takes the platform's name."
-  }
-  assert {
-    condition     = azurerm_container_registry.this.admin_enabled == false
-    error_message = "The registry must have no shared password."
   }
   assert {
     condition     = length(azurerm_consumption_budget_subscription.this.notification) == 4

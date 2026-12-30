@@ -62,7 +62,6 @@ module "pigrocrm" {
   product      = "pigrocrm"
   environment  = each.key
   platform     = module.platform.platform
-  registry_id  = data.azurerm_container_registry.this.id
   vault_admins = var.founders
   github       = { subject_prefix = local.repository, environment = "pigrocrm-${each.key}" }
 }
