@@ -11,6 +11,7 @@ variables {
     resource_group_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rebase-x-production"
     vault             = { id = "v", name = "rebase-x-prod" }
     runtime           = { id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/g/providers/Microsoft.ManagedIdentity/userAssignedIdentities/i", client_id = "c", principal_id = "p" }
+    private_images    = false
     tags              = {}
   }
   platform = {
@@ -66,35 +67,30 @@ run "public_images_need_no_account" {
   command = plan
 
   assert {
-    condition     = alltrue([for c in azapi_resource.container : c.body.properties.authType == "Anonymous" && c.body.properties.userName == null])
+    condition     = alltrue([for c in azapi_resource.container : c.body.properties.authType == "Anonymous" && c.body.properties.userManagedIdentityClientId == null])
     error_message = "A public image is pulled by nobody in particular."
   }
 }
 
-run "private_images_name_their_reader" {
+run "private_images_use_the_apps_identity" {
   command = plan
 
   variables {
-    registry_username = "a-reader"
-    registry_token    = "not-a-token"
+    app = {
+      name              = "rebase-x-production"
+      environment       = "production"
+      resource_group    = "rebase-x-production"
+      resource_group_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rebase-x-production"
+      vault             = { id = "v", name = "rebase-x-prod" }
+      runtime           = { id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/g/providers/Microsoft.ManagedIdentity/userAssignedIdentities/i", client_id = "c", principal_id = "p" }
+      private_images    = true
+      tags              = {}
+    }
   }
   assert {
-    condition     = alltrue([for c in azapi_resource.container : c.body.properties.authType == "UserCredentials" && c.body.properties.userName == "a-reader"])
-    error_message = "Every container of a private app signs in to the registry."
+    condition     = alltrue([for c in azapi_resource.container : c.body.properties.authType == "UserAssigned" && c.body.properties.userManagedIdentityClientId == "c"])
+    error_message = "Every container of a private app signs in to the registry as the app."
   }
-  assert {
-    condition     = !strcontains(jsonencode([for c in azapi_resource.container : c.body]), "not-a-token")
-    error_message = "The token must stay out of the body, which the state keeps."
-  }
-}
-
-run "a_reader_without_a_token" {
-  command = plan
-
-  variables {
-    registry_username = "a-reader"
-  }
-  expect_failures = [var.registry_token]
 }
 
 run "two_containers_on_one_port" {

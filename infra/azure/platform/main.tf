@@ -1,4 +1,4 @@
-# rebase's own platform: what its products share, and the budget.
+# rebase's own platform: what its products share, the registry of private images, and the budget.
 
 terraform {
   required_version = ">= 1.11"
@@ -20,6 +20,7 @@ provider "azurerm" {
   subscription_id                 = var.subscription_id
   resource_provider_registrations = "none"
   resource_providers_to_register = [
+    "Microsoft.ContainerRegistry",
     "Microsoft.DBforPostgreSQL",
     "Microsoft.Insights",
     "Microsoft.KeyVault",
@@ -39,6 +40,11 @@ variable "name" {
   description = "Platform name, the prefix of everything on it."
   type        = string
   default     = "rebase"
+}
+
+variable "registry_name" {
+  description = "Container registry name: global, letters and digits only."
+  type        = string
 }
 
 variable "founders" {
@@ -74,19 +80,40 @@ module "platform" {
   name = var.name
   tags = { product = "platform" }
 
-  # Production and previews on one plan, rebase's products only. Azure keeps about 1.1 GB of
-  # it whatever its size: B2 leaves 2.4 GB, B3 5.9 GB, and changing one for the other is this line.
-  plan_sku = "B2"
+  # Production and previews of every product but Rividi. Azure keeps about 1.1 GB of the plan
+  # whatever its size: B2 leaves 2.4 GB, B3 5.9 GB, and changing one for the other is this line.
+  plan_sku = "B3"
 
-  # The limits of db_create add up to 75, under the 135 that 15 reserved connections leave.
-  # The CRM's request role is made by the app and has no limit of its own.
+  # The limits of db_create add up to 75 here and 44 in the roots of Canonry, Embertold,
+  # sazio and tata, under the 135 that 15 reserved connections leave. The CRM's request role
+  # is made by the app and has no limit of its own.
   postgres_sku             = "B_Standard_B1ms"
   postgres_max_connections = 150
-  postgres_extensions      = ["btree_gist", "pg_trgm", "pgcrypto"]
+  postgres_extensions      = ["btree_gin", "btree_gist", "pg_trgm", "pgcrypto", "vector"]
 
   alert_emails = var.alert_emails
   vault_admins = var.founders
   ops_image    = var.ops_image
+}
+
+resource "azurerm_resource_group" "registry" {
+  name     = "${var.name}-registry"
+  location = "swedencentral"
+  tags     = { managed_by = "terraform", product = "platform" }
+}
+
+# The images of private repositories, Rividi's included: App Service pulls them with the app's
+# own identity, where GitHub's registry would need an account and a token that must never
+# expire. Public repositories push to ghcr.io, and nothing of theirs is here.
+resource "azurerm_container_registry" "this" {
+  name                = var.registry_name
+  resource_group_name = azurerm_resource_group.registry.name
+  location            = azurerm_resource_group.registry.location
+  sku                 = "Basic"
+  admin_enabled       = false
+  # Permissions per repository, so that each environment reaches its own images only.
+  role_assignment_mode = "AbacRepositoryPermissions"
+  tags                 = { managed_by = "terraform", product = "platform" }
 }
 
 resource "azurerm_consumption_budget_subscription" "this" {

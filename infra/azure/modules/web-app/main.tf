@@ -29,6 +29,7 @@ variable "app" {
     resource_group_id = string
     vault             = object({ id = string, name = string })
     runtime           = object({ id = string, client_id = string, principal_id = string })
+    private_images    = bool
     tags              = map(string)
   })
 }
@@ -54,25 +55,6 @@ variable "secrets" {
   description = "Setting name to the name of a secret in the app's vault. List only secrets that exist: Azure hands the container the literal reference when one is missing."
   type        = map(string)
   default     = {}
-}
-
-variable "registry_username" {
-  description = "GitHub account that pulls private images from ghcr.io. Null for public ones. It must read these packages and nothing else: GitHub's registry accepts only a classic token, which opens everything its account can read."
-  type        = string
-  default     = null
-}
-
-variable "registry_token" {
-  description = "Classic token of `registry_username`, scope read:packages. Never written to the state or a plan, so every apply needs it."
-  type        = string
-  default     = null
-  ephemeral   = true
-  sensitive   = true
-
-  validation {
-    condition     = (var.registry_username == null) == (var.registry_token == null)
-    error_message = "Private images need both registry_username and registry_token (TF_VAR_registry_token), public ones neither."
-  }
 }
 
 variable "containers" {
@@ -193,6 +175,8 @@ resource "azapi_resource" "site" {
         ftpsState                           = "Disabled"
         minTlsVersion                       = "1.2"
         http20Enabled                       = true
+        acrUseManagedIdentityCreds          = var.app.private_images
+        acrUserManagedIdentityID            = var.app.runtime.client_id
         appSettings                         = [for name in sort(keys(local.settings)) : { name = name, value = local.settings[name] }]
         ipSecurityRestrictionsDefaultAction = "Allow"
       }
@@ -222,16 +206,14 @@ resource "azapi_resource" "container" {
       isMain                                 = each.value.main
       targetPort                             = tostring(each.value.port)
       startUpCommand                         = each.value.command
-      authType                               = var.registry_username == null ? "Anonymous" : "UserCredentials"
-      userName                               = var.registry_username
+      authType                               = var.app.private_images ? "UserAssigned" : "Anonymous"
+      userManagedIdentityClientId            = var.app.private_images ? var.app.runtime.client_id : null
       inheritAppSettingsAndConnectionStrings = false
       # `value` is the name of a setting, not a value: Azure resolves it at start.
       environmentVariables = [for name in sort(keys(local.environment[each.key])) : { name = name, value = local.environment[each.key][name] }]
       volumeMounts         = [for path in sort(keys(each.value.mounts)) : { containerMountPath = path, volumeSubPath = each.value.mounts[path] }]
     }
   }
-
-  sensitive_body = var.registry_username == null ? null : { properties = { passwordSecret = var.registry_token } }
 
   ignore_null_property = true
   ignore_body_changes  = ["properties.image"]

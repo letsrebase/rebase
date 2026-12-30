@@ -43,6 +43,12 @@ variable "platform" {
   })
 }
 
+variable "registry_id" {
+  description = "Azure registry that holds this product's private images. Null when they are public, on ghcr.io."
+  type        = string
+  default     = null
+}
+
 variable "vault_admins" {
   description = "Object ids of the people who may read and write this vault, name to id."
   type        = map(string)
@@ -124,6 +130,29 @@ resource "azurerm_role_assignment" "runtime_secrets" {
   principal_id         = azurerm_user_assigned_identity.runtime.principal_id
 }
 
+# Private images only. The identity reaches `<platform>-<product>-<environment>/` and nothing
+# else: a preview can neither read nor replace what production runs, nor another product's.
+locals {
+  repository_prefix = "${local.name}/"
+  repository_read   = ["content/read", "metadata/read"]
+  repository_write  = ["content/read", "content/write", "metadata/read", "metadata/write"]
+  own_repositories = {
+    for access, actions in { read = local.repository_read, write = local.repository_write } : access => join(" ", [
+      "((${join(" AND ", [for a in actions : "!(ActionMatches{'Microsoft.ContainerRegistry/registries/repositories/${a}'})"])})",
+      "OR (@Request[Microsoft.ContainerRegistry/registries/repositories:name] StringStartsWithIgnoreCase '${local.repository_prefix}'))",
+    ])
+  }
+}
+
+resource "azurerm_role_assignment" "runtime_pull" {
+  count                = var.registry_id == null ? 0 : 1
+  scope                = var.registry_id
+  role_definition_name = "Container Registry Repository Reader"
+  principal_id         = azurerm_user_assigned_identity.runtime.principal_id
+  condition            = local.own_repositories.read
+  condition_version    = "2.0"
+}
+
 # --- what deploys them -------------------------------------------------------------------
 
 resource "azurerm_user_assigned_identity" "deploy" {
@@ -139,6 +168,15 @@ resource "azurerm_federated_identity_credential" "github" {
   issuer                    = "https://token.actions.githubusercontent.com"
   audience                  = ["api://AzureADTokenExchange"]
   subject                   = "${var.github.subject_prefix}:environment:${var.github.environment}"
+}
+
+resource "azurerm_role_assignment" "deploy_push" {
+  count                = var.registry_id == null ? 0 : 1
+  scope                = var.registry_id
+  role_definition_name = "Container Registry Repository Writer"
+  principal_id         = azurerm_user_assigned_identity.deploy.principal_id
+  condition            = local.own_repositories.write
+  condition_version    = "2.0"
 }
 
 # This resource group only. Whoever can change what the app runs can make it print its own
@@ -172,20 +210,21 @@ output "app" {
       client_id    = azurerm_user_assigned_identity.runtime.client_id
       principal_id = azurerm_user_assigned_identity.runtime.principal_id
     }
-    tags = local.tags
+    private_images = var.registry_id != null
+    tags           = local.tags
   }
 
   # A container that starts before its identity may read the vault fails its first start.
-  depends_on = [azurerm_role_assignment.runtime_secrets, azurerm_role_assignment.vault_admins]
+  depends_on = [azurerm_role_assignment.runtime_secrets, azurerm_role_assignment.runtime_pull, azurerm_role_assignment.vault_admins]
 }
 
 output "github_variables" {
   description = "Variables of the GitHub Environment. None is a secret."
-  value = {
+  value = merge({
     AZURE_CLIENT_ID       = azurerm_user_assigned_identity.deploy.client_id
     AZURE_TENANT_ID       = data.azurerm_client_config.current.tenant_id
     AZURE_SUBSCRIPTION_ID = data.azurerm_client_config.current.subscription_id
     AZURE_RESOURCE_GROUP  = azurerm_resource_group.this.name
     AZURE_WEB_APP         = local.name
-  }
+  }, var.registry_id == null ? {} : { AZURE_IMAGE_PREFIX = local.repository_prefix })
 }

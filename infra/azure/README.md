@@ -8,7 +8,7 @@ the origin (`docs/architecture.md` § Where it runs) until each name moves.
 | Directory | What it declares | Applied by |
 |---|---|---|
 | `bootstrap/` | the storage account that holds every state file | a founder, once |
-| `platform/` | the network, the App Service plan, PostgreSQL, the logs, the alerts, the budget | a founder |
+| `platform/` | the network, the App Service plan, PostgreSQL, the logs, the alerts, the registry of private images, the budget | a founder |
 | `apps/` | the hub with the website, the CRM, Documenso, Vaultwarden | a founder |
 | `ci/` | the machine private repositories run CI on, and what wakes it | a founder |
 | `modules/` | what the roots above are made of, and what other repositories use by commit | nobody |
@@ -17,8 +17,8 @@ the origin (`docs/architecture.md` § Where it runs) until each name moves.
 
 One app is `modules/app` (resource group, vault, identities), `modules/database` and
 `modules/web-app` (one main container and its sidecars). A product in another repository
-keeps its own root there, and either declares a platform of its own with `modules/platform`
-or finds an existing one by name with `modules/platform-lookup`. A
+keeps its own root there: Canonry, Embertold, sazio and tata find this platform by name with
+`modules/platform-lookup`, Rividi declares one of its own with `modules/platform`. A
 client's site that is only files is `modules/static-site`.
 
 **A Web App's sidecars share `localhost`**, so ports differ inside an app, only the main
@@ -33,26 +33,23 @@ month.
 
 | | EUR a month | When the startup credits end |
 |---|---|---|
-| rebase: App Service B2, every production app and every preview | 24 | 24 |
+| rebase: App Service B3, every production app and every preview | 47 | 47 |
 | rebase: PostgreSQL B1ms with 32 GB | 17 | 15, with a one-year commitment |
-| Images, in GitHub's registry | 0 | 0 |
+| Registry of private images, 10 GB included | 5 | 5 |
 | Rividi, on a platform of its own (`letsrebase/point`) | 54 | 41, with its Redis beside the API and the same commitment |
 | CI machine on Spot, about 80 hours | 10 | 10 |
-| **Total** | **105** | **90** |
+| **Total** | **133** | **118** |
 
-One platform per owner, on purpose: rebase's here, Rividi's in its own repository, one for
-the founder-owned products and one for Vera, the last two not described yet and not counted
-above. A fault, a restore or a
-busy hour of one never reaches another. One shared platform would cost 87 EUR with
-everything on it.
+Two platforms, on purpose. rebase's products share this one, those in other repositories
+included. Rividi is a client's: a fault, a restore or a busy hour never crosses over, and
+its bill reads by itself.
 
-**Memory is what decides the plan.** B2 leaves about 2.4 GB. Measured on 2026-12-30, the
-hub, the website, the CRM, Documenso and Vaultwarden take 1.5 GB in production and 0.5 GB in
-their previews, databases excluded. A deploy runs the old and the new version together, and
-the CRM alone is 0.9 GB: that fills the plan with the previews asleep, and does not fit with
-them awake. So a preview is stopped when nobody uses it (every night, REB-1214; an `apply`
-starts it again until the next one), and the load test comes before production moves. If it
-fails, `plan_sku` becomes B3, 23 EUR more, and nothing moves.
+**Memory is what decides the plan.** B3 leaves about 5.9 GB. Measured on 2026-12-30, with the
+databases excluded: 1.9 GB for every product in production (the CRM 0.9, the other three
+with Vaultwarden 0.6, the four of other repositories 0.5) and 0.9 GB for the previews. A
+deploy runs the old and the new version together, 0.9 GB more at worst. So the previews can
+stay awake. The load test still comes before production moves: a B2 would save 23 EUR and
+does not fit.
 
 **What was compared and left out**, on the same prices:
 
@@ -117,26 +114,20 @@ or the app is refused: rotate that password as below.
 
 ## The images
 
-They are in GitHub's registry (`ghcr.io`), pushed by each repository's own workflow with the
-token GitHub gives it. Images are free there, storage and traffic, and [GitHub promises a
-month's notice](https://docs.github.com/en/billing/concepts/product-billing/github-packages)
-before that changes.
+**A public repository's are in GitHub's registry** (`ghcr.io`), public like the code they are
+built from, so Azure pulls them with no account. They cost nothing there, and [GitHub
+promises a month's notice](https://docs.github.com/en/billing/concepts/product-billing/github-packages)
+before that changes. A package cannot be made private again, so nothing private may ever
+enter one, a build argument included.
 
-**rebase's are public**, like the code they are built from, so Azure pulls them with no
-account. Nothing private may enter one, a build argument included.
+**A private repository's are in the Azure registry** of `platform/`. The root passes its
+`registry_id` to `modules/app`, and that is all: the app pulls and the workflow pushes with
+identities of their own, under `<platform>-<product>-<environment>/` and nowhere else
+(`AZURE_IMAGE_PREFIX`). GitHub's registry would need an account and a token there, and a
+token that stops working is noticed when an app cannot come back.
 
-**A private repository's need an account to pull them.** GitHub's registry accepts only a
-classic token, which reads every package its owner can read. So the token belongs to an
-account made for this. An organisation's private package can only be given to its members, so
-for Rividi the account joins `letsrebase`, with the role Read on Rividi's packages. The token
-has the scope `read:packages`, which opens no code, and no expiry: an expired one is noticed
-when an app restarts and cannot come back. `modules/web-app` takes it as `registry_username` and `registry_token`:
-
-```sh
-TF_VAR_registry_token=... terraform apply
-```
-
-Terraform hands it to Azure and writes it nowhere, so every `apply` needs it.
+Ten GB are included and the Basic tier deletes nothing by itself: the workflow that pushes an
+image also removes the old ones.
 
 ## The database, for a person
 
@@ -183,7 +174,7 @@ from Terraform".
 | 4 | Production's containers run there with a copy of the data, for three days | memory, connections and CPU credits are written down, and B2 and B1ms are confirmed or changed |
 | 5 | A restore is proven, from R2 and from Azure's own backups | one space of the CRM, the hub and the vault came back |
 | 6 | Documenso, then the website and the hub, then the CRM | each has been quiet for two days before the next |
-| 7 | The founder-owned products, from their own repositories, to a platform of their own | |
+| 7 | Canonry, Embertold, sazio and tata, from their own repositories | |
 | 8 | Vaultwarden, last | it holds what every other step needs |
 | 9 | The origin is switched off after 14 quiet days | |
 
