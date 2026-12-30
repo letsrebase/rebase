@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { LOGO_PATH, SITE_HOST } from './path-map-plugin'
 import { faq } from './site-text'
 
-const PAGES = ['index.html', 'pigrocrm.html', 'privacy.html', 'terms.html', 'startup.html'] as const
+const PAGES = ['index.html', 'pigrocrm.html', 'privacy.html', 'terms.html'] as const
 const html = Object.fromEntries(
   PAGES.map((name) => [name, readFileSync(join(__dirname, name), 'utf-8')]),
 ) as Record<(typeof PAGES)[number], string>
@@ -653,38 +653,6 @@ describe('terms.html', () => {
   })
 })
 
-describe('startup.html (REB-1237)', () => {
-  const page = html['startup.html']
-
-  it('is one click from the home, where art. 25 c. 11 DL 179/2012 wants it', () => {
-    expect(html['index.html']).toMatch(/<a class="quiet-link" href="\/startup">/)
-  })
-
-  it('has a filled row for each of the ten items of art. 25 c. 12, in the law\'s order', () => {
-    const rows = [...page.matchAll(/<th scope="row">([^<]+)<\/th>\s*<td>([\s\S]*?)<\/td>/g)]
-    expect(rows.map((row) => row[1])).toEqual([
-      'Costituzione e notaio',
-      'Sede principale e sedi periferiche',
-      'Oggetto sociale',
-      'Attività, ricerca e sviluppo',
-      'Soci',
-      'Società partecipate',
-      'Titoli di studio ed esperienze di soci e personale',
-      'Relazioni con incubatori certificati, investitori, università e centri di ricerca',
-      'Ultimo bilancio depositato',
-      'Diritti di privativa su proprietà industriale e intellettuale',
-    ])
-    for (const [, item, value] of rows) expect(value!.replace(/<[^>]+>/g, '').trim(), item).not.toBe('')
-  })
-
-  it('gives the R&D forecast as a percentage, never as an amount', () => {
-    // Up to the footer, whose company line legitimately states the share capital.
-    const main = page.match(/<main[\s\S]*<footer/)![0]
-    expect(main).toContain('31,8%')
-    expect(main).not.toMatch(/€|\beuro\b|\b\d{1,3}\.\d{3}\b/i)
-  })
-})
-
 describe('pigrocrm.html structured data (REB-701)', () => {
   const page = html['pigrocrm.html']
 
@@ -748,7 +716,7 @@ describe('who to write to, and who stands behind the site (REB-704)', () => {
   it('shows the company line of the srl in the footer of every page, the decks on their closing slide', () => {
     const line =
       'Rebase S.r.l. · Via Podgora 11, 20122 Milano · P.IVA e C.F. 14971460960 · REA MI-2819107 · Capitale sociale 10.000 € (versato 2.500 €)'
-    for (const name of ['index.html', 'pigrocrm.html', 'privacy.html', 'terms.html', 'startup.html', 'company.html', 'pitch.html', 'talks/technical-interviews.html'] as const) {
+    for (const name of ['index.html', 'pigrocrm.html', 'privacy.html', 'terms.html', 'company.html', 'pitch.html', 'talks/technical-interviews.html'] as const) {
       const page = readFileSync(join(__dirname, name), 'utf-8')
       const footers = [...page.matchAll(/<footer\b[\s\S]*?<\/footer>/g)].map((m) => m[0])
       expect(footers.length, name).toBeGreaterThan(0)

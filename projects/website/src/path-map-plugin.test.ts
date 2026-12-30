@@ -66,7 +66,6 @@ describe('route', () => {
     expect(route('/pitch')).toEqual({ kind: 'page', file: '/pitch.html' })
     expect(route('/privacy')).toEqual({ kind: 'page', file: '/privacy.html' })
     expect(route('/terms')).toEqual({ kind: 'page', file: '/terms.html' })
-    expect(route('/startup')).toEqual({ kind: 'page', file: '/startup.html' })
     expect(route('/termini')).toEqual({ kind: 'redirect', to: '/terms' })
   })
 

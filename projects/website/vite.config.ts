@@ -39,7 +39,6 @@ export default defineConfig({
         pigrocrm: path.resolve(__dirname, 'src/pigrocrm.html'),
         privacy: path.resolve(__dirname, 'src/privacy.html'),
         terms: path.resolve(__dirname, 'src/terms.html'),
-        startup: path.resolve(__dirname, 'src/startup.html'),
         pitch: path.resolve(__dirname, 'src/pitch.html'),
         company: path.resolve(__dirname, 'src/company.html'),
         'talks/technical-interviews': path.resolve(__dirname, 'src/talks/technical-interviews.html'),
