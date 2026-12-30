@@ -45,8 +45,8 @@ included. Rividi is a client's: a fault, a restore or a busy hour never crosses 
 its bill reads by itself.
 
 **Memory is what decides the plan.** B3 leaves about 5.9 GB. Measured on 2026-12-30, with the
-databases excluded: 1.9 GB for every product in production (the CRM 0.9, the other three
-with Vaultwarden 0.6, the four of other repositories 0.5) and 0.9 GB for the previews. A
+databases excluded: 1.9 GB for every product in production (the CRM 0.9; the hub,
+the website, Documenso and Vaultwarden 0.6; the four of other repositories 0.5) and 0.9 GB for the previews. A
 deploy runs the old and the new version together, 0.9 GB more at worst. So the previews can
 stay awake. The load test still comes before production moves: a B2 would save 23 EUR and
 does not fit.
