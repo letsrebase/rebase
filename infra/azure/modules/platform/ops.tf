@@ -16,15 +16,6 @@ resource "azurerm_role_assignment" "ops_admin_password" {
   principal_id         = azurerm_user_assigned_identity.ops.principal_id
 }
 
-resource "azurerm_role_assignment" "ops_pull" {
-  count                = local.ops_enabled ? 1 : 0
-  scope                = var.registry_id
-  role_definition_name = "Container Registry Repository Reader"
-  principal_id         = azurerm_user_assigned_identity.ops.principal_id
-  condition            = "((!(ActionMatches{'Microsoft.ContainerRegistry/registries/repositories/content/read'}) AND !(ActionMatches{'Microsoft.ContainerRegistry/registries/repositories/metadata/read'})) OR (@Request[Microsoft.ContainerRegistry/registries/repositories:name] StringEqualsIgnoreCase 'ops'))"
-  condition_version    = "2.0"
-}
-
 resource "azurerm_linux_web_app" "ops" {
   count                     = local.ops_enabled ? 1 : 0
   name                      = "${var.name}-ops"
@@ -46,11 +37,9 @@ resource "azurerm_linux_web_app" "ops" {
   }
 
   site_config {
-    always_on                                     = true
-    ftps_state                                    = "Disabled"
-    minimum_tls_version                           = "1.2"
-    container_registry_use_managed_identity       = true
-    container_registry_managed_identity_client_id = azurerm_user_assigned_identity.ops.client_id
+    always_on           = true
+    ftps_state          = "Disabled"
+    minimum_tls_version = "1.2"
     # Nobody reaches the container over HTTP; the shell goes through the SCM site.
     ip_restriction_default_action = "Deny"
 
@@ -69,5 +58,5 @@ resource "azurerm_linux_web_app" "ops" {
     PGPASSWORD_SECRET = azurerm_key_vault_secret.postgres_admin.versionless_id
   }
 
-  depends_on = [azurerm_role_assignment.ops_admin_password, azurerm_role_assignment.ops_pull]
+  depends_on = [azurerm_role_assignment.ops_admin_password]
 }

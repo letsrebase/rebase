@@ -34,9 +34,6 @@ mock_provider "azurerm" {
   mock_data "azurerm_user_assigned_identity" {
     defaults = { id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rebase-platform/providers/Microsoft.ManagedIdentity/userAssignedIdentities/rebase-ops", principal_id = "00000000-0000-0000-0000-000000000009" }
   }
-  mock_data "azurerm_container_registry" {
-    defaults = { id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rebase-platform/providers/Microsoft.ContainerRegistry/registries/rebase" }
-  }
   mock_resource "azurerm_resource_group" {
     defaults = { id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/x" }
   }
@@ -63,7 +60,6 @@ mock_provider "azurerm" {
 
 variables {
   subscription_id = "00000000-0000-0000-0000-000000000000"
-  registry_name   = "rebase"
   founders        = { one = "00000000-0000-0000-0000-000000000004" }
   backup          = { r2_account_id = "account", cert_b64 = "Y2VydA==" }
   hub_public_ids = {
@@ -88,15 +84,15 @@ run "every_app" {
   variables {
     images = {
       hub = {
-        production = { edge = "r.azurecr.io/a@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", api = "r.azurecr.io/b@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", backup = "r.azurecr.io/c@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc" }
-        preview    = { edge = "r.azurecr.io/a@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", api = "r.azurecr.io/b@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" }
+        production = { edge = "ghcr.io/letsrebase/a@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", api = "ghcr.io/letsrebase/b@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", backup = "ghcr.io/letsrebase/c@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc" }
+        preview    = { edge = "ghcr.io/letsrebase/a@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", api = "ghcr.io/letsrebase/b@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" }
       }
       pigrocrm = {
-        production = { edge = "r.azurecr.io/a@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", api = "r.azurecr.io/b@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", backup = "r.azurecr.io/c@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc" }
-        preview    = { edge = "r.azurecr.io/a@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", api = "r.azurecr.io/b@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" }
+        production = { edge = "ghcr.io/letsrebase/a@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", api = "ghcr.io/letsrebase/b@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", backup = "ghcr.io/letsrebase/c@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc" }
+        preview    = { edge = "ghcr.io/letsrebase/a@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", api = "ghcr.io/letsrebase/b@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" }
       }
-      documenso   = { production = { documenso = "r.azurecr.io/a@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", backup = "r.azurecr.io/c@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc" } }
-      vaultwarden = { production = { vaultwarden = "r.azurecr.io/a@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", backup = "r.azurecr.io/c@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc" } }
+      documenso   = { production = { documenso = "ghcr.io/letsrebase/a@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", backup = "ghcr.io/letsrebase/c@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc" } }
+      vaultwarden = { production = { vaultwarden = "ghcr.io/letsrebase/a@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", backup = "ghcr.io/letsrebase/c@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc" } }
     }
     live = { hub = { production = { hostnames = ["letsrebase.com", "www.letsrebase.com"] } } }
   }
@@ -112,7 +108,7 @@ run "every_app" {
   }
 
   assert {
-    condition     = output.github_variables["hub-preview"].AZURE_WEB_APP == "rebase-hub-preview" && output.github_variables["hub-preview"].AZURE_IMAGE_PREFIX != output.github_variables["hub-production"].AZURE_IMAGE_PREFIX
-    error_message = "Each GitHub Environment names its own Web App and pushes images nobody else runs."
+    condition     = output.github_variables["hub-preview"].AZURE_WEB_APP == "rebase-hub-preview" && output.github_variables["hub-preview"].AZURE_CLIENT_ID != null
+    error_message = "Each GitHub Environment names its own Web App and signs in to Azure."
   }
 }

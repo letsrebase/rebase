@@ -42,11 +42,6 @@ variable "subscription_id" {
   type        = string
 }
 
-variable "registry_name" {
-  description = "Container registry, as in platform/."
-  type        = string
-}
-
 variable "founders" {
   description = "Object ids of the people who may read the vaults, name to id."
   type        = map(string)
@@ -108,11 +103,6 @@ locals {
 module "platform" {
   source = "../modules/platform-lookup"
   name   = "rebase"
-}
-
-data "azurerm_container_registry" "this" {
-  name                = var.registry_name
-  resource_group_name = "rebase-registry"
 }
 
 output "github_variables" {

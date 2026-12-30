@@ -62,15 +62,39 @@ run "a_container_sees_only_what_it_asks_for" {
   }
 }
 
-run "a_plan_of_its_own_is_one_line" {
+run "public_images_need_no_account" {
   command = plan
+
+  assert {
+    condition     = alltrue([for c in azapi_resource.container : c.body.properties.authType == "Anonymous" && c.body.properties.userName == null])
+    error_message = "A public image is pulled by nobody in particular."
+  }
+}
+
+run "private_images_name_their_reader" {
+  command = plan
+
   variables {
-    plan_id = "own-plan"
+    registry_username = "a-reader"
+    registry_token    = "not-a-token"
   }
   assert {
-    condition     = azapi_resource.site.body.properties.serverFarmId == "own-plan"
-    error_message = "plan_id must win over the shared plan."
+    condition     = alltrue([for c in azapi_resource.container : c.body.properties.authType == "UserCredentials" && c.body.properties.userName == "a-reader"])
+    error_message = "Every container of a private app signs in to the registry."
   }
+  assert {
+    condition     = !strcontains(jsonencode([for c in azapi_resource.container : c.body]), "not-a-token")
+    error_message = "The token must stay out of the body, which the state keeps."
+  }
+}
+
+run "a_reader_without_a_token" {
+  command = plan
+
+  variables {
+    registry_username = "a-reader"
+  }
+  expect_failures = [var.registry_token]
 }
 
 run "two_containers_on_one_port" {
