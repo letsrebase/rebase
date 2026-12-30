@@ -45,7 +45,7 @@ included. Rividi is a client's: a fault, a restore or a busy hour never crosses 
 its bill reads by itself.
 
 **Memory is what decides the plan.** B3 leaves about 5.9 GB. Measured on 2026-12-30, with the
-databases excluded: 1.9 GB for every product in production (the CRM 0.9; the hub,
+databases excluded: 2 GB for every product in production (the CRM 0.9; the hub,
 the website, Documenso and Vaultwarden 0.6; the four of other repositories 0.5) and 0.9 GB for the previews. A
 deploy runs the old and the new version together, 0.9 GB more at worst. So the previews can
 stay awake. The load test still comes before production moves: a B2 would save 23 EUR and
@@ -171,7 +171,7 @@ from Terraform".
 | 1 | The apps fit (below), on the origin, one release at a time | nothing in production depends on the host's nginx, cron or disk |
 | 2 | The Azure account opens, through Microsoft for Startups | both founders are owners and the budget alert exists |
 | 3 | `bootstrap`, `platform`, `apps` with previews only | the three previews answer from Azure |
-| 4 | Production's containers run there with a copy of the data, for three days | memory, connections and CPU credits are written down, and B2 and B1ms are confirmed or changed |
+| 4 | Production's containers run there with a copy of the data, for three days | memory, connections and CPU credits are written down, and B3 and B1ms are confirmed or changed |
 | 5 | A restore is proven, from R2 and from Azure's own backups | one space of the CRM, the hub and the vault came back |
 | 6 | Documenso, then the website and the hub, then the CRM | each has been quiet for two days before the next |
 | 7 | Canonry, Embertold, sazio and tata, from their own repositories | |

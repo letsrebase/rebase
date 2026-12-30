@@ -135,7 +135,8 @@ resource "azurerm_role_assignment" "runtime_secrets" {
 locals {
   repository_prefix = "${local.name}/"
   repository_read   = ["content/read", "metadata/read"]
-  repository_write  = ["content/read", "content/write", "metadata/read", "metadata/write"]
+  # Every action of the deploy's role: one left out here would be allowed on any repository.
+  repository_write = ["content/read", "content/write", "content/delete", "metadata/read", "metadata/write", "metadata/delete"]
   own_repositories = {
     for access, actions in { read = local.repository_read, write = local.repository_write } : access => join(" ", [
       "((${join(" AND ", [for a in actions : "!(ActionMatches{'Microsoft.ContainerRegistry/registries/repositories/${a}'})"])})",
@@ -173,7 +174,7 @@ resource "azurerm_federated_identity_credential" "github" {
 resource "azurerm_role_assignment" "deploy_push" {
   count                = var.registry_id == null ? 0 : 1
   scope                = var.registry_id
-  role_definition_name = "Container Registry Repository Writer"
+  role_definition_name = "Container Registry Repository Contributor"
   principal_id         = azurerm_user_assigned_identity.deploy.principal_id
   condition            = local.own_repositories.write
   condition_version    = "2.0"
