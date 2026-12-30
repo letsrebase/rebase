@@ -102,7 +102,7 @@ carries, the bare IP included, gets nothing: a catch-all closes plain HTTP and r
 TLS handshake, and the access log records the host of every request (`infra/origin/`,
 REB-714). The `letsrebase.com`
 names (`letsrebase.com`, `pigro`, `preview`, `preview.pigro`, `firma`, `vault`) are DNS-only
-records pointing at it (`infra/cloudflare/rebase.tf`). The old `joinorbiters.com` names
+records pointing at it (`cloudflare/rebase.tf` in `letsrebase/infra`, private). The old `joinorbiters.com` names
 answered with redirects until 2026-10-20 and no longer have a vhost
 (`docs/migrations/2026-09-14-letsrebase.md`). A deploy
 reaches it over SSH with its host key pinned, and `DEPLOY_HOST` names it in every GitHub

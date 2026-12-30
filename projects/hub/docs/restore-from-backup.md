@@ -27,7 +27,7 @@ against their database every night, and once after each start:
 The bundle is the `pg_dump` archive and a `MANIFEST` (when it was taken, which Postgres wrote
 it, the schema version, the archive's SHA-256), encrypted as a CMS envelope to the public
 certificate in `HUB_BACKUP_CERT_B64` and put in the private R2 bucket `rebase-hub-backup`.
-R2 deletes objects under either prefix after ninety days (`infra/cloudflare/r2.tf`).
+R2 deletes objects under either prefix after ninety days (`cloudflare/r2.tf` in `letsrebase/infra`).
 
 You need: the private key that belongs to a certificate in `HUB_BACKUP_CERT_B64`, an R2
 access key pair with Object Read on the bucket (the backups' own will do), the Cloudflare
@@ -154,7 +154,7 @@ its own record of each match, so list the matches sent for signature since the s
 
 **A new host** also needs, before the tag: the `hub-production` Environment secrets (`DEPLOY_*`
 and the four below), `/opt/hub/.env` as `projects/hub/.env.example` describes, and
-`letsrebase.com` and `firma.letsrebase.com` pointed at it (`infra/cloudflare/rebase.tf`).
+`letsrebase.com` and `firma.letsrebase.com` pointed at it (`cloudflare/rebase.tf` in `letsrebase/infra`).
 
 ## What the dumps do not hold
 
@@ -182,8 +182,7 @@ holds the backup key is the one who keeps the password manager item current.
    the base64 (`cat a.crt b.crt | base64 -w0`).
 2. **The bucket**: `HUB_BACKUP_R2_ACCOUNT_ID` and `HUB_BACKUP_BUCKET` in `/opt/hub/.env`;
    the bucket and the two `hub/` and `documenso/` ninety-day expiry rules are
-   `infra/cloudflare/r2.tf`, applied with `terraform apply` as `infra/cloudflare/README.md`
-   says.
+   `cloudflare/r2.tf` in `letsrebase/infra`, applied as the README beside it says.
 3. **The R2 key pair and the monitors' URLs**: `HUB_BACKUP_ACCESS_KEY_ID` and
    `HUB_BACKUP_SECRET_ACCESS_KEY` (Object Read and Write on `rebase-hub-backup` only), and
    `HUB_BACKUP_PING_URL` and `DOCUMENSO_BACKUP_PING_URL` are secrets of the `hub-production`
