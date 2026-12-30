@@ -49,6 +49,7 @@ const PAGE_FILES = [
   'pigrocrm.html',
   'privacy.html',
   'terms.html',
+  'startup.html',
   'pitch.html',
   'company.html',
   'talks/technical-interviews.html',

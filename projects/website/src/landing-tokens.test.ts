@@ -16,6 +16,7 @@ const pigrocrmHtml = readFileSync(join(__dirname, 'pigrocrm.html'), 'utf-8')
 const indexHtml = readFileSync(join(__dirname, 'index.html'), 'utf-8')
 const privacyHtml = readFileSync(join(__dirname, 'privacy.html'), 'utf-8')
 const termsHtml = readFileSync(join(__dirname, 'terms.html'), 'utf-8')
+const startupHtml = readFileSync(join(__dirname, 'startup.html'), 'utf-8')
 
 const LANDING_DECLARATION = /--landing-[\w-]+\s*:\s*[^;]+;/g
 // pitch.css keeps its own short names (REB-248): the pattern reaches only these six
@@ -364,7 +365,7 @@ describe('landing.css text pairs', () => {
   const colourRules = extractDeclarations(landingCss, 'color')
   const backgroundRules = extractDeclarations(landingCss, 'background')
 
-  const pairs = [indexHtml, pigrocrmHtml, privacyHtml, termsHtml].flatMap((html) =>
+  const pairs = [indexHtml, pigrocrmHtml, privacyHtml, termsHtml, startupHtml].flatMap((html) =>
     derivePairs(html, colourRules, backgroundRules, vars, rawVars).filter(
       // Elements `pigrocrm.css` also reaches belong to the suite below: its
       // cascade, not `landing.css` alone, decides what paints there.

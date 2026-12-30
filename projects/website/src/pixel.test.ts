@@ -21,7 +21,7 @@ const PIXEL_ID = '9r6qrnPxBV8WDVGtpuaqxh'
 const SDK_URL = 'https://bzrcdn.openai.com/sdk/oaiq.min.js'
 
 const MEASURED = ['index.html', 'pigrocrm.html'] as const
-const UNMEASURED = ['privacy.html', 'terms.html'] as const
+const UNMEASURED = ['privacy.html', 'terms.html', 'startup.html'] as const
 const ALL = [...MEASURED, ...UNMEASURED]
 
 // Keyed by the literal names rather than by `string`: `noUncheckedIndexedAccess` makes

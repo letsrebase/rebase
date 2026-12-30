@@ -22,6 +22,7 @@ const PAGES = [
   'talks/technical-interviews.html',
   'privacy.html',
   'terms.html',
+  'startup.html',
 ] as const
 
 /** The name carries a number and a redraw takes the next one: LinkedIn, Facebook and

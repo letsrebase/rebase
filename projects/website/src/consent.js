@@ -13,8 +13,8 @@
  *     which is the correct pair;
  *   - a refusal is remembered and the notice does not come back.
  *
- * The two pages that carry this are the two an ad can land on. privacy.html and
- * terms.html have no tracker and therefore nothing to ask about.
+ * The two pages that carry this are the two an ad can land on. privacy.html,
+ * terms.html and startup.html have no tracker and therefore nothing to ask about.
  *
  * The PostHog key and hosts are the ones in `shared/analytics/posthog.ts`, copied here
  * as literals because this file runs without a bundler; `pixel.test.ts` compares the

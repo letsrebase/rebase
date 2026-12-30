@@ -151,7 +151,7 @@ describe('the landing shares the product system', () => {
       const head = readFileSync(join(__dirname, name), 'utf-8').match(/<head>[\s\S]*<\/head>/)?.[0] ?? ''
       expect(head, name).toMatch(/<script src="\/assets\/reveal-gate\.js"><\/script>/)
     }
-    for (const name of ['privacy.html', 'terms.html']) {
+    for (const name of ['privacy.html', 'terms.html', 'startup.html']) {
       expect(readFileSync(join(__dirname, name), 'utf-8')).not.toMatch(/data-reveal|class="deck"/)
     }
   })
