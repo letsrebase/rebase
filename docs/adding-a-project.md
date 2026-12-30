@@ -205,6 +205,10 @@ of your jobs is skipped and `ci` concludes success, and a tag on that commit wou
 otherwise ship the red code. The tag's run never skips your project, which is what
 the two `case` lines above buy; a prefix `changes` does not know keeps the full run.
 
+**This section describes the origin, which is being replaced by Azure** (`infra/azure/README.md`,
+`docs/architecture.md` § Where it is going). Until a project's name has moved, what follows is
+how it deploys.
+
 **Where it deploys to.** Every environment of every project deploys to the origin, the
 Hetzner machine described in `docs/architecture.md` § Where it runs: `DEPLOY_HOST` names
 it and `DEPLOY_PATH` is a directory on it. The deploy job itself runs on a GitHub-hosted

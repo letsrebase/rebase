@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Create a database and the role that owns it, or bring both back to what is asked: safe to
+# run again, and what applies a rotated password.
+#
+# usage: db-create <name> <password secret url> [--limit <n>] [--creates-databases] [--extension <name>]...
+set -euo pipefail
+
+[ -f /root/.ops-env ] && . /root/.ops-env
+
+usage() { sed -n '5s/^# //p' "$0" >&2; exit 2; }
+
+name=${1:-}; secret=${2:-}
+[ -n "$name" ] && [ -n "$secret" ] || usage
+shift 2
+[[ $name =~ ^[a-z][a-z0-9_]{1,62}$ ]] || { echo "db-create: '$name' is not a database name" >&2; exit 2; }
+
+limit=10 creates=NOCREATEDB roles=NOCREATEROLE extensions=()
+while [ $# -gt 0 ]; do
+  case $1 in
+    --limit) limit=${2:?}; shift 2 ;;
+    --creates-databases) creates=CREATEDB roles=CREATEROLE; shift ;;
+    --extension) extensions+=("${2:?}"); shift 2 ;;
+    *) usage ;;
+  esac
+done
+[[ $limit =~ ^[1-9][0-9]*$ ]] || { echo "db-create: --limit takes a number" >&2; exit 2; }
+
+export PGPASSWORD=${PGPASSWORD:-$(vault-secret "${PGPASSWORD_SECRET:?}")}
+DB_PASSWORD=${DB_PASSWORD:-$(vault-secret "$secret")}
+export DB_PASSWORD DB_NAME=$name DB_LIMIT=$limit DB_CREATES=$creates DB_ROLES=$roles
+
+psql=(psql --no-psqlrc --quiet --set ON_ERROR_STOP=1 --tuples-only --no-align)
+
+"${psql[@]}" --dbname postgres <<'SQL'
+\getenv name DB_NAME
+\getenv password DB_PASSWORD
+\getenv limit DB_LIMIT
+\getenv creates DB_CREATES
+\getenv roles DB_ROLES
+SELECT format('CREATE ROLE %I LOGIN', :'name') WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'name') \gexec
+SELECT format('ALTER ROLE %I WITH LOGIN %s %s CONNECTION LIMIT %s PASSWORD %L', :'name', :'creates', :'roles', :'limit', :'password') \gexec
+-- Creating a database for a role takes being able to become it, which CREATEROLE alone does not give.
+SELECT format('GRANT %I TO CURRENT_USER WITH INHERIT TRUE, SET TRUE', :'name') \gexec
+SELECT format('CREATE DATABASE %I OWNER %I', :'name', :'name') WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = :'name') \gexec
+-- By default every role may connect to every database.
+SELECT format('REVOKE ALL ON DATABASE %I FROM PUBLIC', :'name') \gexec
+SQL
+
+"${psql[@]}" --dbname "$name" <<'SQL'
+\getenv name DB_NAME
+SELECT format('ALTER SCHEMA public OWNER TO %I', :'name') \gexec
+SQL
+
+for extension in "${extensions[@]}"; do
+  DB_EXTENSION=$extension "${psql[@]}" --dbname "$name" <<'SQL'
+\getenv extension DB_EXTENSION
+SELECT format('CREATE EXTENSION IF NOT EXISTS %I', :'extension') \gexec
+SQL
+done
+
+echo "$name: database and role ready, at most $limit connections"
