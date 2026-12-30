@@ -2,13 +2,16 @@
 """REB-914: no Italian word in the name of a DNS record.
 
 The English lint reads identifiers and comments, not the `name` of a `cloudflare_dns_record`,
-so nothing stopped a new Italian host name. This splits every record name of
-`infra/cloudflare/rebase.tf` into words (on `.`, `-`, `_` and digits) and fails on a word
+so nothing stopped a new Italian host name. This splits every record name of a Terraform
+file into words (on `.`, `-`, `_` and digits) and fails on a word
 from the lint's own Italian vocabulary (`vocabulary.WORDS` and `STEMS`, and the words that are
 Italian only as identifiers). The rule is the 2026-11-09 row of `docs/design/DECISIONS.md`:
 host names are English, a proper noun is allowed, and `pigrocrm` is one.
 
-    python3 tooling/english-lint/check_dns_names.py [path-to-a-terraform-file]
+The records are in `letsrebase/infra` (private), whose CI runs this file at a fixed commit:
+after a change here, move `lint_commit` in its `scripts/check-dns.sh`.
+
+    python3 tooling/english-lint/check_dns_names.py <path-to-a-terraform-file>
 """
 
 from __future__ import annotations
@@ -20,8 +23,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import english_lint  # noqa: E402
 import vocabulary  # noqa: E402
-
-DEFAULT_FILE = Path(__file__).resolve().parents[2] / "infra" / "cloudflare" / "rebase.tf"
 
 # Words a record name may carry although the vocabulary would flag them: proper nouns, and
 # the two names that stay only while the hosts move (REB-915 adds `sign` and `pigrocrm`,
@@ -75,7 +76,10 @@ def check(text: str) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
-    path = Path(argv[1]) if len(argv) > 1 else DEFAULT_FILE
+    if len(argv) != 2:
+        print(f"usage: {argv[0]} <path-to-a-terraform-file>", file=sys.stderr)
+        return 2
+    path = Path(argv[1])
     text = path.read_text(encoding="utf-8")
     findings = check(text)
     for finding in findings:

@@ -1,4 +1,4 @@
-"""The DNS name check (REB-914): the committed zone passes, an Italian host name fails, and
+"""The DNS name check (REB-914): English names pass, an Italian host name fails, and
 the allowances are the ones the decision row names."""
 
 import unittest
@@ -19,11 +19,6 @@ def zone(*names: str) -> str:
 
 
 class DnsNames(unittest.TestCase):
-    def test_the_committed_zone_passes(self) -> None:
-        text = dns.DEFAULT_FILE.read_text(encoding="utf-8")
-        self.assertGreater(len(dns.record_names(text)), 10)
-        self.assertEqual(dns.check(text), [])
-
     def test_a_planted_italian_host_name_fails(self) -> None:
         findings = dns.check(zone("prova.letsrebase.com"))
         self.assertEqual(len(findings), 1)
@@ -53,14 +48,16 @@ class DnsNames(unittest.TestCase):
         text = 'resource "cloudflare_zone" "z" {\n  name = "prova.example"\n}\n'
         self.assertEqual(dns.check(text), [])
 
-    def test_the_script_exits_non_zero_on_a_planted_file(self) -> None:
+    def test_the_script_fails_on_a_planted_file_and_without_one(self) -> None:
         import tempfile
 
         with tempfile.TemporaryDirectory() as tmp:
             planted = Path(tmp) / "rebase.tf"
             planted.write_text(zone("prova.letsrebase.com"), encoding="utf-8")
             self.assertEqual(dns.main(["check_dns_names.py", str(planted)]), 1)
-            self.assertEqual(dns.main(["check_dns_names.py", str(dns.DEFAULT_FILE)]), 0)
+            planted.write_text(zone("sign.letsrebase.com"), encoding="utf-8")
+            self.assertEqual(dns.main(["check_dns_names.py", str(planted)]), 0)
+        self.assertEqual(dns.main(["check_dns_names.py"]), 2)
 
 
 if __name__ == "__main__":

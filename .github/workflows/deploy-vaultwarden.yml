@@ -17,7 +17,7 @@
 # Which host this is, is the Environment's `DEPLOY_HOST` and nothing else in this
 # repository: the production host that runs the site, the hub, the CRM and Documenso
 # (docs/design/DECISIONS.md, 2026-10-06). Moving Vaultwarden is that secret, the DNS
-# record of `vault.letsrebase.com` (infra/cloudflare/rebase.tf) and a restore from the
+# record of `vault.letsrebase.com` (cloudflare/rebase.tf in letsrebase/infra) and a restore from the
 # backup (projects/vaultwarden/docs/restore.md).
 name: Deploy vaultwarden
 

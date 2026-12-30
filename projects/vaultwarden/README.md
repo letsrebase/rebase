@@ -25,14 +25,14 @@ tests/                      the drill: config, backup and restore, on throwaway 
 | Name | `vault.letsrebase.com`, a certificate of its own (`certbot --nginx -d vault.letsrebase.com`, never `--expand`). |
 | Database | SQLite, in `VAULTWARDEN_DATA_DIR` on the host, outside the repository. Vaultwarden's default, a dozen members, and a file the backup can snapshot with the server's own command. Postgres would add a second container to back up for no member-visible gain. |
 | Mail | Resend's SMTP endpoint (`smtp.resend.com`, 587 with STARTTLS, username `resend`, the password is an API key), sender `vault@letsrebase.com`. The hub mails its magic links through Resend's HTTP API, which Vaultwarden cannot speak, so this is a Resend API key of its own, restricted to sending, as the Environment secret `VAULTWARDEN_SMTP_PASSWORD`. |
-| Backup | Daily, encrypted to a public certificate on the host, into a private R2 bucket (`rebase-vaultwarden-backup`, `infra/cloudflare/r2.tf`). The private key is not on any server. |
+| Backup | Daily, encrypted to a public certificate on the host, into a private R2 bucket (`rebase-vaultwarden-backup`, `cloudflare/r2.tf` in `letsrebase/infra`). The private key is not on any server. |
 | Release | Tag `vaultwarden-v<semver>`, through `.github/workflows/deploy-vaultwarden.yml` and `_deploy-compose.yml`. No preview. Never `docker compose` by hand. |
 | Image | `vaultwarden/server:1.37.4@sha256:efb3cde9...`, 2026-10-05, the release that fixes the advisories of that week. Upgrade within days of any release that carries a security fix: change the tag and the digest together, read the notes, tag. |
 
 ## Provisioning, once (a person with the keys does this; nothing here is automated away)
 
-1. **DNS and the bucket**: done on 2026-10-06 (`terraform apply` in `infra/cloudflare`, README
-   there): `vault.letsrebase.com` and the R2 bucket with its ninety-day expiry exist, and
+1. **DNS and the bucket**: done on 2026-10-06 (`terraform apply` in `cloudflare/` of
+   `letsrebase/infra`, README there): `vault.letsrebase.com` and the R2 bucket with its ninety-day expiry exist, and
    `rebase-imports.tf` and `r2-imports.tf` carry their import blocks, so a checkout without
    that state rebuilds it (a `plan` shows both as imported and nothing as changed). The
    expiry rule, `cloudflare_r2_bucket_lifecycle`, cannot be imported in provider 5.25.0:
@@ -224,7 +224,7 @@ one backup a minute after the container starts, then one a day at `VAULTWARDEN_B
 4. uploads it to `vaultwarden/vaultwarden-<UTC stamp>.tar.gz.cms` in the bucket with a
    Signature V4 `curl`, and asks the bucket for the object's size before calling it done.
 
-R2 deletes objects after ninety days (`infra/cloudflare/r2.tf`). `docker compose -p
+R2 deletes objects after ninety days (`cloudflare/r2.tf` in `letsrebase/infra`). `docker compose -p
 vaultwarden ps` on the host shows the backup container `unhealthy` when no backup has
 finished in the last 26 hours; `docker compose -p vaultwarden logs backup` says why.
 

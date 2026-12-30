@@ -34,7 +34,7 @@
 #      the Playwright suites of the CRM and of `shared/ui`, the hub's compose shapes,
 #      the wordmark and the vhosts' robots answers. Each is too slow or too host-bound
 #      for a PR and had lived only in `preflight.json`, so no server proved it. `infra`
-#      (Terraform, nginx) and `secrets-scan` (gitleaks) are path-scoped and unscoped
+#      (nginx, scripts) and `secrets-scan` (gitleaks) are path-scoped and unscoped
 #      respectively, like every other job.
 #
 # A check that stops running on a PR must appear in preflight.json. Verification did
@@ -423,14 +423,13 @@ jobs:
               - 'projects/pigrocrm/docker-compose.yml'
               - 'projects/pigrocrm/docker-compose.backup.yml'
               - '.github/workflows/ci.yml'
-            # Terraform, every nginx file the repository carries and the scripts that
-            # check them (CI-A-08). Release tags do not touch it: `infra` is `false` on
+            # Every nginx file the repository carries and the scripts that check them
+            # (CI-A-08). Release tags do not touch it: `infra` is `false` on
             # a tag run, which has nothing to say about the origin host.
             infra:
               - 'infra/**'
               - 'projects/*/deploy/**'
               - 'scripts/**'
-              - 'tooling/english-lint/**'
               - '.github/workflows/ci.yml'
             # The English lint (REB-904) reads the name of every tracked file and the
             # identifiers and comments of every source file, so any project's code
@@ -1159,43 +1158,18 @@ jobs:
         if: ${{ !cancelled() }}
         run: jq -r '.checks[] | select(.id == "check-unindexable") | .run' .github/preflight.json | bash -euo pipefail
 
-  # Terraform and every nginx file the repository carries (CI-A-08). `infra/cloudflare`
-  # had no check at all; the resource-count rule is the one its README asks a person to
-  # run by hand, and the one that failed unnoticed for eight days (REB-195).
+  # Every nginx file the repository carries (CI-A-08) and the root scripts. The Terraform is
+  # in letsrebase/infra, private, with its own checks.
   infra:
-    name: infra · terraform and nginx
+    name: infra · nginx and scripts
     needs: changes
     if: ${{ !cancelled() && (needs.changes.outputs.all == 'true' || needs.changes.outputs.infra == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      TERRAFORM_IMAGE: hashicorp/terraform:1.13@sha256:6bbb82d575aa7bd4f0a2c6e3a0838ab9590426c08a71d7a2783643f01004d356
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Terraform formatting, init and validate
-        working-directory: infra/cloudflare
-        run: |
-          set -euo pipefail
-          tf() { docker run --rm -v "$PWD":/w -w /w "$TERRAFORM_IMAGE" "$@"; }
-          tf fmt -check -diff
-          tf init -backend=false -input=false
-          tf validate
-      - name: Every DNS record has an import block
-        working-directory: infra/cloudflare
-        run: |
-          set -euo pipefail
-          resources=$(grep -c '^resource "cloudflare_dns_record"' rebase.tf)
-          imports=$(grep -c '^  to ' rebase-imports.tf)
-          echo "resources=${resources} imports=${imports}"
-          test "$resources" = "$imports"
-      # REB-914: host names are English, proper nouns allowed (docs/design/DECISIONS.md).
-      # The words are the English lint's Italian vocabulary, so this is stdlib Python.
-      - name: No DNS record name is Italian
-        run: |
-          python3 -m unittest discover -s tooling/english-lint -p 'test_check_dns_names.py'
-          python3 tooling/english-lint/check_dns_names.py
       - name: The scripts
         run: shellcheck scripts/*.sh
       - name: Every nginx file is valid

@@ -1865,7 +1865,7 @@ certificate in `HUB_BACKUP_CERT_B64` (Vaultwarden's; the private key is on no se
 upload to the private R2 bucket `rebase-hub-backup`, a size check against the bucket, and a
 ping to that service's healthchecks.io check («Hub database backup», «Documenso backup»;
 `/fail` after a failed run, and a check mails when a day plus two hours pass with no
-success). R2 expires both prefixes after ninety days (`infra/cloudflare/r2.tf`).
+success). R2 expires both prefixes after ninety days (`cloudflare/r2.tf` in `letsrebase/infra`).
 
 - **Settings.** In the host `.env`, by hand: `HUB_BACKUP_CERT_B64`, `HUB_BACKUP_R2_ACCOUNT_ID`,
   `HUB_BACKUP_BUCKET`, and the optional `HUB_BACKUP_AT` and `DOCUMENSO_BACKUP_AT`. Written
