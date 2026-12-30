@@ -27,24 +27,38 @@ deploy moves them.
 
 ## What it costs
 
-List prices, Sweden Central, read on 2026-12-29, VAT excluded, 730 hours a month.
+List prices, Sweden Central, read on 2026-12-29 and 2026-12-30, VAT excluded, 730 hours a
+month.
 
-| | EUR a month |
-|---|---|
-| App Service B3, every production app and every preview | 47 |
-| PostgreSQL B1ms with 32 GB | 17 |
-| Container registry | 5 |
-| **Platform** | **69** |
-| CI machine on Spot, about 106 hours | 11 |
+| | EUR a month | When the startup credits end |
+|---|---|---|
+| App Service B3, every production app and every preview | 47 | 47 |
+| PostgreSQL B1ms with 32 GB | 17 | 15, with a one-year commitment |
+| Container registry | 5 | 5 |
+| Rividi's Redis (`letsrebase/point`) | 11 | 0, a container beside its API |
+| Rividi's videos, about 100 GB | 2 | 2 |
+| CI machine on Spot, about 80 hours | 8 | 8 |
+| **Total** | **90** | **77** |
 
-The estimate of 2026-12-23 was 49, with the previews on Container Apps for nothing. They
-are not: an environment inside a private network is billed two public addresses and a load
-balancer around the clock, about 23 EUR, which is the whole difference between a B2 and a
-B3. So the previews are on the plan, awake, with nothing else to run.
+**Memory is what decides the plan.** It leaves about 5.9 GB. Measured on 2026-12-30, these
+products take about 2 GB in production and 1 GB in their previews; Rividi with its staging
+is estimated at 2 GB. A deploy runs the old and the new version together. So a preview is
+stopped when nobody uses it, and the load test comes before production moves. If it fails,
+`plan_id` gives Rividi a B2 of its own, 24 EUR.
 
-To spend less: B2 (-23) without the previews. To grow: `plan_workers` for a second
-instance, once no app has an unguarded timer; `plan_id` on one app to give it a plan of its
-own; `postgres_sku` for the database. Each is one line.
+**What was compared and left out**, on the same prices:
+
+- PostgreSQL in a container: 40 to 45 EUR on Container Apps, since a disk it can use needs a
+  private network and that alone is 23. On a small machine 9, with backups, updates and
+  faults on us.
+- Everything on one machine of 8 GB: 65 EUR, or 44 and 33 with a commitment of one or three
+  years, CI excluded. Credits do not pay for a commitment, so the time to ask again is when
+  they end.
+- Previews on Container Apps: the same 23 EUR of network, asleep or not.
+- CI on Container Apps, without Docker: 15 to 20 EUR.
+
+To grow: `plan_workers` for a second instance, once no app has an unguarded timer; `plan_id`
+on one app to give it a plan of its own; `postgres_sku` for the database. Each is one line.
 
 ## Signing in
 
@@ -61,10 +75,11 @@ and kept in the shared drive.
    `backend.hcl` in each root. Then add `backend "azurerm" { key = "bootstrap.tfstate" }` to
    its `terraform` block and `terraform init -migrate-state -backend-config=backend.hcl`.
 2. **The platform.** In `platform/`: `init -backend-config=backend.hcl`, `apply`.
-3. **The shell.** `az acr build --registry <registry> --image ops:1 infra/azure/ops`, then
-   `apply` again with `ops_image` set to the digest it printed. The registry gives
-   permissions per repository, so the first build needs `--source-acr-auth-id "[caller]"` and
-   the role "Container Registry Repository Writer" for whoever runs it.
+3. **The shell.** `az acr login --name <registry>`, then `docker build` and `docker push` of
+   `infra/azure/ops` as `<registry>.azurecr.io/ops:1`, then `apply` again with `ops_image`
+   set to the digest it printed. The registry gives permissions per repository: whoever
+   pushes needs the role "Container Registry Repository Writer". Not `az acr build`: its
+   runs are paused for subscriptions on free credits.
 4. **The ground under each app.** In `apps/`, with `images` empty.
 5. **The databases.** `az webapp ssh --resource-group rebase-platform --name rebase-ops`,
    then the commands of the output `db_create`, one by one. Safe to repeat.
@@ -141,8 +156,8 @@ from Terraform".
 | 8 | Vaultwarden, last | it holds what every other step needs |
 | 9 | The origin is switched off after 14 quiet days | |
 
-Rividi moves on its own, on its own platform (`letsrebase/point`, `docs/adr/0012`), after
-its store release.
+Rividi moves on its own days, onto this platform (`letsrebase/point`, `infra/azure` and
+`docs/adr/0012`), after its store release.
 
 **What the apps need first.** The roots are written for this state, not for today's:
 

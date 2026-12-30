@@ -29,7 +29,7 @@ the key. Such a runner can take a queued job of any owner in `runners`, secrets 
 and the identity's token that asks for it can be copied out and used until it expires, up to
 a day. Metadata access is closed to the runner users and containers, which stops a script
 that merely probes for it, not one that wants it. Enrol only owners who trust each other
-that far.
+that far. The founders accepted it on 2026-12-30 for rebase's repositories and their own.
 
 ## The GitHub App, by hand
 
@@ -58,9 +58,10 @@ subscription_id      = "..."
 storage_account_name = "..."
 github_app_id        = "..."
 vault_admins         = { name = "<object id>" }
-allowed_repositories = ["letsrebase/point"]
+allowed_repositories = ["letsrebase/point", "<owner>/<repository>"]
 runners = {
-  rebase = { url = "https://github.com/letsrebase", group = "private-clients" }
+  rebase   = { url = "https://github.com/letsrebase", group = "private-clients" }
+  <name>   = { url = "https://github.com/<owner>/<repository>", slots = 1 }
 }
 ```
 
