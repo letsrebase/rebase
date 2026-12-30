@@ -40,8 +40,9 @@ month.
 | CI machine on Spot, about 80 hours | 10 | 10 |
 | **Total** | **110** | **95** |
 
-Three platforms, on purpose: rebase's here, Rividi's in its own repository, and one for the
-founder-owned products, not described yet and not counted above. A fault, a restore or a
+One platform per owner, on purpose: rebase's here, Rividi's in its own repository, one for
+the founder-owned products and one for Vera, the last two not described yet and not counted
+above. A fault, a restore or a
 busy hour of one never reaches another. One shared platform would cost 92 EUR with
 everything on it.
 
@@ -49,10 +50,9 @@ everything on it.
 hub, the website, the CRM, Documenso and Vaultwarden take 1.5 GB in production and 0.5 GB in
 their previews, databases excluded. A deploy runs the old and the new version together, and
 the CRM alone is 0.9 GB: that fills the plan with the previews asleep, and does not fit with
-them awake. So a preview is stopped
-when nobody uses it (every night, REB-1214; an `apply` starts it again until the next one),
-and the load test comes before production moves. If it fails, `plan_sku` becomes B3, 23 EUR
-more, and nothing moves.
+them awake. So a preview is stopped when nobody uses it (every night, REB-1214; an `apply`
+starts it again until the next one), and the load test comes before production moves. If it
+fails, `plan_sku` becomes B3, 23 EUR more, and nothing moves.
 
 **What was compared and left out**, on the same prices:
 
@@ -157,7 +157,7 @@ from Terraform".
 | 1 | The apps fit (below), on the origin, one release at a time | nothing in production depends on the host's nginx, cron or disk |
 | 2 | The Azure account opens, through Microsoft for Startups | both founders are owners and the budget alert exists |
 | 3 | `bootstrap`, `platform`, `apps` with previews only | the three previews answer from Azure |
-| 4 | Production's containers run there with a copy of the data, for three days | memory, connections and CPU credits are written down, and B3 and B1ms are confirmed or changed |
+| 4 | Production's containers run there with a copy of the data, for three days | memory, connections and CPU credits are written down, and B2 and B1ms are confirmed or changed |
 | 5 | A restore is proven, from R2 and from Azure's own backups | one space of the CRM, the hub and the vault came back |
 | 6 | Documenso, then the website and the hub, then the CRM | each has been quiet for two days before the next |
 | 7 | The founder-owned products, from their own repositories, to a platform of their own | |

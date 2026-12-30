@@ -4,7 +4,9 @@
 locals {
   vaultwarden_settings = {
     # Attachments, sends and the keys that keep everybody signed in.
-    DATA_FOLDER         = "/home/data"
+    DATA_FOLDER = "/home/data"
+    # Its own default is 10, over the 5 of its role, one of which is for the backup.
+    DATABASE_MAX_CONNS  = "4"
     DOMAIN              = "https://vault.letsrebase.com"
     INVITATIONS_ALLOWED = "true"
     INVITATION_ORG_NAME = "Rebase Password Manager"

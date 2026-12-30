@@ -124,8 +124,8 @@ GitHub, Cloudflare (DNS only), Resend (mail) and PostHog (analytics).
 Decided on 2026-12-23, being built, **not live**: every name above still answers from the
 origin. Production and previews move to managed services in Azure's Sweden Central region,
 declared in `infra/azure/`: one App Service plan that runs a Web App per product and
-environment, one PostgreSQL 18 with no public address, one container registry. Rividi and
-the founder-owned products get a plan and a database server of their own. Private
+environment, one PostgreSQL 18 with no public address, one container registry. Rividi, the
+founder-owned products and Vera get a platform of their own each. Private
 repositories' CI moves to an Azure machine that is on only while a job waits. The README
 there has the costs, the order of the migration and what each app must change first. Both
 servers of the section above are switched off at the end, and this page is rewritten then.

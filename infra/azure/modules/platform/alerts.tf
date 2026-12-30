@@ -23,7 +23,7 @@ locals {
       metric      = "MemoryPercentage"
       operator    = "GreaterThan"
       threshold   = 90
-      description = "The plan is over 90% of its memory for 15 minutes: the next deploy may not fit. Raise plan_sku or move an app to a plan of its own."
+      description = "The plan is over 90% of its memory for 15 minutes: the next deploy may not fit. Raise plan_sku."
     }
     postgres-cpu-credits = {
       scope       = azurerm_postgresql_flexible_server.this.id

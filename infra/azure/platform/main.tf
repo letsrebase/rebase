@@ -60,7 +60,7 @@ variable "alert_emails" {
 variable "monthly_budget" {
   description = "Expected spend of the whole subscription in a month, in its currency. The alerts are at 50%, 80% and 100% of it, and at 100% of the forecast."
   type        = number
-  default     = 120
+  default     = 150
 }
 
 variable "budget_start" {
@@ -89,7 +89,7 @@ module "platform" {
   # The CRM's request role is made by the app and has no limit of its own.
   postgres_sku             = "B_Standard_B1ms"
   postgres_max_connections = 150
-  postgres_extensions      = ["btree_gist", "pg_trgm"]
+  postgres_extensions      = ["btree_gist", "pg_trgm", "pgcrypto"]
 
   alert_emails = var.alert_emails
   vault_admins = var.founders
