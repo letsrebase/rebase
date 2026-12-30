@@ -126,9 +126,10 @@ account. Nothing private may enter one, a build argument included.
 
 **A private repository's need an account to pull them.** GitHub's registry accepts only a
 classic token, which reads every package its owner can read. So the token belongs to an
-account made for this, a member of nothing, with read access to those packages. It has the
-scope `read:packages` and no expiry: an expired one is noticed when an app restarts and
-cannot come back. `modules/web-app` takes it as `registry_username` and `registry_token`:
+account made for this. An organisation's private package can only be given to its members, so
+for Rividi the account joins `letsrebase`, with the role Read on Rividi's packages. The token
+has the scope `read:packages`, which opens no code, and no expiry: an expired one is noticed
+when an app restarts and cannot come back. `modules/web-app` takes it as `registry_username` and `registry_token`:
 
 ```sh
 TF_VAR_registry_token=... terraform apply
