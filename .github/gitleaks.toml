@@ -22,7 +22,7 @@ description = "PostHog project keys (phc_...) ship in the public bundle by desig
 regexes = ['''phc_[A-Za-z0-9]+''']
 
 [[allowlists]]
-description = "In infra/azure a *_PASSWORD setting holds the name of a vault secret, never its value."
+description = "History only, now in letsrebase/infra: a *_PASSWORD setting held the name of a vault secret, never its value."
 condition = "AND"
 targetRules = ["hashicorp-tf-password"]
 paths = ['''infra/azure/apps/[a-z]+\.tf$''']
