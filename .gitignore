@@ -62,3 +62,6 @@ data/
 !projects/vaultwarden/branding/images/**/*.png
 # A rendered contact sheet beside a design record, the evidence for its rows (REB-298).
 !docs/design/**/*.png
+
+# Moved to letsrebase/infra (REB-1243). An old checkout may still hold a state here: never commit it.
+/infra/cloudflare/
