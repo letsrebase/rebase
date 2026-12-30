@@ -5,7 +5,7 @@ rebase one (see § Who does what). It is the CI/CD server, the second of rebase'
 servers (`docs/architecture.md` § Where it runs), separate from the Hetzner origin that
 serves the products. Runner group
 `private-clients` (`allows_public_repositories: false`, `visibility: selected`), holding
-`letsrebase/point` today; the Default group, the one `letsrebase/rebase` would fall
+`letsrebase/point` and `letsrebase/infra` today; the Default group, the one `letsrebase/rebase` would fall
 back to if a workflow there ever asked for `self-hosted`, has zero runners
 registered, so that path fails closed rather than silently reaching this box.
 Verified end to end 2026-09-24: a throwaway `push`-triggered workflow on a `point`
