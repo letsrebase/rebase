@@ -715,12 +715,13 @@ describe('who to write to, and who stands behind the site (REB-704)', () => {
 
   it('shows the company line of the srl in the footer of every page, the decks on their closing slide', () => {
     const line =
-      'Rebase S.r.l. · Via Podgora 11, 20122 Milano · P.IVA e C.F. 14971460960 · REA MI-2819107 · Capitale sociale 10.000 € (versato 2.500 €)'
+      'Rebase S.r.l. · Via Podgora 11, 20122 Milano · P.IVA e C.F. 14971460960 · REA MI-2819107 · Capitale sociale 10.000 €'
     for (const name of ['index.html', 'pigrocrm.html', 'privacy.html', 'terms.html', 'company.html', 'pitch.html', 'talks/technical-interviews.html'] as const) {
       const page = readFileSync(join(__dirname, name), 'utf-8')
       const footers = [...page.matchAll(/<footer\b[\s\S]*?<\/footer>/g)].map((m) => m[0])
       expect(footers.length, name).toBeGreaterThan(0)
-      expect(footers.at(-1), name).toContain(line)
+      // The closing tag right after it: the paid-up amount stays off the line (REB-1240).
+      expect(footers.at(-1), name).toContain(`${line}<`)
     }
   })
 
