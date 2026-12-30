@@ -639,3 +639,34 @@ def test_two_framework_agreements_of_one_regime_keep_the_survivors_live(
         assert document.customer_id == pair.survivor.id
     assert kept.deleted_at is None and moved.deleted_at is None
     assert dropped.deleted_at is not None
+
+
+def test_a_draft_agreement_neither_collides_nor_causes_a_collision(db_session: Session) -> None:
+    """A draft (`signature_state = 'draft'`) is outside `uq_documents_framework_agreement`: the
+    survivor's draft does not put the loser's agreement aside, and the loser's draft moves live
+    beside the survivor's agreement."""
+    pair = Pair(db_session)
+
+    def agreement(owner: Organization, regime: str, state: str | None) -> Document:
+        document = Document(
+            customer_id=owner.id,
+            legal_entity_id=owner.legal_entity_id,
+            type="framework_agreement",
+            title=f"Quadro {regime} {state}",
+            letter_type=regime,
+            signature_state=state,
+        )
+        db_session.add(document)
+        db_session.flush()
+        return document
+
+    survivors_draft = agreement(pair.survivor, "ordinary", "draft")
+    losers_agreement = agreement(pair.loser, "ordinary", "generated")
+    survivors_agreement = agreement(pair.survivor, "occasional", "generated")
+    losers_draft = agreement(pair.loser, "occasional", "draft")
+    done = _merge(db_session, pair, dry_run=False)
+    assert done.dropped.get("framework_agreements", 0) == 0
+    for document in (survivors_draft, losers_agreement, survivors_agreement, losers_draft):
+        db_session.refresh(document)
+        assert document.customer_id == pair.survivor.id
+        assert document.deleted_at is None

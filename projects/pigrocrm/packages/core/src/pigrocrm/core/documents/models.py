@@ -72,7 +72,9 @@ class Document(Base, PrimaryKeyMixin, TimestampMixin, SoftDeleteMixin):
     text_version: Mapped[str | None] = mapped_column(String(20), default=None)
     # What happened to a letter once it left (collaborators design § 2, REB-1019): null on every
     # other document. `signature_state` is the hub's own six names (`generated`, `pending`, `sent`,
-    # `signed`, `cancelled`, and `notice_served` on a framework agreement); the envelope is
+    # `signed`, `cancelled`, and `notice_served` on a framework agreement), plus `draft` for a
+    # letter written to be read and never sent (migration 0128): it prints no signature, never
+    # leaves for signature and stands in no live letter's way. The envelope is
     # Documenso's, found again by the webhook, with the item the sealed copy is downloaded by; the
     # signed PDF is the version numbered `signed_version`, and each signed-copy mail is stamped
     # only once its own provider accepted it, so a retry never repeats the other's.
@@ -119,7 +121,7 @@ class Document(Base, PrimaryKeyMixin, TimestampMixin, SoftDeleteMixin):
         ),
         CheckConstraint(
             "signature_state IS NULL OR signature_state IN ('generated', 'pending', 'sent', "
-            "'signed', 'cancelled', 'notice_served')",
+            "'signed', 'cancelled', 'notice_served', 'draft')",
             name="ck_documents_signature_state",
         ),
         CheckConstraint(
@@ -155,7 +157,8 @@ class Document(Base, PrimaryKeyMixin, TimestampMixin, SoftDeleteMixin):
         # model rather than only in the migration.
         Index("ix_documents_status_since", "status_since"),
         # One live letter per engagement, and one live framework agreement per freelancer and
-        # regime: what `LetterService` checks first, held here under concurrency.
+        # regime: what `LetterService` checks first, held here under concurrency. A draft is not
+        # live, and it never carries an engagement.
         Index(
             "uq_documents_engagement_letter",
             "engagement_id",
@@ -171,7 +174,8 @@ class Document(Base, PrimaryKeyMixin, TimestampMixin, SoftDeleteMixin):
             postgresql_where=text(
                 "type = 'framework_agreement' AND deleted_at IS NULL "
                 "AND signature_state IS DISTINCT FROM 'cancelled' "
-                "AND signature_state IS DISTINCT FROM 'notice_served'"
+                "AND signature_state IS DISTINCT FROM 'notice_served' "
+                "AND signature_state IS DISTINCT FROM 'draft'"
             ),
         ),
     )

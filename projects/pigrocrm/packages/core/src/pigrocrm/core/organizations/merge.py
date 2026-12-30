@@ -207,18 +207,22 @@ class OrganizationMerge:
         """A freelancer holds one live framework agreement per regime
         (`uq_documents_framework_agreement`): the loser's, when the survivor already has one of
         the same regime, is archived (it stays readable, and is counted as dropped in the trace of
-        the merge) and then moved with the rest. The survivor's stays the live one."""
+        the merge) and then moved with the rest. The survivor's stays the live one. A draft
+        (`signature_state = 'draft'`) is outside the index, so it neither collides nor causes a
+        collision: it moves with the rest."""
         table = cast(Table, Document.__table__)
         mine = table.alias("mine")
         collides = and_(
             table.c.customer_id == loser_id,
             table.c.type == "framework_agreement",
             table.c.deleted_at.is_(None),
+            table.c.signature_state.is_distinct_from("draft"),
             exists().where(
                 mine.c.customer_id == survivor_id,
                 mine.c.type == "framework_agreement",
                 mine.c.letter_type == table.c.letter_type,
                 mine.c.deleted_at.is_(None),
+                mine.c.signature_state.is_distinct_from("draft"),
             ),
         )
         if apply:

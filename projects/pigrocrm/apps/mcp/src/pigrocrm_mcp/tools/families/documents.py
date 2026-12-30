@@ -16,6 +16,7 @@ from pigrocrm_mcp.tools import (
 from pigrocrm_mcp.tools.params import (
     BoundedLimit,
     OfferStateArg,
+    OptionalContractTerms,
     VersionNumber,
     literal_arg,
     parse_legal_entity_id,
@@ -144,10 +145,18 @@ def register(mcp: MCPServer, context: McpContext, guard: Callable[..., Any]) -> 
         customer_id: str | None = None,
         deal_id: str | None = None,
         variables: dict[str, Any] | None = None,
+        engagement_id: str | None = None,
+        contract_terms: OptionalContractTerms = None,
     ) -> dict[str, Any]:
         """Create a document from a template and generate its PDF. Pass `customer_id` or
         `deal_id`, never both. Call `describe_template` first. Returns the document identifier,
         not the file.
+
+        A framework agreement or engagement letter template writes an unsigned draft, never
+        sent for signature: the agreement takes the freelancer's `customer_id`, the letter its
+        `engagement_id`. An agreement's `contract_terms`: `monthly_fee` and `months` for a fixed
+        retainer, `auto_renewal` false for a fixed term, notice in days or months (pro rata). A
+        letter's: a retainer only.
         """
         return documents.create_from_template(
             context,
@@ -157,6 +166,8 @@ def register(mcp: MCPServer, context: McpContext, guard: Callable[..., Any]) -> 
                 "customer_id": UUID(customer_id) if customer_id else None,
                 "deal_id": UUID(deal_id) if deal_id else None,
                 "variables": variables or {},
+                "engagement_id": UUID(engagement_id) if engagement_id else None,
+                "contract_terms": contract_terms,
             },
         )
 

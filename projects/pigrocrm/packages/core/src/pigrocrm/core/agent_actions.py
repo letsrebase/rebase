@@ -155,6 +155,11 @@ AGENT_ALLOWED_ACTIONS: frozenset[str] = frozenset(
         # What a letter or framework agreement would say now: a read, with the free text of the
         # texts and of the engagement in it.
         "preview_engagement",
+        # A letter or framework agreement written as an unsigned draft
+        # (`create_document_from_template` on a letter template): a preview kept as a document.
+        # It prints no signature, is never sent for signature and stands in no live letter's way,
+        # so it is a draft to review, not the legal document `create_framework_agreement` writes.
+        "create_letter_draft",
         # The live report of an engagement's days and what is payable: a read.
         "read_engagement_report",
         # Asking Documenso where a document stands and applying its answer: the same thing the
@@ -553,6 +558,7 @@ ACTION_LABELS: dict[str, str] = {
     "resend_signing_mail": "rimandare la mail con il link per firmare",
     "refresh_document_signature": "aggiornare lo stato della firma di un documento",
     "cancel_framework_agreement": "annullare un contratto quadro non ancora firmato",
+    "create_letter_draft": "scrivere la bozza non firmata di un contratto o di una lettera",
     "record_framework_notice": "registrare la disdetta di un contratto quadro",
     "upload_signed_document": "caricare il PDF firmato a mano di un documento",
     "activate_engagement": "registrare la firma di un incarico",

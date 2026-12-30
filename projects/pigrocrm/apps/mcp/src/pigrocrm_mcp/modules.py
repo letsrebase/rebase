@@ -216,7 +216,7 @@ ID_REFERENCES: Mapping[str, tuple[tuple[str, ModuleKey], ...]] = {
     "list_invoices": (("deal_id", "deals"),),
     "list_documents": (("deal_id", "deals"),),
     "simulate_ceiling": (("deal_id", "deals"), ("contract_id", "contracts")),
-    "create_document_from_template": (("deal_id", "deals"),),
+    "create_document_from_template": (("deal_id", "deals"), ("engagement_id", "collaborators")),
 }
 # Tools whose argument names the kind of record, mapped to that argument.
 KIND_REFERENCES: Mapping[str, str] = {
