@@ -81,16 +81,16 @@ module "platform" {
   tags        = { product = "platform" }
   registry_id = azurerm_container_registry.this.id
 
-  # Production and previews on one plan. A plan loses about 1.1 GB to Azure whatever its
-  # size, so one B3 (7 GB) holds more than two B2.
+  # Production and previews on one plan, Rividi's included. A plan loses about 1.1 GB to
+  # Azure whatever its size, so one B3 (7 GB) holds more than two B2.
   plan_sku = "B3"
 
-  # The limits of db_create add up to 75 here and 44 in the founder-owned products' roots,
-  # under the 135 that 15 reserved ones leave. The CRM's request role is made by the app and
+  # The limits of db_create add up to 75 here, 44 in the founder-owned products' roots and 60
+  # in Rividi's, under the 185 that 15 reserved ones leave. The CRM's request role is made by the app and
   # has no limit of its own. 81 were open in all on 2026-12-23.
   postgres_sku             = "B_Standard_B1ms"
-  postgres_max_connections = 150
-  postgres_extensions      = ["btree_gin", "btree_gist", "pg_trgm", "vector"]
+  postgres_max_connections = 200
+  postgres_extensions      = ["btree_gin", "btree_gist", "pg_trgm", "unaccent", "vector"]
 
   alert_emails = var.alert_emails
   vault_admins = var.founders
