@@ -205,7 +205,7 @@ of your jobs is skipped and `ci` concludes success, and a tag on that commit wou
 otherwise ship the red code. The tag's run never skips your project, which is what
 the two `case` lines above buy; a prefix `changes` does not know keeps the full run.
 
-**This section describes the origin, which is being replaced by Azure** (`infra/azure/README.md`,
+**This section describes the origin, which is being replaced by Azure** (`letsrebase/infra`, private,
 `docs/architecture.md` § Where it is going). Until a project's name has moved, what follows is
 how it deploys.
 
