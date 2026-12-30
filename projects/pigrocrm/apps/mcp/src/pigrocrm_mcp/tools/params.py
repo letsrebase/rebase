@@ -27,6 +27,7 @@ from pydantic import WithJsonSchema
 
 from pigrocrm.core.bank.schemas import BankAccountUpdate
 from pigrocrm.core.collaborators.schemas import EngagementUpdate
+from pigrocrm.core.collaborators.terms import ContractTerms
 from pigrocrm.core.contract_expenses.schemas import ContractExpenseUpdate
 from pigrocrm.core.contracts.schemas import ClauseNoteUpdate, ContractUpdate, RateCardUpdate
 from pigrocrm.core.deals.schemas import DealUpdate, DealValueLineIn
@@ -160,6 +161,20 @@ PurchaseChanges = Annotated[
 TaskChanges = Annotated[dict[str, Any], WithJsonSchema(TaskUpdate.model_json_schema())]
 EngagementChanges = Annotated[
     dict[str, Any], WithJsonSchema(self_contained(EngagementUpdate.model_json_schema()))
+]
+# A framework agreement's own terms, which `ContractTerms` validates in the core: the field
+# names are the listing, the tool's docstring says what each one does.
+OptionalContractTerms = Annotated[
+    dict[str, Any] | None,
+    WithJsonSchema(
+        {
+            "anyOf": [
+                compact(self_contained(ContractTerms.model_json_schema())),
+                {"type": "null"},
+            ],
+            "default": None,
+        }
+    ),
 ]
 # From half a day to five a week, in steps of half a day.
 DaysPerWeekArg = Annotated[

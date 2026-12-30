@@ -2,6 +2,9 @@
 // so the `#let`s below are visible to `template-invoice.md`, which places the emitter
 // block at the top of the first page. The font comes from `render/assets/fonts`: Pandoc's
 // template sets Libertinus after this file, so the body sets Inter again where it starts.
+// The collaborators' letters include this same file (`letter.typ.template`), so a contract
+// carries the invoice's palette, emitter block, margins and footer: a change here changes
+// both, which is the point.
 #let ink = rgb("#16181d")
 #let muted = rgb("#5b6270")
 #let hairline = rgb("#d9dce1")

@@ -73,7 +73,11 @@ def create_from_template(
     actor: ActorDep,
 ) -> DocumentRead:
     """Renders synchronously: a few pages compose in well under a second, and a job
-    queue is complexity that does not pay for itself today (spec 6)."""
+    queue is complexity that does not pay for itself today (spec 6). A framework agreement
+    or engagement letter template writes an unsigned draft of the freelancer, never sent for
+    signature: `customer_id` names the freelancer, `engagement_id` the engagement of a
+    letter, and `contract_terms` a framework agreement's own terms or a letter's fixed monthly
+    retainer."""
     return DocumentService(session, storage, settings).create_from_template(data, actor)
 
 

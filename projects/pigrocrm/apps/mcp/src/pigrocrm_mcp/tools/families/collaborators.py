@@ -18,6 +18,7 @@ from pigrocrm_mcp.tools.params import (
     BoundedLimit,
     EngagementChanges,
     IsoDateStr,
+    OptionalContractTerms,
 )
 
 
@@ -79,27 +80,34 @@ def register(mcp: MCPServer, context: McpContext, guard: Callable[..., Any]) -> 
     @mcp.tool(annotations=READ_ONLY)
     @guard
     def preview_engagement(
-        engagement_id: str, variables: dict[str, str | None] | None = None
+        engagement_id: str,
+        variables: dict[str, str | None] | None = None,
+        contract_terms: OptionalContractTerms = None,
     ) -> dict[str, Any]:
-        """Render an engagement's letter as it would be written now, from the space's template for
-        its regime. Nothing is stored. Answers the text `version`, whether it is still a `draft`
-        (a draft is never sent), the letter `number`, the `markdown` and `blank`: the fields the
-        page prints as blank lines. `variables` are the template's free-text fields by name
-        (`attivita`, `luogo`, ...); the engagement, the parties and the issuer cannot be set.
-        The letter never carries the client's price.
+        """Render an engagement's letter as it would be written now, from its regime's template.
+        Nothing is stored. Answers the text `version`, whether it is still a `draft` (a draft is
+        never sent), the letter `number`, the `markdown` and `blank`: the fields left blank.
+        `variables` are the template's free-text fields by name (`attivita`, `luogo`, ...); the
+        engagement, the parties and the issuer cannot be set. The letter never carries the
+        client's price. `contract_terms`: a monthly retainer only.
         """
-        return collaborators.preview_letter(context, engagement_id, variables)
+        return collaborators.preview_letter(context, engagement_id, variables, contract_terms)
 
     @mcp.tool(annotations=READ_ONLY)
     @guard
     def preview_framework_agreement(
-        freelancer_id: str, letter_type: str | None = None
+        freelancer_id: str,
+        letter_type: str | None = None,
+        contract_terms: OptionalContractTerms = None,
     ) -> dict[str, Any]:
         """Render a freelancer's framework agreement as it would be written now. Nothing is
         stored. `letter_type`: ordinary or occasional, omitted following the freelancer's fiscal
-        kind. Same answer as `preview_engagement`.
+        kind. `contract_terms` as `create_document_from_template` takes them. Same answer as
+        `preview_engagement`.
         """
-        return collaborators.preview_framework_agreement(context, freelancer_id, letter_type)
+        return collaborators.preview_framework_agreement(
+            context, freelancer_id, letter_type, contract_terms
+        )
 
     @mcp.tool(annotations=ADDITIVE)
     @guard

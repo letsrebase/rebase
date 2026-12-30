@@ -7,14 +7,23 @@ signature blanks located.
 import datetime as dt
 import re
 import shutil
+import subprocess
 from decimal import Decimal
 from io import BytesIO
+from pathlib import Path
+from typing import cast
 
 import pytest
 from pypdf import PdfReader
 
 from pigrocrm.core.collaborators import letters
-from pigrocrm.core.collaborators.letter_pdf import compile_text, signature_blanks, typeset
+from pigrocrm.core.collaborators import terms as T
+from pigrocrm.core.collaborators.letter_pdf import (
+    compile_text,
+    letter_header,
+    signature_blanks,
+    typeset,
+)
 from pigrocrm.core.collaborators.letter_templates import (
     SCOPE_ROOTS,
     SEEDS,
@@ -24,6 +33,7 @@ from pigrocrm.core.collaborators.letter_templates import (
 from pigrocrm.core.config import Settings
 from pigrocrm.core.errors import ValidationFailed
 from pigrocrm.core.templates.parser import parse_template
+from pigrocrm.core.templates.scope import LEGAL_ENTITY_KEYS, english_keys, italian_keys
 
 needs_binaries = pytest.mark.skipif(
     shutil.which("pandoc") is None or shutil.which("typst") is None,
@@ -143,9 +153,10 @@ def test_every_text_converts_parses_and_keeps_no_flat_key(seed) -> None:  # type
 def test_the_texts_carry_the_versions_and_the_collection_clause_unchanged() -> None:
     by_file = {seed.file: seed_body(seed) for seed in SEEDS}
     versions = {name: letters.front_matter(body) for name, body in by_file.items()}
-    # Framework 1.1 and letter 1.2 carry the pay-after-the-client clause of REB-979.
-    assert versions["framework-agreement"]["version"] == "1.1"
-    assert versions["engagement-letter"]["version"] == "1.2"
+    # Framework 1.2 and letter 1.4 carry the pay-after-the-client clause of REB-979, and read
+    # the agreement's own terms, a letter's retainer and the flat-rate regime.
+    assert versions["framework-agreement"]["version"] == "1.2"
+    assert versions["engagement-letter"]["version"] == "1.4"
     assert versions["engagement-letter"]["status"] == "final"
     assert versions["freelancer-nda"]["status"] == "draft"
     letter = by_file["engagement-letter"]
@@ -221,11 +232,11 @@ def test_a_letter_typesets_with_the_fee_the_term_and_blank_lines_for_what_is_mis
     compiled = compile_text(_letter_text(), _scope())
     rendered = typeset(compiled, "rebase S.r.l.", Settings())
     assert rendered.pdf.startswith(b"%PDF-")
-    assert rendered.version == "1.2" and rendered.draft is False
+    assert rendered.version == "1.4" and rendered.draft is False
     words = " ".join(_words(rendered.pdf).split())
     assert "450,00 €" in words and "30 giorni data fattura fine mese" in words
     assert "Ada Lovelace" in words and "Mario Rossi" in words and "Acme S.r.l." in words
-    # Nothing that is not filled is printed as a placeholder: it is a labelled blank line.
+    # Nothing that is not filled is printed as a placeholder: it is a clean blank line.
     assert "{{" not in words and "PGBLANK" not in words
     assert "firma professionista" in rendered.blank and "data firma" in rendered.blank
     assert "data contratto quadro" in rendered.blank
@@ -243,6 +254,98 @@ def test_the_clause_that_pays_after_the_client_is_printed_only_when_the_letter_a
     )
     assert "Pagamento a incasso" in words
     assert "15 giorni dopo che il Cliente ha saldato rebase" in words
+
+
+@needs_binaries
+def test_an_unsigned_letter_prints_clean_blank_lines_and_never_a_field_name() -> None:
+    """Nobody signed, issued or completed it: every blank is a bare rule. The names of the
+    blanks are what the app shows beside the document (`blank`), never words on the page."""
+    scope = _scope()
+    scope["emittente"] = {**cast(dict[str, object], scope["emittente"]), "rappresentante": None}
+    scope["firma"] = {"luogo": None, "data": None, "rebase": None, "professionista": None}
+    rendered = typeset(compile_text(_letter_text(), scope), "rebase S.r.l.", Settings())
+    words = " ".join(_words(rendered.pdf).split())
+    printed_names = (
+        "emittente rappresentante",
+        "luogo firma",
+        "data firma",
+        "firma rebase",
+        "firma professionista",
+        "data contratto quadro",
+        "periodo verifica",
+    )
+    for name in printed_names:
+        assert name in rendered.blank, name
+        assert name not in words, name
+    assert "Luogo e data:" in words and "Per rebase" in words
+
+
+@needs_binaries
+def test_rebase_signs_a_letter_in_the_person_of_its_representative() -> None:
+    rendered = typeset(compile_text(_letter_text(), _scope()), "rebase S.r.l.", Settings())
+    words = " ".join(_words(rendered.pdf).split())
+    assert "Tra rebase S.r.l., in persona di Mario Rossi" in words
+    assert "emittente rappresentante" not in rendered.blank
+
+
+LETTER_RETAINER = T.ContractTerms(
+    monthly_fee=Decimal("7080.00"),
+    months=12,
+    notice_months=1,
+    payment_days=60,
+    payment_end_of_month=True,
+    scope="attività per Acme, Beta e altri clienti di rebase",
+)
+
+
+def _plain(markdown: str) -> str:
+    return " ".join(markdown.replace("\\", "").split())
+
+
+def test_a_retainer_letter_is_paid_monthly_by_rebase_and_derogates_from_the_agreement() -> None:
+    scope = _scope(**{"data_inizio": "1° gennaio 2027", "data_fine": "31 dicembre 2027"})
+    scope["cliente"] = {}
+    scope["contratto"] = T.contract_scope(LETTER_RETAINER)
+    text = _plain(compile_text(_letter_text(), scope).markdown)
+    for printed in (
+        "## 1. Committente e Clienti",
+        "L'Incarico è affidato e pagato da rebase, che ne è il solo committente.",
+        "**Ambito e Clienti:** attività per Acme, Beta e altri clienti di rebase.",
+        "- **Fine:** 31 dicembre 2027.",
+        "| Compenso fisso mensile |",
+        "7.080,00 € al mese, per 12 mesi: 84.960,00 € in tutto",
+        "| 60 giorni data fattura fine mese |",
+        "deroga espressamente agli articoli 5.4, 6, 7.4 e 10.2 del Contratto quadro",
+        "**Fattura senza Rendiconto.**",
+        "con 1 mese di preavviso (articolo 10 del Contratto quadro).",
+        "Il Compenso è dovuto fino all'ultimo giorno di preavviso",
+        "il Compenso del preavviso mancante, in proporzione ai giorni di calendario",
+        "## 9. Rapporti precedenti con i Clienti",
+    ):
+        assert printed in text, printed
+    for absent in (
+        "450,00 €",
+        "30 giorni data fattura fine mese",
+        "tariffa giornaliera",
+        "Risultati da consegnare",
+        "**Impegno:**",
+        "Referente del Cliente",
+        "Lavoro festivo",
+        "Pagamento a incasso",
+        "**Consuntivazione.**",
+        "Acme S.r.l.",
+    ):
+        assert absent not in text, absent
+
+
+def test_a_day_letter_reads_no_retainer_clause() -> None:
+    scope = _scope()
+    scope["contratto"] = T.contract_scope(None)
+    text = _plain(compile_text(_letter_text(), scope).markdown)
+    assert "## 1. Cliente" in text and "Acme S.r.l." in text and "450,00 € al giorno" in text
+    assert "**Consuntivazione.**" in text and "- **Fine prevista:**" in text
+    for absent in ("Committente", "fisso mensile", "Fattura senza Rendiconto", "deroga"):
+        assert absent not in text, absent
 
 
 @needs_binaries
@@ -269,6 +372,87 @@ def test_a_draft_text_carries_the_watermark_and_a_final_one_refuses_proposals() 
     final_body = draft_body.replace("draft", "final")
     with pytest.raises(ValidationFailed, match="proposte"):
         typeset(compile_text(final_body, {}), "rebase", Settings())
+
+
+# ---- the invoice's page -----------------------------------------------------------------------
+
+
+def _emitter() -> dict[str, object]:
+    """The letter scope's `emittente` with the fields the emitter block prints, as
+    `LegalEntityService.as_template_values` names them."""
+    return {
+        **cast(dict[str, object], _scope()["emittente"]),
+        "indirizzo": "Via Roma 1",
+        "cap": "20100",
+        "comune": "Milano",
+        "provincia": "MI",
+        "nazione": "IT",
+        "email": "ciao@example.com",
+        "sito_web": "https://example.com",
+        "regime_fiscale": "RF01",
+    }
+
+
+def test_the_letter_header_is_the_invoice_emitter_block_written_from_the_legal_entity() -> None:
+    header = letter_header("rebase S.r.l.", _emitter())
+    # The same lines an invoice prints under the name, through the same function.
+    assert "Regime fiscale RF01 Regime ordinario · Codice destinatario ABC1234" in header
+    assert "P\\.IVA IT01234567890 · CF 01234567890" in header
+    # The invoice's footer: the issuer on the left, the page count on the right.
+    assert "[rebase S\\.r\\.l\\.]" in header and "Pagina #counter(page).display()" in header
+    # A letter's compile carries no media: the name is set in type, never an image.
+    assert "#image(" not in header
+    # Without the legal entity the block is the name alone, with no empty line under it.
+    bare = letter_header("rebase S.r.l.")
+    assert "P\\.IVA" not in bare and "Regime fiscale" not in bare
+
+
+def test_english_keys_undo_italian_keys() -> None:
+    fields = {"legal_name": "rebase S.r.l.", "tax_regime": "RF19", "email": "a@example.com"}
+    assert english_keys(italian_keys(fields, LEGAL_ENTITY_KEYS), LEGAL_ENTITY_KEYS) == fields
+
+
+@needs_binaries
+def test_a_letter_opens_on_the_invoice_emitter_block_and_closes_on_its_footer() -> None:
+    compiled = compile_text(_letter_text(), _scope())
+    rendered = typeset(compiled, "rebase S.r.l.", Settings(), emitter=_emitter())
+    first = " ".join(PdfReader(BytesIO(rendered.pdf)).pages[0].extract_text().split())
+    assert "Via Roma 1, 20100 Milano (MI) IT" in first
+    assert "P.IVA IT01234567890 · CF 01234567890" in first
+    assert "Regime fiscale RF01 Regime ordinario · Codice destinatario ABC1234" in first
+    assert "PEC rebase@pec.it · ciao@example.com · https://example.com" in first
+    assert "Lettera di incarico" in first and "VERSIONE DEL TESTO" in first
+    pages = len(PdfReader(BytesIO(rendered.pdf)).pages)
+    assert f"Pagina 1 di {pages}" in first
+
+
+@needs_binaries
+@pytest.mark.skipif(shutil.which("pdffonts") is None, reason="pdffonts ships with pdftotext")
+def test_a_letter_is_set_in_the_inter_the_package_ships(tmp_path: Path) -> None:
+    """The invoice's own check (`test_invoice_pdf.py`): a face missing from
+    `render/assets/fonts` would make Typst fall back to Libertinus without failing the render,
+    and the letter's compile is a separate call that has to be handed the same font path."""
+    rendered = typeset(
+        compile_text(_letter_text(), _scope()), "rebase S.r.l.", Settings(), emitter=_emitter()
+    )
+    path = tmp_path / "letter.pdf"
+    path.write_bytes(rendered.pdf)
+    fonts = subprocess.run(["pdffonts", str(path)], capture_output=True, check=True, text=True)
+    faces = [line for line in fonts.stdout.splitlines() if "+Inter-" in line]
+    for weight in ("Inter-Regular", "Inter-Medium", "Inter-SemiBold"):
+        assert any(weight in line and "CID TrueType" in line for line in faces), weight
+    assert "Libertinus" not in fonts.stdout
+
+
+@needs_binaries
+def test_the_signature_blanks_follow_the_emitter_block_the_pdf_draws() -> None:
+    """`signature_blanks` lays the letter out again; with the emitter block the text starts
+    lower, so the boxes it reports must move with it or Documenso would draw beside them."""
+    compiled = compile_text(_letter_text(), _scope())
+    bare = signature_blanks(compiled, "rebase S.r.l.", Settings())
+    full = signature_blanks(compiled, "rebase S.r.l.", Settings(), emitter=_emitter())
+    assert {blank.name for blank in full} == {blank.name for blank in bare}
+    assert [(blank.page, blank.y) for blank in full] != [(blank.page, blank.y) for blank in bare]
 
 
 @needs_binaries

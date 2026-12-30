@@ -1,15 +1,16 @@
 ---
 title: Lettera di incarico occasionale
 subtitle: "n. {{numero}}, secondo il Contratto quadro per prestazioni occasionali firmato il {{data-contratto-quadro}}"
-version: "1.1"
-date: 9 novembre 2026
+version: "1.2"
+date: 30 dicembre 2026
 status: final
 ---
 
-Tra **{{rebase-ragione-sociale}}** («**rebase**») e **{{professionista-nome}}**, codice
-fiscale {{professionista-cf}} (il «**Collaboratore**»), che hanno firmato il Contratto
-quadro per prestazioni occasionali il {{data-contratto-quadro}}, si conviene la
-prestazione occasionale descritta qui sotto (l'«**Incarico**»). Le parole con l'iniziale
+Tra **{{rebase-ragione-sociale}}**, in persona di {{rebase-rappresentante}} («**rebase**»),
+e **{{professionista-nome}}**, codice fiscale {{professionista-cf}} (il «**Collaboratore**»),
+che hanno firmato il Contratto quadro per prestazioni occasionali il
+{{data-contratto-quadro}}, si conviene la prestazione occasionale descritta qui sotto
+(l'«**Incarico**»). Le parole con l'iniziale
 maiuscola hanno il significato che dà loro il Contratto quadro, che vale per tutto ciò
 che questa Lettera non dice.
 

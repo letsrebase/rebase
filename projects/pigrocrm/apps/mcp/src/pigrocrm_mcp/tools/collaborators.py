@@ -19,6 +19,7 @@ from pigrocrm.core.collaborators.schemas import (
 )
 from pigrocrm.core.collaborators.service import EngagementService, FreelancerService
 from pigrocrm.core.collaborators.signing import SigningService
+from pigrocrm.core.collaborators.terms import ContractTerms
 from pigrocrm.core.documenso.client import signing_configured
 from pigrocrm.core.errors import SigningUnavailable, ValidationFailed
 from pigrocrm_mcp.context import McpContext
@@ -51,19 +52,31 @@ def _decimal(name: str, value: float | str | None) -> Decimal | None:
 
 
 def preview_letter(
-    context: McpContext, engagement_id: str, variables: dict[str, str | None] | None
+    context: McpContext,
+    engagement_id: str,
+    variables: dict[str, str | None] | None,
+    contract_terms: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     found = LetterService(context.session, context.storage).preview_letter(
-        _required_uuid("engagement_id", engagement_id), variables or {}, context.actor
+        _required_uuid("engagement_id", engagement_id),
+        variables or {},
+        context.actor,
+        ContractTerms.model_validate(contract_terms) if contract_terms is not None else None,
     )
     return found.model_dump(mode="json")
 
 
 def preview_framework_agreement(
-    context: McpContext, freelancer_id: str, letter_type: str | None
+    context: McpContext,
+    freelancer_id: str,
+    letter_type: str | None,
+    contract_terms: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     found = LetterService(context.session, context.storage).preview_framework_agreement(
-        _required_uuid("freelancer_id", freelancer_id), letter_type, context.actor
+        _required_uuid("freelancer_id", freelancer_id),
+        letter_type,
+        context.actor,
+        ContractTerms.model_validate(contract_terms) if contract_terms is not None else None,
     )
     return found.model_dump(mode="json")
 

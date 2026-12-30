@@ -97,7 +97,11 @@ SURFACES: dict[str, dict[str, Any]] = {
 # measured at 110,768.
 # REB-1195: 110.95 KB, up from 110.8 KB, for `invoice_issuer` in `update_legal_entity`'s
 # description and `describe_legal_entity`'s answer (every token's), measured at 110,916.
-DEFAULT_BUDGET_BYTES = 110_950
+# Retainer contracts: 111.9 KB, up from 110.95 KB, for `engagement_id` and `contract_terms` on
+# `create_document_from_template` (every token's): a letter draft names its engagement, and the
+# terms list their fields by name and type, which is how an agent learns them; the docstring was
+# cut to the drafts and the retainer, measured at 111,846.
+DEFAULT_BUDGET_BYTES = 111_900
 # REB-957: 111.9 KB, up from 111.6 KB, for `skip_space_onboarding` (a full-access
 # administrator's), measured at 111,786 bytes; `describe_space`'s `onboarding` fits the default.
 # REB-977: 116.2 KB, up from 113.4 KB, for `create_staff_member`, `update_staff_member`,
@@ -173,7 +177,9 @@ DEFAULT_BUDGET_BYTES = 110_950
 # REB-1195: 154.75 KB, up from 154.25 KB, for the `invoice_issuer` sentences in `issue_invoice`,
 # `mark_proforma_issued_externally`, `bind_time_to_invoice` and `bill_contract_fee` above, measured
 # at 154,725.
-FULL_ACCESS_BUDGET_BYTES = 154_750
+# Retainer contracts: 155.7 KB, up from 154.75 KB, for the same two arguments of
+# `create_document_from_template` above, measured at 155,650.
+FULL_ACCESS_BUDGET_BYTES = 155_700
 
 # A name starting with one of these reads. The tools that read without such a name are
 # listed, so adding one is a decision somebody wrote down.

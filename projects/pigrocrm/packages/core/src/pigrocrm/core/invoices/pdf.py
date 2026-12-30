@@ -36,7 +36,9 @@ from pigrocrm.core.templates.scope import CUSTOMER_KEYS, LEGAL_ENTITY_KEYS, TAX_
 INVOICE_TEMPLATE = ASSETS_DIR / "template-invoice.md"
 # The invoice's own page and emitter block, not `render/pdf.py`'s `build_header`: offers
 # and time reports keep the shared two-line header and the contacts footer, an invoice
-# prints the emitter's whole fiscal identity at the top of its first page.
+# prints the emitter's whole fiscal identity at the top of its first page. The
+# collaborators' letters include the same file, so a contract and a proforma of one legal
+# entity share their palette, emitter block and footer.
 INVOICE_HEADER_TEMPLATE = ASSETS_DIR / "header-invoice.typ.template"
 
 # In the body of the document, not a watermark: a watermark is a thing a print can
@@ -234,6 +236,40 @@ def _labelled(label: str, value: str) -> str:
     return f"{label} {value}" if value else _EMPTY
 
 
+def regime_display(regime: str) -> str:
+    """`RF19 Regime forfettario`: a regime code with its words, or the text alone when it is
+    not a code this file knows (a legal entity's own `tax_regime` is free text)."""
+    regime = regime.strip()
+    return _spaced(regime, Regimes.get(regime, _EMPTY))
+
+
+def emitter_lines(legal_entity: Mapping[str, Any], *, regime: str) -> dict[str, str]:
+    """The lines of the emitter block under the name, from a legal entity's fields as the
+    schemas name them: the address, the fiscal identity, the regime with the code the emitter
+    receives on, the contacts. Each line is dropped when empty. Shared by the invoice, the
+    proforma and the collaborators' letters (`collaborators/letter_pdf.py`), so every
+    document a legal entity issues opens on the same block."""
+    party = dict(legal_entity)
+    return {
+        "identificativo_iva": identifier_vat(party),
+        "indirizzo_display": address_display(party),
+        "riga_fiscale": _dots(
+            _labelled("P.IVA", identifier_vat(party)),
+            _labelled("CF", (party.get("tax_code") or "").strip()),
+        ),
+        "riga_sdi": _dots(
+            _labelled("Regime fiscale", regime_display(regime)),
+            _labelled("Codice destinatario", (party.get("sdi_code") or "").strip()),
+        ),
+        "riga_contatti": _dots(
+            _labelled("PEC", (party.get("certified_email") or "").strip()),
+            (party.get("email") or "").strip(),
+            (party.get("phone") or "").strip(),
+            (party.get("website") or "").strip(),
+        ),
+    }
+
+
 def _discount(line: InvoiceLineRead) -> str:
     """`Sconto 10%` or `Sconto 50,00 €` under a discounted line, so its price times its
     quantity reading more than its amount has a reason on the page; `""` otherwise."""
@@ -270,29 +306,12 @@ def build_scope(
     regime_code = (tax.get("regime_code") or "").strip()
     code_payment = (tax.get("payment_method") or "").strip()
     iban = (tax.get("iban") or "").strip()
-    regime_display = _spaced(regime_code, Regimes.get(regime_code, _EMPTY))
     payment_words = PAYMENT_METHOD.get(code_payment, _EMPTY)
     return {
         "emittente": {
             **italian_keys(legal_entity, LEGAL_ENTITY_KEYS),
-            "identificativo_iva": identifier_vat(legal_entity),
-            "indirizzo_display": address_display(legal_entity),
-            # The emitter block's lines under the name: the fiscal identity, the regime
-            # with the code the emitter receives on, the contacts.
-            "riga_fiscale": _dots(
-                _labelled("P.IVA", identifier_vat(legal_entity)),
-                _labelled("CF", (legal_entity.get("tax_code") or "").strip()),
-            ),
-            "riga_sdi": _dots(
-                _labelled("Regime fiscale", regime_display),
-                _labelled("Codice destinatario", (legal_entity.get("sdi_code") or "").strip()),
-            ),
-            "riga_contatti": _dots(
-                _labelled("PEC", (legal_entity.get("certified_email") or "").strip()),
-                (legal_entity.get("email") or "").strip(),
-                (legal_entity.get("phone") or "").strip(),
-                (legal_entity.get("website") or "").strip(),
-            ),
+            # The regime of an invoice is the fiscal profile's, frozen in the snapshot.
+            **emitter_lines(legal_entity, regime=regime_code),
         },
         "cliente": {
             **italian_keys(customer, CUSTOMER_KEYS),
@@ -310,7 +329,7 @@ def build_scope(
         },
         "fiscale": {
             **italian_keys(tax, TAX_KEYS),
-            "regime_display": regime_display,
+            "regime_display": regime_display(regime_code),
         },
         "pagamento": {
             # `Bonifico (MP05)` in the details block; the code alone for one this file

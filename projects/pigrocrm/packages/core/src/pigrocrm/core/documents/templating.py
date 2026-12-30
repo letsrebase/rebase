@@ -1,5 +1,10 @@
 """Documents made from a template: the first version of a new document, and a regenerated
-version of an old one."""
+version of an old one.
+
+A framework agreement or engagement letter template is not rendered here: its text reads the
+freelancer, the engagement and the agreement's own terms, and is typeset by the letters' renderer,
+so `create_from_template` hands it to `LetterService.create_draft`, which writes it as an unsigned
+draft of the freelancer."""
 
 import hashlib
 from typing import Any, get_args
@@ -8,6 +13,7 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 
 from pigrocrm.core.actor import Actor
+from pigrocrm.core.collaborators.letters import ENGAGEMENT_LETTER, FRAMEWORK_AGREEMENT
 from pigrocrm.core.db.clock import today_local
 from pigrocrm.core.documents.context import ENTITY, DocumentContext
 from pigrocrm.core.documents.models import Document, DocumentVersion
@@ -33,12 +39,19 @@ from pigrocrm.core.templates.scope import CUSTOMER_KEYS, italian_keys, with_seat
 # construction -- see `require_template` for why the two vocabularies stopped being
 # the same Literal.
 DOCUMENT_TYPES: frozenset[str] = frozenset(get_args(DocumentType))
+# The template types `create_from_template` writes as a letter draft (`LetterService.create_draft`).
+LETTER_TYPES: frozenset[str] = frozenset({FRAMEWORK_AGREEMENT, ENGAGEMENT_LETTER})
 
 
 class DocumentTemplating:
     def __init__(self, context: DocumentContext, uploads: DocumentUploads) -> None:
         self.ctx = context
         self.uploads = uploads
+
+    def _letter_template(self, template_id: UUID) -> Template | None:
+        """The template when it is a framework agreement's or an engagement letter's."""
+        template = self.ctx.templates.repo.get(template_id)
+        return template if template is not None and template.type in LETTER_TYPES else None
 
     def require_template(self, template_id: UUID) -> Template:
         """`TemplateService` exposes no `_require` of its own -- only `get`, which
@@ -144,8 +157,25 @@ class DocumentTemplating:
         the document, its first version and the timeline entry commit together. The
         render comes first and writes nothing, so a render failure leaves nothing
         behind. It commits the caller's pending writes before the render: see
-        `render_to_pdf`."""
+        `render_to_pdf`.
+
+        A letter template writes an unsigned draft through `LetterService.create_draft`, which
+        alone reads `engagement_id` and `contract_terms`; any other template refuses them."""
         actor.require_write("create_document_from_template")
+        letter = self._letter_template(data.template_id)
+        if letter is not None:
+            # Imported here: the letters' service builds on this package's context and uploads.
+            from pigrocrm.core.collaborators.letter_service import LetterService
+
+            drafts = LetterService(self.ctx.session, self.ctx.storage, self.ctx.settings)
+            return drafts.create_draft(data, letter, actor)
+        if data.engagement_id is not None or data.contract_terms is not None:
+            raise ValidationFailed(
+                ENTITY,
+                "engagement_id" if data.engagement_id is not None else "contract_terms",
+                "vale solo per un template di contratto quadro o di lettera di incarico",
+                expected="un template di contratto quadro o di lettera di incarico",
+            )
         template = self.require_template(data.template_id)
         owner = self.ctx.check_owner(data.customer_id, data.deal_id)
         legal_entity_id = (
