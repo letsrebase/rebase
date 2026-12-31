@@ -40,8 +40,8 @@ truth: work that is not on the board did not happen. Four levels: an **initiativ
 a product and is permanent; a **project** is a release with an end, closed when it
 ships; a **project milestone** is an outcome inside a release; an **issue** is one
 agent run, one PR. Every issue carries exactly one `type` label and exactly one `area:*`
-label, both from enforced groups, and priority and effort as Linear's own fields, never
-labels. Before the first file changes, read the open cards next to yours (same area,
+label, both from enforced groups, and priority as Linear's own field, never a
+label. Before the first file changes, read the open cards next to yours (same area,
 same screen or table) and link or narrow around them; while you work, keep your card
 current with a comment at every turn a reader could not infer, and write a project
 status update at the three moments that always get one (the project starts, a

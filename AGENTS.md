@@ -358,8 +358,8 @@ omp, the kit's Linear gate refuses a card, comment or update that breaks the
   the same reason: an empty one reads as free, which is the one thing the weekly Snyk
   card, filed unassigned and `parallel`, means to say.
 - An issue carries exactly one `type` label and exactly one `area:*` label, both from
-  enforced groups, so Linear drops a second one silently. Priority and effort are
-  Linear's native fields and are never labels.
+  enforced groups, so Linear drops a second one silently. Priority is Linear's native
+  field and never a label; effort is not recorded, since the team has estimates off.
 - **The board is read before the first file changes, and the card is written while
   the work happens.** Before starting: the card for the thing itself, and the open cards
   next to it (same `area:*` in `started`, `unstarted` and `backlog`; same screen, route,
