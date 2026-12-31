@@ -39,7 +39,7 @@ engagement, and a GitHub issue here is not one either. Four levels:
 - **Milestone**: a coherent outcome inside the contract. Not an issue.
 - **Issue**: one agent run, one branch, one pull request.
 
-Every issue carries a `type` label, a priority, an estimate and an **assignee**, never
+Every issue carries a `type` label, a priority and an **assignee**, never
 empty: an unowned card reads as free to whoever else is on this contract. It also
 carries an `area:*` label once `.github/workflow.json`'s `tracker.labels.area` lists
 the areas: that list starts empty, and whoever opens the first card fills it (and

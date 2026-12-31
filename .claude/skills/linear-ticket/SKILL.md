@@ -112,7 +112,7 @@ Every field at once; a second call to add the missing ones is the sign the first
 | `description` | per `linear-content`, real newlines, never `\n` escapes |
 | `addLabels` | one from `tracker.labels.type` and one from `tracker.labels.area`. Both are groups: a second label from one group is silently dropped. Never `labels` (it replaces the set) and never the id fields (`labelIds`, `addLabelIds`), which answer success and apply nothing |
 | `priority` | 1 Urgent, 2 High, 3 Medium, 4 Low; a field, never a label |
-| `estimate` | the team's points |
+| `estimate` | the team's points, only where the team uses estimates. With them turned off Linear refuses the field, so leave it out |
 | `assignee` | never omitted: `"me"` when you will do the work, the person who asked when they will. An empty assignee reads as free to every other agent |
 | `state` | `"In Progress"` when you start now, otherwise the default |
 | `relatedTo`, `blocks`, `blockedBy`, `duplicateOf` | what the neighbour scan found, ids you have read. The arrays are append-only (`removeRelatedTo` and friends undo); `duplicateOf: null` clears |
