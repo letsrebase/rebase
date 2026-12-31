@@ -129,8 +129,7 @@ what each app must change first, and its `docs/design/DECISIONS.md` has the deci
 were reviewed product by product on 2026-12-31. In short:
 
 - **One Web App per product and environment**, the website being a container in the hub's, on an
-  App Service plan and a private PostgreSQL server that only this repository's products use. The founders' own products and Rividi are on
-  platforms of their own.
+  App Service plan and a private PostgreSQL server that only this repository's products use.
 - **Every image is in our Azure registry**, this repository's included: the app pulls with its
   own identity.
 - **The files of our own apps are in blob storage**, not on a disk; Vaultwarden is the exception.
