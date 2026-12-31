@@ -1,9 +1,9 @@
 {
   "kit": "letsrebase/rebase:tooling/workflow-kit",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "files": {
     ".agents/skills/linear-content/SKILL.md": "09af953e2fcce9329b7839df8dd7b3d54f96e5f6621026894f2e656bfcd1972b",
-    ".agents/skills/linear-ticket/SKILL.md": "5ff6a0bd889bb3f6cbcc055382a8cccae2ce17fc07cdb585b3a4ceb8ee36b811",
+    ".agents/skills/linear-ticket/SKILL.md": "f88bd2d231fcc7961e229d5d2d113f4dfbd88bc53223c1c41109d6983f346459",
     ".agents/skills/pr-creation/SKILL.md": "c1d1b88668da274e0662f76667b9cffff54a3cbdb104bcf1e16e57241c0d56f0",
     ".github/PULL_REQUEST_TEMPLATE.md": "0beb1310fa6344563ba2b2b7a2576e565ca1ab574266b3fcaf304e4d94b634ab",
     ".github/kit/README.md": "8667eba92e5f1990dfde448ec6ad08e81b514ef70a0564e5d33884d2ef90e74a",
@@ -18,7 +18,7 @@
     "client-repo-onboarding/SKILL.md": "7fba5b50ace2c81b5b522490521e3aec0544007d3a0bdf2f4b81fe2bc2b7e761",
     "google-docs/SKILL.md": "f57cabb64c3b3a2ef3c9ae927cb4b61d09ed351c64e600dc5c8f570f0cea4352",
     "linear-content/SKILL.md": "09af953e2fcce9329b7839df8dd7b3d54f96e5f6621026894f2e656bfcd1972b",
-    "linear-ticket/SKILL.md": "5ff6a0bd889bb3f6cbcc055382a8cccae2ce17fc07cdb585b3a4ceb8ee36b811",
+    "linear-ticket/SKILL.md": "f88bd2d231fcc7961e229d5d2d113f4dfbd88bc53223c1c41109d6983f346459",
     "posthog-analytics/SKILL.md": "2d50b3f89340a390df9eefee02874b058fb841223f43b84e8ad2eb668a69c1a2",
     "pr-creation/SKILL.md": "c1d1b88668da274e0662f76667b9cffff54a3cbdb104bcf1e16e57241c0d56f0",
     "social-content/SKILL.md": "9c84a1a6e64560e18ca96f11686afa209760c42c140fc44335614f31c7125030",
