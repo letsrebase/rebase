@@ -20,7 +20,7 @@ Conventions).
 | Milestone | the work that lands when it closes, named with a verb (`Cut both wizards to three screens`), inside a project's release. Not an issue; costs nothing, shows progress on its own |
 | Issue | one agent run, one worktree; its PR is the milestone's when one is open, its own otherwise |
 | Priority | Linear's own field: Urgent, High, Medium, Low. Never a label |
-| Effort | Linear's own estimate field. Never a label |
+| Effort | Not recorded: the team has estimates turned off, and Linear refuses the field. Never a label |
 | Statuses | `Backlog`, `Todo`, `In Progress`, `In Review`, `Done`, `Canceled` |
 | Type labels | group **type**, exactly one, Linear enforces it because it is a group: `feature`, `fix`, `refactor`, `test`, `chore`, `ci`, `docs`, `design`, `security`, `spike` |
 | Area labels | group **Area**, exactly one, Linear enforces it because it is a group: `area:api`, `area:brand`, `area:ci`, `area:core`, `area:hub`, `area:infra`, `area:mcp`, `area:repo`, `area:web`, `area:website` |
@@ -131,8 +131,8 @@ keeps two agents off the same work is the **assignee**. It is a claim, not a hin
 
 `assignee` is therefore set on every issue you file, including work left for later,
 because a card nobody owns is one the other agent will reasonably take. The one card
-filed otherwise is the weekly Snyk card, which its workflow files unassigned, with no
-estimate and labelled `parallel`, because being taken by whoever is free is its point
+filed otherwise is the weekly Snyk card, which its workflow files unassigned and
+labelled `parallel`, because being taken by whoever is free is its point
 (`AGENTS.md` § Conventions). On an update it
 is sent only when changing the owner is the point, since `save_issue` overwrites whatever
 it is given (§ API details). There is no `createdBy` filter in the API either, so an
@@ -270,8 +270,8 @@ studied. Every field has a budget, and the budget is the rule.
   A body an agent had to write at midnight is a body its reader will not write
   back at noon.
 - **Project**, when one fits (a repository-wide issue may have none, § Where things
-  are), its **milestone**, one **area:\*** label, one **type** label, a **priority**,
-  an **estimate**, and an **assignee**. `save_issue` takes all of this in the same
+  are), its **milestone**, one **area:\*** label, one **type** label, a **priority**
+  and an **assignee**. `save_issue` takes all of this in the same
   call, so an issue that is missing one of them is a mistake, not the accident of a
   skipped second call. The assignee is yourself when you will do the work, the
   person who asked for it when they will, and never empty: an unowned card is one
