@@ -125,6 +125,20 @@ Decided on 2026-12-23, being built, **not live**: every name above still answers
 origin. Production and previews move to managed services in Azure's Sweden Central region,
 declared in the private repository `letsrebase/infra`, like the infrastructure of every
 product outside this repository. Its README has the costs, the order of the migration and
-what each app must change first. This repository's images stay public, in GitHub's registry,
-and a private repository's are in Azure's. Both
-servers of the section above are switched off at the end, and this page is rewritten then.
+what each app must change first, and its `docs/design/DECISIONS.md` has the decisions, which
+were reviewed product by product on 2026-12-31. In short:
+
+- **One Web App per product and environment**, the website being a container in the hub's, on an
+  App Service plan and a private PostgreSQL server that only this repository's products use. The founders' own products and Rividi are on
+  platforms of their own.
+- **Every image is in our Azure registry**, this repository's included: the app pulls with its
+  own identity.
+- **The files of our own apps are in blob storage**, not on a disk; Vaultwarden is the exception.
+  The CRM drops Google Drive.
+- **Backups are Azure's own**, with no copy elsewhere: 35 days for the databases, 30 for what
+  stays on a Web App's disk. Blob storage has no backup, only 35 days to undo a deletion.
+- **Two names change as each app moves**: the CRM answers at `pigrocrm.letsrebase.com` (its
+  preview at `preview.pigrocrm`) and Documenso at `sign.letsrebase.com`. The old production names
+  keep working.
+
+Both servers of the section above are switched off at the end, and this page is rewritten then.
