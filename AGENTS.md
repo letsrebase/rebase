@@ -334,8 +334,9 @@ omp, the kit's Linear gate refuses a card, comment or update that breaks the
   closed, and the upgrade gets a card and its own branch; when it is one package of a
   group, `@dependabot ignore <name>` on the group PR drops it instead, and that card
   also lifts the ignore (`docs/design/DECISIONS.md`, 2026-09-24).
-- Four levels, in order. An **initiative** is a product and is permanent: four
-  exist today (`Website`, `Hub`, `PigroCRM`, `Monorepo`). A **project** is a
+- Four levels, in order. An **initiative** is a product and is permanent: five
+  exist today (`Website`, `Hub`, `PigroCRM`, `Monorepo`, and `Vera`, whose code is in
+  `letsrebase/vera`). A **project** is a
   release, or a body of work with an end, and it closes when it ships. A **project
   milestone** is a coherent outcome inside a release, not an issue: epics are never
   modelled as issues. An **issue** is one agent run and one worktree; its changes land

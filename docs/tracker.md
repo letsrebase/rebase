@@ -15,7 +15,7 @@ Conventions).
 |---|---|
 | Workspace | `letsrebase`, the Linear slug since the workspace itself was renamed on 2026-09-15, the same day as the GitHub org |
 | Team | **rebase**, issue prefix `REB-`. The team carried the platform's former name, with prefix `ORB-`, until 2026-09-15; the rename kept every issue's number, so an `ORB-193` you find in older text or history is `REB-193` today. One team, and that does not change |
-| Initiative | a product, permanent: `Website`, `Hub`, `PigroCRM`, `Monorepo` |
+| Initiative | a product, permanent: `Website`, `Hub`, `PigroCRM`, `Monorepo`, and `Vera`, whose code is in `letsrebase/vera` |
 | Project | a release, or a body of work with an end. It closes when it ships, which is what lets Linear archive its issues on its own. Named with a verb and the work it does (`Give every space its own team`): no initiative prefix, no version number, no state word |
 | Milestone | the work that lands when it closes, named with a verb (`Cut both wizards to three screens`), inside a project's release. Not an issue; costs nothing, shows progress on its own |
 | Issue | one agent run, one worktree; its PR is the milestone's when one is open, its own otherwise |
@@ -23,7 +23,7 @@ Conventions).
 | Effort | Not recorded: the team has estimates turned off, and Linear refuses the field. Never a label |
 | Statuses | `Backlog`, `Todo`, `In Progress`, `In Review`, `Done`, `Canceled` |
 | Type labels | group **type**, exactly one, Linear enforces it because it is a group: `feature`, `fix`, `refactor`, `test`, `chore`, `ci`, `docs`, `design`, `security`, `spike` |
-| Area labels | group **Area**, exactly one, Linear enforces it because it is a group: `area:api`, `area:brand`, `area:ci`, `area:core`, `area:hub`, `area:infra`, `area:mcp`, `area:repo`, `area:web`, `area:website` |
+| Area labels | group **Area**, exactly one, Linear enforces it because it is a group: `area:api`, `area:brand`, `area:ci`, `area:core`, `area:hub`, `area:infra`, `area:mcp`, `area:repo`, `area:vera`, `area:web`, `area:website` |
 | Assignee | who owns the card and will do the work. A claim, not a hint: see § Who owns a card |
 | Other flat labels | `flagship` for headline work, `parallel` for an issue that collides with nothing, in the files or between us, so whoever is free may pick it up whoever filed it, as long as nobody has claimed it yet |
 
@@ -31,7 +31,8 @@ The two lists above are the board's, checked against `list_issue_labels` with
 `includeGroups: true` on 2026-09-10, and the board is the authority: an earlier version of
 this page named `Bug` and `core`, and an issue filed with those names failed with "Could
 not find labels" (REB-33); a later one still listed nine area labels after `area:hub` had
-made them ten (REB-76). Five of the type labels carry a description on the board, and
+made them ten (REB-76). `area:vera` is the eleventh, since 2026-12-31, for the cards of
+`letsrebase/vera` (REB-1342). Five of the type labels carry a description on the board, and
 it is the one to apply: `fix` is something that does not do what it says it does;
 `feature` is new behaviour a user or an agent can observe; `refactor` is existing behaviour
 made better with no new capability; `chore` is maintenance with no change in behaviour;
