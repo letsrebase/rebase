@@ -115,13 +115,14 @@ video cannot be captured, the section says so and why. Deleting it reads as forg
 ## The review loop: Greptile, then CodeRabbit, then CodeRabbit against Greptile
 
 **Paused since 2026-10-30 (REB-864).** Both bots are off: `auto_review.enabled:
-false` in `.coderabbit.yaml`, `autoReview: []` and `statusCheck: false` in
-`.greptile/config.json`, and `review_bots: []` in `.github/workflow.json`. Waiting on them
+false` and `review_status: false` in `.coderabbit.yaml`, `autoReview: []` and
+`statusCheck: false` in `.greptile/config.json`, and `review_bots: []` in
+`.github/workflow.json`. Waiting on them
 made every PR far too slow: CodeRabbit's included allowance is one review an hour, which held
 #691 for hours across four pushes, and Greptile had reviewed nothing since #670. A PR now
 merges on green `ci` once the independent review's findings are fixed or answered, and
 nobody asks either bot with `@coderabbitai review` or `@greptileai`. The steps below are kept
-for the day the bots are turned back on, which reverses those four settings and this
+for the day the bots are turned back on, which reverses those five settings and this
 paragraph in one PR.
 
 **Two reviewers read every push, Greptile from the second one only when asked, and

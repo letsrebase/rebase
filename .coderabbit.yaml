@@ -29,7 +29,10 @@ reviews:
 
   # Off since 2026-10-30 (Lorenzo, REB-864): the included allowance of one review an hour
   # held every PR for hours. `@coderabbitai review` on a PR still asks for one by hand.
-  # Turning it back on is `true` here plus the loop in docs/agents/pr-creation.md.
+  # Turning it back on is `true` here and in `review_status`, plus the loop in
+  # docs/agents/pr-creation.md. Without `review_status: false` the paused bot still
+  # comments «Automatic reviews are disabled» on every PR (REB-1263).
+  review_status: false
   auto_review:
     enabled: false
     drafts: false
